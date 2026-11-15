@@ -426,7 +426,7 @@ git commit -m "feat: add AES CBC/ECB host encryption"
 - Create: `LxMusic/Core/Crypto/RSACipher.swift`
 - Test: `LxMusicTests/RSACipherTests.swift`
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `LxMusicTests/RSACipherTests.swift`：
 
@@ -473,7 +473,7 @@ final class RSACipherTests: XCTestCase {
 }
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run:
 ```bash
@@ -482,7 +482,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic -destination 'platfor
 
 Expected: 编译失败，提示 `RSACipher` 不存在。
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 `LxMusic/Core/Crypto/RSACipher.swift`：
 
@@ -562,7 +562,7 @@ enum RSACipher {
 }
 ```
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 Run:
 ```bash
@@ -571,7 +571,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic -destination 'platfor
 
 Expected: 全部通过。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add LxMusic/Core/Crypto/RSACipher.swift LxMusicTests/RSACipherTests.swift
