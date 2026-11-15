@@ -57,7 +57,7 @@ struct OnlineBoard: Equatable, Identifiable {
     name = raw["name"]?.stringValue ?? ""
     bangid = raw["bangid"]?.stringValue ?? raw["id"]?.stringValue ?? ""
     source = raw["source"]?.stringValue ?? fallbackSource
-    id = bangid.isEmpty ? "\(source)_\(name)" : bangid
+    id = bangid.isEmpty ? "\(source)_\(name)" : "\(source)-\(bangid)"
   }
 }
 

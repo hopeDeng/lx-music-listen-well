@@ -90,7 +90,7 @@ final class OnlineModelsTests: XCTestCase {
       "source": .string("kw"),
     ]
     let board = OnlineBoard(raw: raw, fallbackSource: "kw")
-    XCTAssertEqual(board.id, "16")
+    XCTAssertEqual(board.id, "kw-16")
     XCTAssertEqual(board.name, "飙升榜")
     XCTAssertEqual(board.bangid, "16")
   }
