@@ -833,7 +833,7 @@ git commit -m "feat: add URLSession based HTTP client"
 - Create: `LxMusic/Models/MusicInfo.swift`
 - Test: `LxMusicTests/SourceModelsTests.swift`
 
-- [ ] **Step 1: 复制 preload 脚本**
+- [x] **Step 1: 复制 preload 脚本**
 
 Run:
 ```bash
@@ -843,7 +843,7 @@ cp /Users/hope_deng/works/mine/lx-music/lx-music-mobile/android/app/src/main/ass
 
 Expected: `LxMusic/Resources/user-api-preload.js` 存在且非空。
 
-- [ ] **Step 2: 写失败测试**
+- [x] **Step 2: 写失败测试**
 
 `LxMusicTests/SourceModelsTests.swift`：
 
@@ -880,7 +880,7 @@ final class SourceModelsTests: XCTestCase {
 }
 ```
 
-- [ ] **Step 3: 运行测试确认失败**
+- [x] **Step 3: 运行测试确认失败**
 
 Run:
 ```bash
@@ -889,7 +889,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic -destination 'platfor
 
 Expected: 编译失败，提示 `InitInfo` / `MusicInfo` 不存在。
 
-- [ ] **Step 4: 实现 SourceModels**
+- [x] **Step 4: 实现 SourceModels**
 
 `LxMusic/Core/SourceEngine/SourceModels.swift`：
 
@@ -933,7 +933,7 @@ enum SourceRuntimeError: LocalizedError, Equatable {
 }
 ```
 
-- [ ] **Step 5: 实现 MusicInfo**
+- [x] **Step 5: 实现 MusicInfo**
 
 `LxMusic/Models/MusicInfo.swift`：
 
@@ -1013,7 +1013,7 @@ enum JSONValue: Codable, Equatable {
 }
 ```
 
-- [ ] **Step 6: 重新生成工程（新增资源）并运行测试**
+- [x] **Step 6: 重新生成工程（新增资源）并运行测试**
 
 Run:
 ```bash
@@ -1023,7 +1023,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic -destination 'platfor
 
 Expected: 全部通过。
 
-- [ ] **Step 7: 提交**
+- [x] **Step 7: 提交**
 
 ```bash
 git add LxMusic/Core/SourceEngine/SourceModels.swift LxMusic/Models/MusicInfo.swift LxMusic/Resources/user-api-preload.js LxMusicTests/SourceModelsTests.swift LxMusic.xcodeproj
