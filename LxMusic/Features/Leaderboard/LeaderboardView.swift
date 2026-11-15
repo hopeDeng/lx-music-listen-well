@@ -5,54 +5,43 @@ struct LeaderboardView: View {
   @ObservedObject var playback: PlaybackController
 
   var body: some View {
-    List {
-      Section {
-        Picker("平台", selection: Binding(
-          get: { viewModel.source },
-          set: { value in Task { await viewModel.selectSource(value) } }
-        )) {
-          ForEach(LeaderboardViewModel.sources, id: \.self) { source in
-            Text(sourceName(source)).tag(source)
-          }
-        }
-        .pickerStyle(.menu)
-      }
+    ScrollView {
+      VStack(spacing: 0) {
+        platformChips
+          .padding(.vertical, 10)
 
-      Section("榜单") {
-        ForEach(viewModel.boards) { board in
-          NavigationLink {
-            BoardDetailView(
-              service: viewModel.service,
-              source: board.source,
-              bangid: board.bangid,
-              title: board.name,
-              playback: playback
-            )
-          } label: {
-            HStack {
-              Image(systemName: "chart.bar.fill")
-                .foregroundColor(.accentColor)
-              Text(board.name)
+        LazyVStack(spacing: 0) {
+          ForEach(viewModel.boards) { board in
+            NavigationLink {
+              BoardDetailView(
+                service: viewModel.service,
+                source: board.source,
+                bangid: board.bangid,
+                title: board.name,
+                playback: playback
+              )
+            } label: {
+              boardRow(board)
             }
+            .buttonStyle(.plain)
+            Divider().padding(.leading, 84)
           }
         }
-        if !viewModel.isLoading, viewModel.boards.isEmpty {
-          Text("暂无榜单数据")
-            .foregroundColor(.secondary)
-        }
-      }
+        .padding(.horizontal, LxTheme.pagePadding)
 
-      if viewModel.isLoading {
-        Section {
-          HStack {
-            Spacer()
-            ProgressView()
-            Spacer()
-          }
+        if viewModel.isLoading {
+          LoadingRow()
+        }
+
+        if !viewModel.isLoading, viewModel.boards.isEmpty {
+          EmptyStateView(systemImage: "chart.bar", title: "暂无榜单数据")
         }
       }
+      .padding(.bottom, 16)
     }
+    .background(LxTheme.groupedBackground.ignoresSafeArea())
     .navigationTitle("排行榜")
+    .navigationBarTitleDisplayMode(.inline)
     .task {
       if viewModel.boards.isEmpty { await viewModel.load() }
     }
@@ -64,6 +53,54 @@ struct LeaderboardView: View {
     } message: {
       Text(viewModel.errorMessage ?? "")
     }
+  }
+
+  private var platformChips: some View {
+    ScrollView(.horizontal, showsIndicators: false) {
+      HStack(spacing: 8) {
+        ForEach(LeaderboardViewModel.sources, id: \.self) { source in
+          Button {
+            Task { await viewModel.selectSource(source) }
+          } label: {
+            Chip(
+              title: sourceName(source),
+              selected: viewModel.source == source
+            )
+          }
+          .buttonStyle(.plain)
+        }
+      }
+      .padding(.horizontal, LxTheme.pagePadding)
+    }
+  }
+
+  private func boardRow(_ board: OnlineBoard) -> some View {
+    HStack(spacing: 12) {
+      RoundedRectangle(cornerRadius: 10, style: .continuous)
+        .fill(
+          LinearGradient(
+            colors: [LxTheme.red.opacity(0.85), LxTheme.red.opacity(0.35)],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+          )
+        )
+        .frame(width: 56, height: 56)
+        .overlay(
+          Image(systemName: "chart.bar.fill")
+            .font(.system(size: 22))
+            .foregroundColor(.white)
+        )
+      Text(board.name)
+        .font(.system(size: 16))
+        .foregroundColor(.primary)
+        .lineLimit(2)
+      Spacer(minLength: 0)
+      Image(systemName: "chevron.right")
+        .font(.system(size: 12))
+        .foregroundColor(.secondary)
+    }
+    .padding(.vertical, 8)
+    .contentShape(Rectangle())
   }
 
   private func sourceName(_ id: String) -> String {

@@ -12,72 +12,56 @@ struct SongListCategoryView: View {
   }
 
   var body: some View {
-    List {
-      if !viewModel.tags.isEmpty {
-        Section {
-          ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 12) {
-              ForEach(viewModel.tags) { tag in
-                Button {
-                  Task { await viewModel.selectTag(tag) }
-                } label: {
-                  Text(tag.name)
-                    .font(.subheadline)
-                    .padding(.horizontal, 12)
-                    .padding(.vertical, 6)
-                    .background(
-                      tag.id == viewModel.selectedTagId
-                        ? Color.accentColor.opacity(0.2)
-                        : Color.secondary.opacity(0.12)
-                    )
-                    .clipShape(Capsule())
-                }
-                .buttonStyle(.plain)
-              }
-            }
-            .padding(.vertical, 4)
-          }
-        }
-      }
+    ScrollView {
+      VStack(alignment: .leading, spacing: 16) {
+        tagChips
 
-      Section("歌单") {
-        ForEach(viewModel.lists) { list in
-          NavigationLink {
-            SongListDetailView(
-              service: viewModel.service,
-              source: list.source,
-              id: list.id,
-              title: list.name,
-              playback: playback
-            )
-          } label: {
-            SongListRow(list: list)
+        LazyVGrid(
+          columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)],
+          alignment: .leading,
+          spacing: 18
+        ) {
+          ForEach(viewModel.lists) { list in
+            NavigationLink {
+              SongListDetailView(
+                service: viewModel.service,
+                source: list.source,
+                id: list.id,
+                title: list.name,
+                playback: playback
+              )
+            } label: {
+              SongListCard(list: list)
+            }
+            .buttonStyle(.plain)
           }
         }
-        if viewModel.page < viewModel.allPage {
+        .padding(.horizontal, LxTheme.pagePadding)
+
+        if viewModel.isLoading || viewModel.isLoadingMore {
+          LoadingRow()
+        } else if viewModel.page < viewModel.allPage {
           Button {
             Task { await viewModel.loadMore() }
           } label: {
-            if viewModel.isLoadingMore {
-              ProgressView()
-            } else {
-              Text("加载更多")
-            }
+            Text("加载更多")
+              .font(.subheadline)
+              .foregroundColor(.secondary)
+              .frame(maxWidth: .infinity)
+              .padding(.vertical, 14)
           }
+          .buttonStyle(.plain)
         }
-      }
 
-      if viewModel.isLoading {
-        Section {
-          HStack {
-            Spacer()
-            ProgressView()
-            Spacer()
-          }
+        if !viewModel.isLoading, viewModel.lists.isEmpty {
+          EmptyStateView(systemImage: "square.stack", title: "暂无歌单")
         }
       }
+      .padding(.vertical, 8)
     }
+    .background(LxTheme.groupedBackground.ignoresSafeArea())
     .navigationTitle("歌单分类")
+    .navigationBarTitleDisplayMode(.inline)
     .task {
       if viewModel.tags.isEmpty { await viewModel.load() }
     }
@@ -88,6 +72,25 @@ struct SongListCategoryView: View {
       Button("好", role: .cancel) {}
     } message: {
       Text(viewModel.errorMessage ?? "")
+    }
+  }
+
+  private var tagChips: some View {
+    ScrollView(.horizontal, showsIndicators: false) {
+      HStack(spacing: 8) {
+        ForEach(viewModel.tags) { tag in
+          Button {
+            Task { await viewModel.selectTag(tag) }
+          } label: {
+            Chip(
+              title: tag.name,
+              selected: tag.id == viewModel.selectedTagId
+            )
+          }
+          .buttonStyle(.plain)
+        }
+      }
+      .padding(.horizontal, LxTheme.pagePadding)
     }
   }
 }

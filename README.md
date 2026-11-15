@@ -63,6 +63,8 @@ node Tools/music-sdk/smoke.mjs
 ## 界面
 
 - 浏览层使用底部四个 Tab（音乐库/搜索/排行榜/设置），MiniPlayer 固定在 TabBar 上方。
+- 搜索页：胶囊搜索框、平台 chips、历史/热搜空态、联想、单曲/歌单分段、歌单双列网格。
+- 歌单与榜单详情：红色渐变头图 + 播放全部 + 统一歌曲行。
 - 点击 MiniPlayer 打开沉浸式播放页：黑胶封面/歌词切换、进度拖动、循环模式、播放队列。
 - 歌词优先取自定义音源，失败回退内置 musicSdk；设计系统位于 `LxMusic/DesignSystem/`。
 - 开发节奏见 `docs/superpowers/plans/2026-11-16-agile-backlog.md`。
@@ -74,4 +76,4 @@ node Tools/music-sdk/smoke.mjs
 
 ## 未完成
 
-歌单持久化、下载、同步、主题、本地音乐、搜索/歌单/排行榜页面重构（Sprint 2–4）。
+歌单持久化、下载、同步、主题、本地音乐导入、更多菜单（下一首播放/收藏）、最近播放分组。

@@ -13,12 +13,24 @@ struct SettingsView: View {
 
   var body: some View {
     List {
-      Section("音源脚本") {
+      Section {
         HStack {
-          Text("当前")
+          Text("当前脚本")
           Spacer()
           Text(sourceManager.scriptName)
             .foregroundColor(.secondary)
+        }
+        HStack {
+          Text("状态")
+          Spacer()
+          if let error = sourceManager.scriptError {
+            Text("异常")
+              .foregroundColor(LxTheme.red)
+              .lineLimit(1)
+          } else {
+            Text("已就绪")
+              .foregroundColor(.green)
+          }
         }
         Button("导入脚本…") {
           DocumentPickerPresenter.shared.present { url in
@@ -33,11 +45,30 @@ struct SettingsView: View {
             }
           }
         }
+      } header: {
+        Text("音源脚本")
+      } footer: {
+        Text("支持 LX Music 自定义音源脚本，用于解析歌曲播放地址与歌词。")
       }
       if let error = sourceManager.scriptError {
-        Section("状态") {
+        Section("状态详情") {
           Text(error)
-            .foregroundColor(.red)
+            .font(.footnote)
+            .foregroundColor(LxTheme.red)
+        }
+      }
+      Section("关于") {
+        HStack {
+          Text("应用")
+          Spacer()
+          Text("LX Music")
+            .foregroundColor(.secondary)
+        }
+        HStack {
+          Text("版本")
+          Spacer()
+          Text(Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "-")
+            .foregroundColor(.secondary)
         }
       }
     }

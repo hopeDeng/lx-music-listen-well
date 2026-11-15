@@ -20,63 +20,58 @@ struct BoardDetailView: View {
   }
 
   var body: some View {
-    List {
-      Section {
-        Button {
-          playback.play(
-            queue: viewModel.songs.map(MusicInfo.init(onlineSong:)),
-            startingAt: 0
-          )
-        } label: {
-          Label("播放全部", systemImage: "play.fill")
+    ScrollView {
+      LazyVStack(spacing: 0) {
+        header
+
+        PrimaryButton(title: "播放全部") {
+          play(at: 0)
         }
         .disabled(viewModel.songs.isEmpty)
-      }
+        .padding(.horizontal, LxTheme.pagePadding)
+        .padding(.top, 14)
+        .padding(.bottom, 8)
 
-      Section("歌曲 \(viewModel.songs.count)") {
         ForEach(Array(viewModel.songs.enumerated()), id: \.offset) { index, song in
           Button {
-            playback.play(
-              queue: viewModel.songs.map(MusicInfo.init(onlineSong:)),
-              startingAt: index
-            )
+            play(at: index)
           } label: {
-            SongRow(
-              title: song.name,
-              subtitle: song.singer,
-              source: song.source,
+            SongRowView(
+              song: song,
+              index: index + 1,
+              isCurrent: playback.current?.id == song.id,
               isLoading: playback.loadingSongID == song.id
             )
+            .padding(.horizontal, LxTheme.pagePadding)
           }
+          .buttonStyle(.plain)
+          Divider().padding(.leading, 84)
         }
-        if !viewModel.isLoading, viewModel.songs.isEmpty {
-          Text("暂无歌曲")
-            .foregroundColor(.secondary)
-        }
-        if viewModel.page < viewModel.allPage {
+
+        if viewModel.isLoading {
+          LoadingRow()
+        } else if !viewModel.songs.isEmpty && viewModel.page < viewModel.allPage {
           Button {
             Task { await viewModel.loadMore() }
           } label: {
-            if viewModel.isLoadingMore {
-              ProgressView()
-            } else {
-              Text("加载更多")
-            }
+            Text("加载更多")
+              .font(.subheadline)
+              .foregroundColor(.secondary)
+              .frame(maxWidth: .infinity)
+              .padding(.vertical, 14)
           }
+          .buttonStyle(.plain)
         }
-      }
 
-      if viewModel.isLoading {
-        Section {
-          HStack {
-            Spacer()
-            ProgressView()
-            Spacer()
-          }
+        if !viewModel.isLoading, viewModel.songs.isEmpty {
+          EmptyStateView(systemImage: "chart.bar", title: "暂无歌曲")
         }
       }
+      .padding(.bottom, 16)
     }
-    .navigationTitle(title)
+    .background(LxTheme.groupedBackground.ignoresSafeArea())
+    .navigationTitle("")
+    .navigationBarTitleDisplayMode(.inline)
     .task {
       if viewModel.songs.isEmpty { await viewModel.load() }
     }
@@ -88,5 +83,38 @@ struct BoardDetailView: View {
     } message: {
       Text(viewModel.errorMessage ?? "")
     }
+  }
+
+  private var header: some View {
+    HStack(alignment: .bottom, spacing: 14) {
+      CoverImage(url: viewModel.songs.first?.picUrl, size: 108, radius: 10)
+      VStack(alignment: .leading, spacing: 6) {
+        Text(title)
+          .font(.title3)
+          .fontWeight(.bold)
+          .lineLimit(2)
+        Text("\(viewModel.songs.count) 首歌曲")
+          .font(.caption)
+          .foregroundColor(.secondary)
+      }
+      Spacer(minLength: 0)
+    }
+    .padding(LxTheme.pagePadding)
+    .frame(maxWidth: .infinity, alignment: .leading)
+    .background(
+      LinearGradient(
+        colors: [LxTheme.red.opacity(0.26), LxTheme.groupedBackground],
+        startPoint: .top,
+        endPoint: .bottom
+      )
+    )
+  }
+
+  private func play(at index: Int) {
+    guard !viewModel.songs.isEmpty else { return }
+    playback.play(
+      queue: viewModel.songs.map(MusicInfo.init(onlineSong:)),
+      startingAt: index
+    )
   }
 }

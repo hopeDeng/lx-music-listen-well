@@ -140,6 +140,17 @@ final class SearchViewModel: ObservableObject {
     await search()
   }
 
+  func reset() {
+    keyword = ""
+    suggestions = []
+    songs = []
+    songLists = []
+    didSearch = false
+    page = 1
+    allPage = 1
+    errorMessage = nil
+  }
+
   func clearHistory() {
     historyStore.clear()
     history = []
