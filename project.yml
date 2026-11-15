@@ -30,6 +30,8 @@ targets:
         CFBundleDisplayName: LxMusic
         CFBundleShortVersionString: "0.1.0"
         CFBundleVersion: "1"
+        UIFileSharingEnabled: true
+        LSSupportsOpeningDocumentsInPlace: true
         UILaunchScreen: {}
         UIBackgroundModes:
           - audio

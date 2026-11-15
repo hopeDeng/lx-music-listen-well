@@ -2538,6 +2538,8 @@ struct SettingsView: View {
 }
 ```
 
+> **实现记录（偏差）：** 初版用 `.sheet` 包 `DocumentPicker`（`UIDocumentPickerViewController` 作为 sheet 根视图），用户反馈选中 js 文件后无任何反应。根因是远程文档选择器被嵌入 SwiftUI sheet 层级后 `didPickDocumentsAt` 不回调，且导入失败时 alert 与 sheet 同时呈现会被吞掉。现改为 `DocumentPickerPresenter` 直接以 modal 方式从当前顶层控制器 present（`asCopy: true`，`directoryURL` 指向 App Documents），并区分导入成功/失败弹窗；`project.yml` 增加 `UIFileSharingEnabled` 与 `LSSupportsOpeningDocumentsInPlace` 便于用户把脚本放进 App 的「文件」目录。
+
 - [x] **Step 4: 更新 RootView（导航与迷你播放器）**
 
 `LxMusic/App/RootView.swift`：
