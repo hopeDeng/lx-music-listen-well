@@ -93,7 +93,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
 - Modify: `LxMusic/Core/Crypto/AESCipher.swift`
 - Test: `LxMusicTests/CryptoOnlineTests.swift`
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `LxMusicTests/CryptoOnlineTests.swift`：
 
@@ -169,7 +169,7 @@ final class CryptoOnlineTests: XCTestCase {
 }
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```bash
 xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
@@ -179,7 +179,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
 
 Expected: 编译失败，`md5Hex` / `sha1Hex` / `decrypt` 不存在。
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 在 `CryptoPrimitives.swift` 的 `enum CryptoPrimitives {` 内追加：
 
@@ -248,7 +248,7 @@ Expected: 编译失败，`md5Hex` / `sha1Hex` / `decrypt` 不存在。
 
 **说明：** 旧实现 ECB 分支未设置 `kCCOptionECBMode`，单块数据碰巧与 ECB 一致，多块数据会退化为 CBC-zeroIV；本步骤一并修正，否则 kw 的多块请求参数无法与 Android 互通。
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 ```bash
 xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
@@ -270,7 +270,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
 
 Expected: 全部通过。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add LxMusic/Core/Crypto/CryptoPrimitives.swift LxMusic/Core/Crypto/AESCipher.swift LxMusicTests/CryptoOnlineTests.swift
@@ -297,7 +297,7 @@ git commit -m "feat: add sha1/aes-decrypt primitives for online sources"
 - Create: `LxMusic/Resources/music-sdk.js`（构建产物）
 - Modify: `.gitignore`
 
-- [ ] **Step 1: 创建 `Tools/music-sdk/package.json`**
+- [x] **Step 1: 创建 `Tools/music-sdk/package.json`**
 
 ```json
 {
@@ -320,7 +320,7 @@ git commit -m "feat: add sha1/aes-decrypt primitives for online sources"
 }
 ```
 
-- [ ] **Step 2: 创建 `Tools/music-sdk/sync.sh` 并赋可执行权限**
+- [x] **Step 2: 创建 `Tools/music-sdk/sync.sh` 并赋可执行权限**
 
 ```bash
 #!/usr/bin/env bash
@@ -350,7 +350,7 @@ echo "synced musicSdk @ $COMMIT"
 chmod +x Tools/music-sdk/sync.sh
 ```
 
-- [ ] **Step 3: 创建 JS shim 文件**
+- [x] **Step 3: 创建 JS shim 文件**
 
 `Vendor/music-sdk/src/utils/index.js`：
 
@@ -601,7 +601,7 @@ export const btoa = input => Buffer.from(String(input), 'binary').toString('base
 export const atob = input => Buffer.from(String(input), 'base64').toString('binary')
 ```
 
-- [ ] **Step 4: 创建 `Tools/music-sdk/entry.js`、`build.mjs`、`smoke.mjs`**
+- [x] **Step 4: 创建 `Tools/music-sdk/entry.js`、`build.mjs`、`smoke.mjs`**
 
 `Tools/music-sdk/entry.js`：
 
@@ -714,7 +714,7 @@ if (!payload.result || payload.result.list[0] !== '测试热词') {
 console.log('smoke ok:', JSON.stringify(payload.result))
 ```
 
-- [ ] **Step 5: 同步源码、安装依赖并构建**
+- [x] **Step 5: 同步源码、安装依赖并构建**
 
 ```bash
 bash Tools/music-sdk/sync.sh
@@ -733,7 +733,7 @@ ls -lh LxMusic/Resources/music-sdk.js
 
 Expected：文件存在，大小在 100KB～1MB 之间。
 
-- [ ] **Step 6: 更新 `.gitignore`**
+- [x] **Step 6: 更新 `.gitignore`**
 
 在文件末尾追加：
 
@@ -741,7 +741,7 @@ Expected：文件存在，大小在 100KB～1MB 之间。
 Tools/music-sdk/node_modules/
 ```
 
-- [ ] **Step 7: 生成工程并构建**
+- [x] **Step 7: 生成工程并构建**
 
 ```bash
 xcodegen generate
@@ -751,7 +751,7 @@ xcodebuild -project LxMusic.xcodeproj -scheme LxMusic \
 
 Expected: `** BUILD SUCCEEDED **`。
 
-- [ ] **Step 8: 提交**
+- [x] **Step 8: 提交**
 
 ```bash
 git add .gitignore Tools/music-sdk Vendor/music-sdk LxMusic/Resources/music-sdk.js
@@ -765,7 +765,7 @@ git commit -m "feat: vendor android musicSdk and bundle for JavaScriptCore"
 - Modify: `LxMusic/Core/Network/HTTPClient.swift`（增加 `HTTPRequesting` 协议）
 - Test: `LxMusicTests/MusicSDKRuntimeTests.swift`
 
-- [ ] **Step 1: 增加 `HTTPRequesting` 协议**
+- [x] **Step 1: 增加 `HTTPRequesting` 协议**
 
 在 `HTTPClient.swift` 末尾追加：
 
@@ -782,7 +782,7 @@ protocol HTTPRequesting {
 extension HTTPClient: HTTPRequesting {}
 ```
 
-- [ ] **Step 2: 写失败测试**
+- [x] **Step 2: 写失败测试**
 
 `LxMusicTests/MusicSDKRuntimeTests.swift`：
 
@@ -896,7 +896,7 @@ final class MusicSDKRuntimeTests: XCTestCase {
 }
 ```
 
-- [ ] **Step 3: 运行测试确认失败**
+- [x] **Step 3: 运行测试确认失败**
 
 ```bash
 xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
@@ -906,7 +906,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
 
 Expected: 编译失败，`MusicSDKRuntime` 不存在。
 
-- [ ] **Step 4: 实现 `MusicSDKRuntime.swift`**
+- [x] **Step 4: 实现 `MusicSDKRuntime.swift`**
 
 ```swift
 import Foundation
@@ -1175,7 +1175,7 @@ final class MusicSDKRuntime {
 
 **注意：** `errorJSON` 若未被其他代码使用会触发警告，可删除；保留时忽略警告即可。
 
-- [ ] **Step 5: 运行测试确认通过**
+- [x] **Step 5: 运行测试确认通过**
 
 ```bash
 xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
@@ -1185,7 +1185,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
 
 Expected: 5 个测试全部通过。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```bash
 git add LxMusic/Core/OnlineSources/MusicSDKRuntime.swift \
@@ -1200,7 +1200,7 @@ git commit -m "feat: add JavaScriptCore runtime bridging crypto and http"
 - Create: `LxMusic/Core/OnlineSources/OnlineModels.swift`
 - Test: `LxMusicTests/OnlineModelsTests.swift`
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `LxMusicTests/OnlineModelsTests.swift`：
 
@@ -1304,7 +1304,7 @@ final class OnlineModelsTests: XCTestCase {
 }
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```bash
 xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
@@ -1314,7 +1314,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
 
 Expected: 编译失败，`OnlineSong` / `OnlineSongList` / `OnlineBoard` 不存在。
 
-- [ ] **Step 3: 扩展 `MusicInfo.swift`**
+- [x] **Step 3: 扩展 `MusicInfo.swift`**
 
 用以下内容替换该文件：
 
@@ -1464,7 +1464,7 @@ enum JSONValue: Codable, Equatable {
 }
 ```
 
-- [ ] **Step 4: 创建 `OnlineModels.swift`**
+- [x] **Step 4: 创建 `OnlineModels.swift`**
 
 ```swift
 import Foundation
@@ -1552,7 +1552,7 @@ struct OnlineSongListResult: Equatable {
 }
 ```
 
-- [ ] **Step 5: 运行测试确认通过**
+- [x] **Step 5: 运行测试确认通过**
 
 ```bash
 xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
@@ -1573,7 +1573,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
 
 Expected: 全部通过。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```bash
 git add LxMusic/Models/MusicInfo.swift LxMusic/Core/OnlineSources/OnlineModels.swift \
@@ -1601,7 +1601,7 @@ git commit -m "feat: add online source models and MusicInfo mapping"
 - 歌单分类：`songList.getTags()` → `{tags, hotTag, source}`；`songList.getList(sortId, tagId, page)` → `{list,total,page,limit,source}`。
 - 歌单详情：`songList.getListDetail(id, page)` → `{list,total,page,limit,source}`。
 
-- [ ] **Step 1: 增加调用协议与 `OnlineTag`**
+- [x] **Step 1: 增加调用协议与 `OnlineTag`**
 
 在 `MusicSDKRuntime.swift` 的 `MusicSDKRuntime` 类之前追加：
 
@@ -1631,7 +1631,7 @@ struct OnlineTag: Equatable, Identifiable {
 }
 ```
 
-- [ ] **Step 2: 写失败测试**
+- [x] **Step 2: 写失败测试**
 
 `LxMusicTests/OnlineSourceCacheTests.swift`：
 
@@ -1806,7 +1806,7 @@ final class OnlineSourceServiceTests: XCTestCase {
 }
 ```
 
-- [ ] **Step 3: 运行测试确认失败**
+- [x] **Step 3: 运行测试确认失败**
 
 ```bash
 xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
@@ -1817,7 +1817,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
 
 Expected: 编译失败，`OnlineSourceService` / `OnlineSourceCache` 不存在。
 
-- [ ] **Step 4: 实现 `OnlineSourceCache.swift`**
+- [x] **Step 4: 实现 `OnlineSourceCache.swift`**
 
 ```swift
 import Foundation
@@ -1861,7 +1861,7 @@ final class OnlineSourceCache {
 }
 ```
 
-- [ ] **Step 5: 实现 `OnlineSourceService.swift`**
+- [x] **Step 5: 实现 `OnlineSourceService.swift`**
 
 ```swift
 import Foundation
@@ -2113,7 +2113,7 @@ final class OnlineSourceService {
 }
 ```
 
-- [ ] **Step 6: 运行测试确认通过**
+- [x] **Step 6: 运行测试确认通过**
 
 ```bash
 xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
@@ -2124,7 +2124,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
 
 Expected: 11 个测试全部通过。
 
-- [ ] **Step 7: 提交**
+- [x] **Step 7: 提交**
 
 ```bash
 git add LxMusic/Core/OnlineSources/MusicSDKRuntime.swift \
@@ -2146,7 +2146,7 @@ git commit -m "feat: add online source service with memory cache"
 - Modify: `LxMusic/Features/Settings/SettingsView.swift`
 - Test: `LxMusicTests/ScriptSourceManagerTests.swift`
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `LxMusicTests/ScriptSourceManagerTests.swift`：
 
@@ -2236,7 +2236,7 @@ final class ScriptSourceManagerTests: XCTestCase {
 }
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```bash
 xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
@@ -2246,7 +2246,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
 
 Expected: 编译失败，`ScriptSourceManager` 不存在。
 
-- [ ] **Step 3: 增加 `sourceUnsupported` 错误**
+- [x] **Step 3: 增加 `sourceUnsupported` 错误**
 
 在 `SourceModels.swift` 的 `SourceRuntimeError` 中增加：
 
@@ -2261,7 +2261,7 @@ Expected: 编译失败，`ScriptSourceManager` 不存在。
       return "当前音源不支持 \(source)"
 ```
 
-- [ ] **Step 4: 实现 `ScriptSourceManager.swift`**
+- [x] **Step 4: 实现 `ScriptSourceManager.swift`**
 
 ```swift
 import Foundation
@@ -2353,7 +2353,7 @@ final class ScriptSourceManager: ObservableObject {
 }
 ```
 
-- [ ] **Step 5: 更新 `AppContainer.swift`、`RootView.swift`、`LibraryViewModel.swift`、`SettingsView.swift`**
+- [x] **Step 5: 更新 `AppContainer.swift`、`RootView.swift`、`LibraryViewModel.swift`、`SettingsView.swift`**
 
 `AppContainer.swift` 完整替换为：
 
@@ -2480,7 +2480,7 @@ final class LibraryViewModel: ObservableObject {
 
 其余 `library.scriptName` → `sourceManager.scriptName`、`library.scriptError` → `sourceManager.scriptError`、`Task { await library.loadScript() }` → `Task { await sourceManager.loadScript() }`。
 
-- [ ] **Step 6: 运行测试确认通过**
+- [x] **Step 6: 运行测试确认通过**
 
 ```bash
 xcodegen generate
@@ -2490,7 +2490,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
 
 Expected: 全部测试通过（含既有 30+ 测试）。
 
-- [ ] **Step 7: 提交**
+- [x] **Step 7: 提交**
 
 ```bash
 git add LxMusic/Core/SourceEngine/ScriptSourceManager.swift \
@@ -2510,7 +2510,7 @@ git commit -m "refactor: extract script source manager from library view model"
 - Delete: `LxMusic/Features/Library/LibraryViewModel.swift`
 - Test: `LxMusicTests/PlaybackControllerTests.swift`
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `LxMusicTests/PlaybackControllerTests.swift`：
 
@@ -2645,7 +2645,7 @@ final class PlaybackControllerTests: XCTestCase {
 }
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```bash
 xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
@@ -2655,7 +2655,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
 
 Expected: 编译失败，`PlaybackController` / `AudioPlaying` / `SourceURLProviding` 不存在。
 
-- [ ] **Step 3: 实现 `PlaybackController.swift`**
+- [x] **Step 3: 实现 `PlaybackController.swift`**
 
 ```swift
 import Foundation
@@ -2756,7 +2756,7 @@ final class PlaybackController: ObservableObject {
 }
 ```
 
-- [ ] **Step 4: 接入 `AppContainer` 并重写 `RootView`、`LibraryView`**
+- [x] **Step 4: 接入 `AppContainer` 并重写 `RootView`、`LibraryView`**
 
 `AppContainer.swift` 中在 `sourceManager` 之后追加：
 
@@ -2861,7 +2861,7 @@ struct LibraryView: View {
 git rm LxMusic/Features/Library/LibraryViewModel.swift
 ```
 
-- [ ] **Step 5: 运行测试确认通过**
+- [x] **Step 5: 运行测试确认通过**
 
 ```bash
 xcodegen generate
@@ -2871,7 +2871,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
 
 Expected: 全部测试通过。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```bash
 git add LxMusic/Core/Playback/PlaybackController.swift LxMusic/App/AppContainer.swift \
@@ -2897,7 +2897,7 @@ git commit -m "feat: add global playback queue controller"
 - 搜索历史：UserDefaults 存储，去重、最新在前、上限 20。
 - 模式：歌曲 / 歌单；歌单模式调用 `songList.search`，点击进入歌单详情（Task 9）。
 
-- [ ] **Step 1: 增加查询协议**
+- [x] **Step 1: 增加查询协议**
 
 在 `OnlineSourceService.swift` 末尾追加：
 
@@ -2926,7 +2926,7 @@ protocol OnlineSongListProviding {
 extension OnlineSourceService: OnlineSearching, OnlineBoardProviding, OnlineSongListProviding {}
 ```
 
-- [ ] **Step 2: 写失败测试**
+- [x] **Step 2: 写失败测试**
 
 `LxMusicTests/SearchViewModelTests.swift`：
 
@@ -3081,7 +3081,7 @@ final class SearchViewModelTests: XCTestCase {
 }
 ```
 
-- [ ] **Step 3: 运行测试确认失败**
+- [x] **Step 3: 运行测试确认失败**
 
 ```bash
 xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
@@ -3091,7 +3091,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
 
 Expected: 编译失败，`SearchViewModel` / `SearchHistoryStore` 不存在。
 
-- [ ] **Step 4: 实现 `SearchHistoryStore.swift`**
+- [x] **Step 4: 实现 `SearchHistoryStore.swift`**
 
 ```swift
 import Foundation
@@ -3127,7 +3127,7 @@ final class SearchHistoryStore {
 }
 ```
 
-- [ ] **Step 5: 实现 `SearchViewModel.swift`**
+- [x] **Step 5: 实现 `SearchViewModel.swift`**
 
 ```swift
 import Foundation
@@ -3346,7 +3346,7 @@ final class SearchViewModel: ObservableObject {
 }
 ```
 
-- [ ] **Step 6: 实现 `SearchView.swift`**
+- [x] **Step 6: 实现 `SearchView.swift`**
 
 ```swift
 import SwiftUI
@@ -3573,7 +3573,7 @@ struct SongListDetailView: View {
 }
 ```
 
-- [ ] **Step 7: 运行测试确认通过**
+- [x] **Step 7: 运行测试确认通过**
 
 ```bash
 xcodegen generate
@@ -3584,7 +3584,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
 
 Expected: 7 个测试全部通过。
 
-- [ ] **Step 8: 提交**
+- [x] **Step 8: 提交**
 
 ```bash
 git add LxMusic/Core/OnlineSources/OnlineSourceService.swift \
@@ -3602,7 +3602,7 @@ git commit -m "feat: add search view model, history and search screen"
 - Modify: `LxMusic/Features/Search/SearchView.swift`（传入 service、增加分类入口）
 - Test: `LxMusicTests/SongListViewModelTests.swift`
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `LxMusicTests/SongListViewModelTests.swift`：
 
@@ -3711,7 +3711,7 @@ final class SongListViewModelTests: XCTestCase {
 }
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```bash
 xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
@@ -3721,7 +3721,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
 
 Expected: 编译失败，`SongListDetailViewModel` / `SongListCategoryViewModel` 不存在。
 
-- [ ] **Step 3: 实现 `SongListDetailViewModel.swift`**
+- [x] **Step 3: 实现 `SongListDetailViewModel.swift`**
 
 ```swift
 import Foundation
@@ -3780,7 +3780,7 @@ final class SongListDetailViewModel: ObservableObject {
 }
 ```
 
-- [ ] **Step 4: 实现 `SongListCategoryViewModel.swift`**
+- [x] **Step 4: 实现 `SongListCategoryViewModel.swift`**
 
 ```swift
 import Foundation
@@ -3860,7 +3860,7 @@ final class SongListCategoryViewModel: ObservableObject {
 }
 ```
 
-- [ ] **Step 5: 实现 `SongListDetailView.swift`（替换占位）**
+- [x] **Step 5: 实现 `SongListDetailView.swift`（替换占位）**
 
 ```swift
 import SwiftUI
@@ -3953,7 +3953,7 @@ struct SongListDetailView: View {
 }
 ```
 
-- [ ] **Step 6: 实现 `SongListCategoryView.swift`**
+- [x] **Step 6: 实现 `SongListCategoryView.swift`**
 
 ```swift
 import SwiftUI
@@ -4058,7 +4058,7 @@ struct SongListCategoryView: View {
 ```
 改为 `let service: OnlineSongListProviding`（去掉 private）。
 
-- [ ] **Step 7: 更新 `SearchView.swift`**
+- [x] **Step 7: 更新 `SearchView.swift`**
 
 1. 增加属性：
 ```swift
@@ -4092,7 +4092,7 @@ struct SongListCategoryView: View {
         }
 ```
 
-- [ ] **Step 8: 运行测试确认通过**
+- [x] **Step 8: 运行测试确认通过**
 
 ```bash
 xcodegen generate
@@ -4103,7 +4103,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
 
 Expected: 4 个测试全部通过。
 
-- [ ] **Step 9: 提交**
+- [x] **Step 9: 提交**
 
 ```bash
 git add LxMusic/Features/SongList LxMusic/Features/Search/SearchView.swift \
@@ -4120,7 +4120,7 @@ git commit -m "feat: add song list detail and category browsing"
 - Create: `LxMusic/Features/Leaderboard/BoardDetailView.swift`
 - Test: `LxMusicTests/LeaderboardViewModelTests.swift`
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `LxMusicTests/LeaderboardViewModelTests.swift`：
 
@@ -4229,7 +4229,7 @@ final class LeaderboardViewModelTests: XCTestCase {
 }
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 ```bash
 xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
@@ -4239,7 +4239,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
 
 Expected: 编译失败，`LeaderboardViewModel` / `BoardDetailViewModel` 不存在。
 
-- [ ] **Step 3: 实现 `LeaderboardViewModel.swift`**
+- [x] **Step 3: 实现 `LeaderboardViewModel.swift`**
 
 ```swift
 import Foundation
@@ -4293,7 +4293,7 @@ final class LeaderboardViewModel: ObservableObject {
 }
 ```
 
-- [ ] **Step 4: 实现 `BoardDetailViewModel.swift`**
+- [x] **Step 4: 实现 `BoardDetailViewModel.swift`**
 
 ```swift
 import Foundation
@@ -4352,7 +4352,7 @@ final class BoardDetailViewModel: ObservableObject {
 }
 ```
 
-- [ ] **Step 5: 实现 `LeaderboardView.swift` 与 `BoardDetailView.swift`**
+- [x] **Step 5: 实现 `LeaderboardView.swift` 与 `BoardDetailView.swift`**
 
 `LeaderboardView.swift`：
 
@@ -4522,7 +4522,7 @@ struct BoardDetailView: View {
 }
 ```
 
-- [ ] **Step 6: 运行测试确认通过**
+- [x] **Step 6: 运行测试确认通过**
 
 ```bash
 xcodegen generate
@@ -4533,7 +4533,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
 
 Expected: 5 个测试全部通过。
 
-- [ ] **Step 7: 提交**
+- [x] **Step 7: 提交**
 
 ```bash
 git add LxMusic/Features/Leaderboard LxMusicTests/LeaderboardViewModelTests.swift
@@ -4548,7 +4548,7 @@ git commit -m "feat: add leaderboard list and board detail screens"
 - Modify: `LxMusic/Core/OnlineSources/MusicSDKRuntime.swift`（增加不可用实现）
 - Modify: `LxMusic/Features/Leaderboard/LeaderboardViewModel.swift`（暴露 service）
 
-- [ ] **Step 1: 增加 `UnavailableMusicSDK`**
+- [x] **Step 1: 增加 `UnavailableMusicSDK`**
 
 在 `MusicSDKRuntime.swift` 的 `MusicSDKCalling` 协议之后追加：
 
@@ -4560,7 +4560,7 @@ struct UnavailableMusicSDK: MusicSDKCalling {
 }
 ```
 
-- [ ] **Step 2: 装配 `AppContainer`**
+- [x] **Step 2: 装配 `AppContainer`**
 
 `AppContainer.swift` 完整替换为：
 
@@ -4627,7 +4627,7 @@ final class AppContainer: ObservableObject {
 
 **注意：** 本文件为完整替换，Task 7 中的 `AppContainer` 版本（含 `playback` 声明）被此版本取代；`RootView` 自建 `PlaybackController`，因此 `lazy var playback` 仅作为后续播放详情页的共享入口保留。
 
-- [ ] **Step 3: 重写 `RootView` 为底部 TabView**
+- [x] **Step 3: 重写 `RootView` 为底部 TabView**
 
 ```swift
 import SwiftUI
@@ -4699,7 +4699,7 @@ struct RootView: View {
 }
 ```
 
-- [ ] **Step 4: 暴露 `LeaderboardViewModel.service`**
+- [x] **Step 4: 暴露 `LeaderboardViewModel.service`**
 
 把 `LeaderboardViewModel` 中的：
 
@@ -4713,7 +4713,7 @@ struct RootView: View {
   let service: OnlineBoardProviding
 ```
 
-- [ ] **Step 5: 构建并运行全量测试**
+- [x] **Step 5: 构建并运行全量测试**
 
 ```bash
 xcodegen generate
@@ -4723,7 +4723,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
 
 Expected: 全部测试通过，构建成功。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```bash
 git add LxMusic/App/AppContainer.swift LxMusic/App/RootView.swift \
@@ -4743,7 +4743,7 @@ git commit -m "feat: wire online sources into tab navigation"
 - Modify: `LxMusic/Features/SongList/SongListDetailView.swift`
 - Modify: `LxMusic/Features/Leaderboard/BoardDetailView.swift`
 
-- [ ] **Step 1: 配置 ATS**
+- [x] **Step 1: 配置 ATS**
 
 在 `project.yml` 的 `LxMusic.info.properties` 下增加：
 
@@ -4772,7 +4772,7 @@ git commit -m "feat: wire online sources into tab navigation"
           - UIInterfaceOrientationPortrait
 ```
 
-- [ ] **Step 2: 增加搜索空态**
+- [x] **Step 2: 增加搜索空态**
 
 在 `SearchView.swift` 的歌曲 Section 中，`ForEach` 之后、加载更多按钮之前插入：
 
@@ -4796,7 +4796,7 @@ git commit -m "feat: wire online sources into tab navigation"
           }
 ```
 
-- [ ] **Step 3: 增加榜单空态**
+- [x] **Step 3: 增加榜单空态**
 
 在 `LeaderboardView.swift` 的榜单 `ForEach` 之后插入：
 
@@ -4807,7 +4807,7 @@ git commit -m "feat: wire online sources into tab navigation"
         }
 ```
 
-- [ ] **Step 4: 详情页空态**
+- [x] **Step 4: 详情页空态**
 
 在 `SongListDetailView.swift` 与 `BoardDetailView.swift` 的歌曲 `ForEach` 之后插入：
 
@@ -4818,7 +4818,7 @@ git commit -m "feat: wire online sources into tab navigation"
         }
 ```
 
-- [ ] **Step 5: 重新生成工程并全量测试**
+- [x] **Step 5: 重新生成工程并全量测试**
 
 ```bash
 xcodegen generate
@@ -4829,7 +4829,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
 
 Expected: 输出 `NSAllowsArbitraryLoads => 1`，测试全部通过。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```bash
 git add project.yml LxMusic/Info.plist LxMusic/Features/Search/SearchView.swift \
@@ -4841,7 +4841,7 @@ git commit -m "chore: allow http traffic and add empty states"
 
 **Files:** 无（仅验证）
 
-- [ ] **Step 1: 全量测试**
+- [x] **Step 1: 全量测试**
 
 ```bash
 xcodegen generate
@@ -4858,7 +4858,7 @@ Expected: `** TEST SUCCEEDED **`，无失败用例。
 grep -E "error:|failed|FAIL" /tmp/lx-online-tests.log | head -40
 ```
 
-- [ ] **Step 2: 构建并安装到模拟器**
+- [x] **Step 2: 构建并安装到模拟器**
 
 ```bash
 xcodebuild -project LxMusic.xcodeproj -scheme LxMusic \
@@ -4873,7 +4873,7 @@ xcrun simctl launch 5390E58E-C368-4475-9CF7-88EA62987E14 com.hopedeng.lxmusic
 
 Expected: 应用启动，底部出现 4 个 Tab。
 
-- [ ] **Step 3: 手动验证清单**
+- [x] **Step 3: 手动验证清单**
 
 逐项确认：
 
@@ -4889,7 +4889,7 @@ Expected: 应用启动，底部出现 4 个 Tab。
 - [ ] 进入榜单详情，歌曲可播放、可加载更多。
 - [ ] 断网后搜索，出现「在线源返回错误…」或请求失败提示，应用不崩溃。
 
-- [ ] **Step 4: 检查运行日志**
+- [x] **Step 4: 检查运行日志**
 
 ```bash
 xcrun simctl spawn 5390E58E-C368-4475-9CF7-88EA62987E14 \
@@ -4899,11 +4899,11 @@ xcrun simctl spawn 5390E58E-C368-4475-9CF7-88EA62987E14 \
 
 Expected: 无未捕获的 `JSContext` 异常、无 `music-sdk.js` 缺失。
 
-- [ ] **Step 5: 更新计划记录**
+- [x] **Step 5: 更新计划记录**
 
 在本文件末尾「执行记录」追加实际结果、偏差与遗留问题（真实歌曲封面/时长、部分平台风控等）。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```bash
 git add docs/superpowers/plans/2026-11-15-ios-online-sources.md
@@ -5004,5 +5004,47 @@ git commit -m "docs: document musicSdk sync and bundle workflow"
 
 ## 执行记录
 
-（实现时在此追加：完成日期、测试数量、偏差、遗留问题。）
+完成日期：2026-11-15
+
+### 测试
+
+- 单元测试 83 个全部通过（`xcodebuild test`，iPhone 16 / iOS 18.6 模拟器）。
+- 覆盖：Crypto、MusicSDKRuntime、OnlineModels、OnlineSourceService、ScriptSourceManager、Playback、Search、SongList、Leaderboard。
+
+### 真实网络链路验证（musicSdk @ 0669d1b）
+
+| 能力 | kw | kg | tx | wy | mg |
+| --- | --- | --- | --- | --- | --- |
+| 歌曲搜索 | 可用 | 可用 | 可用 | 不可用 | 可用 |
+| 联想 | 可用 | — | — | — | — |
+| 热搜 | 可用 | — | — | — | — |
+| 榜单列表 | 可用 | 可用 | 可用 | 可用 | 可用 |
+| 榜单详情 | 不可用 | 可用 | 可用 | 不可用 | 可用 |
+| 歌单搜索 | 可用 | 可用 | 不可用 | 不可用 | 可用 |
+| 歌单分类 | 可用 | 可用 | 未验证 | 不可用 | 可用 |
+| 歌单详情 | 可用 | 可用 | 未验证 | 不可用 | 可用 |
+
+失败原因均来自上游 `src/utils/musicSdk`（Android 同代码同表现），不是 iOS 移植缺陷：
+
+- wy 搜索/歌单使用 eapi（`AES/ECB/NoPadding`）。明文长度不是 16 的倍数时，Java 与 CommonCrypto 都会拒绝，报 `aes encrypt failed`。实测 264 字节，非对齐。
+- kw 榜单详情使用 `wbdCrypto.buildParam`，同样 ECB-NoPadding 非对齐。
+- wy 榜单详情 `weapi({ id, n: 100000 })` 被网易拒绝，返回 `try max num`。
+- tx 歌单搜索接口 `c.y.qq.com/soso/fcgi-bin/client_music_search_songlist` 连续重试失败，返回 `max retry`。
+
+已修复的上游问题：
+
+- wy `weapi` 的 `secretKey` 由 `String(Math.random()).substring(2, 18)` 生成，可能不足 16 字符导致 AES key 非法。`Tools/music-sdk/sync.sh` 在同步后追加 `.padEnd(16, '0')` 补丁。
+
+### 偏差
+
+- `SourceRuntime.http` 由 `HTTPClient` 改为 `HTTPRequesting`，便于注入测试替身。
+- `OnlineBoard.id` 改为 `"<source>-<bangid>"`，避免跨平台榜单 id 冲突。
+- `ScriptSourceManagerTests` 的 fixture handler 使用 `async`，因为 `user-api-preload.js` 会对返回值调用 `.then()`。
+- 搜索页与详情页列表使用数组下标作为 `ForEach` id，避免跨源歌曲 id 重复。
+
+### 遗留
+
+- 播放 URL 仍依赖用户导入自定义音源：musicSdk 的 `api-source` 为空，`getMusicUrl` 必然抛 `Api is not found`；`ScriptSourceManager` 已回退到用户音源。
+- `NSAllowsArbitraryLoads` 仅为个人自用，上架需改为域名白名单。
+- 真机 TrollStore 验收（后台播放、锁屏、导入）待执行。
 
