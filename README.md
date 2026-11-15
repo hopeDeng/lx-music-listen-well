@@ -1,6 +1,6 @@
 # LxMusic (iOS)
 
-原生 iOS 版音乐播放器，当前完成纵向切片：示例歌单 → JavaScriptCore 音源脚本 → AVPlayer 播放 → 后台/锁屏控制。
+原生 iOS 版音乐播放器。已完成：示例歌单 → JavaScriptCore 音源脚本 → AVPlayer 播放 → 后台/锁屏控制；五平台在线搜索、联想/热搜/历史、歌单搜索与分类、五平台排行榜。
 
 ## 环境
 
@@ -35,6 +35,36 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
 - 设置页可从「文件」导入其他 `.js` 音源脚本。
 - 脚本在 JavaScriptCore 中运行，宿主提供 HTTP、定时器、Base64、MD5、AES、RSA。
 
+## 在线音源（musicSdk）
+
+搜索、歌单与排行榜通过 JavaScriptCore 复用 Android 版 musicSdk。
+
+同步 Android 源码（默认读取同级 `../lx-music-mobile`）：
+
+```bash
+bash Tools/music-sdk/sync.sh
+```
+
+安装依赖并打包（产物为 `LxMusic/Resources/music-sdk.js`，需提交）：
+
+```bash
+npm install --prefix Tools/music-sdk
+npm run build --prefix Tools/music-sdk
+node Tools/music-sdk/smoke.mjs
+```
+
+注意：
+
+- `Vendor/music-sdk/src/utils/{index,utils,request,nativeModules/crypto}.js` 与 `Vendor/music-sdk/shims/*` 为手写 shim，`sync.sh` 不会覆盖。
+- `sync.sh` 会在同步后修补 wy `weapi` 的 `secretKey` 长度（上游随机数可能不足 16 位）。
+- 应用通过 `NSAllowsArbitraryLoads` 允许各平台 HTTP 接口，仅用于个人自用。
+- 若启动后搜索提示「缺少 music-sdk.js 资源」，先执行上面的构建命令。
+
+## 已知限制
+
+- 播放 URL 依赖用户导入的自定义音源脚本；musicSdk 内置 `api-source` 为空，无法直接取播放地址。
+- wy 的歌曲搜索/歌单、kw 的榜单详情受上游 eapi `AES/ECB/NoPadding` 对齐限制，与 Android 版表现一致。
+
 ## 未完成
 
-搜索、歌单持久化、歌词、下载、同步、主题、本地音乐。
+歌单持久化、歌词、下载、同步、主题、本地音乐。

@@ -4918,7 +4918,7 @@ git commit -m "docs: record online sources verification results"
 - Modify: `README.md`
 - Modify: `.gitignore`（如 `*.ipa` 未忽略）
 
-- [ ] **Step 1: 构建 Release archive**
+- [x] **Step 1: 构建 Release archive**
 
 ```bash
 rm -rf /tmp/lx-online-ipa && mkdir -p /tmp/lx-online-ipa
@@ -4931,7 +4931,7 @@ xcodebuild -project LxMusic.xcodeproj -scheme LxMusic \
 
 Expected: `** ARCHIVE SUCCEEDED **`。
 
-- [ ] **Step 2: 打包 ipa**
+- [x] **Step 2: 打包 ipa**
 
 ```bash
 mkdir -p /tmp/lx-online-ipa/ipa/Payload
@@ -4945,7 +4945,7 @@ shasum -a 256 "$OLDPWD/LxMusic-unsigned.ipa"
 
 Expected: 生成 ipa，大小显著大于上一版（含 `music-sdk.js` 资源）。
 
-- [ ] **Step 3: 更新 README**
+- [x] **Step 3: 更新 README**
 
 在 `README.md` 的「构建」章节后追加：
 
@@ -4975,7 +4975,7 @@ node Tools/music-sdk/smoke.mjs
 - 若启动后搜索提示「缺少 music-sdk.js 资源」，先执行上面的构建命令。
 ````
 
-- [ ] **Step 4: 确认 `.gitignore`**
+- [x] **Step 4: 确认 `.gitignore`**
 
 确认包含：
 
@@ -4993,7 +4993,7 @@ Tools/music-sdk/node_modules/
 - [ ] 锁屏控制上一首/下一首在搜索队列中循环。
 - [ ] 导入自定义音源脚本后，搜索与播放仍正常。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```bash
 git add README.md .gitignore
