@@ -2598,7 +2598,7 @@ git commit -m "feat: add mini player and script import settings"
 **Files:**
 - Modify: `LxMusic/Resources/sample_songs.json`（替换为真实 `musicInfo`）
 
-- [ ] **Step 1: 运行全部单元测试**
+- [x] **Step 1: 运行全部单元测试**
 
 Run:
 ```bash
@@ -2607,7 +2607,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic -destination 'platfor
 
 Expected: `** TEST SUCCEEDED **`。
 
-- [ ] **Step 2: 模拟器启动验证脚本加载**
+- [x] **Step 2: 模拟器启动验证脚本加载**
 
 Run:
 ```bash
@@ -2631,7 +2631,7 @@ xcodebuild -project LxMusic.xcodeproj -scheme LxMusic -destination 'platform=iOS
 
 Expected: 点击歌曲后开始播放；若失败，设置页/弹窗会展示具体错误。
 
-- [ ] **Step 4: 构建未签名 Release archive**
+- [x] **Step 4: 构建未签名 Release archive**
 
 Run:
 ```bash
@@ -2643,7 +2643,7 @@ xcodebuild -project LxMusic.xcodeproj -scheme LxMusic -configuration Release -sd
 
 Expected: `** ARCHIVE SUCCEEDED **`。
 
-- [ ] **Step 5: 打包 ipa**
+- [x] **Step 5: 打包 ipa**
 
 Run:
 ```bash
@@ -2653,6 +2653,8 @@ cd /tmp/lx-ios-native/ipa && zip -qry /tmp/lx-ios-native/LxMusic-unsigned.ipa Pa
 ```
 
 Expected: 生成 `/tmp/lx-ios-native/LxMusic-unsigned.ipa`。
+
+> **实现记录：** 已生成 114 KB 未签名 ipa（arm64，MinOS 15.0，0.1.0，`com.hopedeng.lxmusic`），副本在仓库根目录 `LxMusic-unsigned.ipa`（已被 `.gitignore` 忽略）。模拟器启动后 `current.json` 已写入「内置音源」，并新增 `testBundledDefaultScriptInitializes` 验证内置脚本可在 JSC 中完成 init（kw/kg/tx/wy/mg）。Step 3 与 Step 6 仍需真实歌曲 `meta` 与真机验证。
 
 - [ ] **Step 6: 真机验收**
 
@@ -2678,7 +2680,7 @@ git commit -m "chore: wire real sample song metadata"
 **Files:**
 - Create: `README.md`
 
-- [ ] **Step 1: 写 README**
+- [x] **Step 1: 写 README**
 
 `README.md`：
 
@@ -2725,7 +2727,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
 搜索、歌单持久化、歌词、下载、同步、主题、本地音乐。
 ```
 
-- [ ] **Step 2: 提交**
+- [x] **Step 2: 提交**
 
 ```bash
 git add README.md

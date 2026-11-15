@@ -58,6 +58,32 @@ final class SourceRuntimeTests: XCTestCase {
     }
   }
 
+  func testBundledDefaultScriptInitializes() async throws {
+    let root = URL(fileURLWithPath: #filePath)
+      .deletingLastPathComponent()
+      .deletingLastPathComponent()
+    let script = try String(
+      contentsOf: root.appendingPathComponent("LxMusic/Resources/default-source.js"),
+      encoding: .utf8
+    )
+    let runtime = SourceRuntime()
+    let info = try await runtime.load(
+      script: script,
+      meta: ScriptMeta(
+        id: "bundled-default",
+        name: "内置音源",
+        description: "",
+        version: "",
+        author: "",
+        homepage: "",
+        fileName: "bundled-default.js"
+      ),
+      preload: preload
+    )
+    XCTAssertEqual(info.sources["kw"]?.actions, ["musicUrl"])
+    XCTAssertEqual(Set(info.sources.keys), Set(["kw", "kg", "tx", "wy", "mg"]))
+  }
+
   func testMusicURLUsesScriptRequest() async throws {
     MockURLProtocol.handler = { request in
       let body = "{\"url\":\"https://cdn.example.com/song.mp3\"}"
