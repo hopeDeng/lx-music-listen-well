@@ -57,4 +57,77 @@ final class SourceRuntimeTests: XCTestCase {
       XCTAssertEqual(error as? SourceRuntimeError, .preloadMissing)
     }
   }
+
+  func testMusicURLUsesScriptRequest() async throws {
+    MockURLProtocol.handler = { request in
+      let body = "{\"url\":\"https://cdn.example.com/song.mp3\"}"
+      let response = HTTPURLResponse(
+        url: request.url!,
+        statusCode: 200,
+        httpVersion: nil,
+        headerFields: ["Content-Type": "application/json"]
+      )!
+      return (response, Data(body.utf8))
+    }
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.protocolClasses = [MockURLProtocol.self]
+    let http = HTTPClient(session: URLSession(configuration: configuration))
+
+    let script = """
+    const { EVENT_NAMES, request, on, send } = globalThis.lx
+    on(EVENT_NAMES.request, ({ source, action }) => {
+      if (action !== 'musicUrl') throw new Error('unsupported action')
+      return new Promise((resolve, reject) => {
+        request('https://api.example.com/url', { method: 'get' }, (err, resp) => {
+          if (err) return reject(err)
+          resolve(resp.body.url)
+        })
+      })
+    })
+    send(EVENT_NAMES.inited, {
+      sources: { kw: { type: 'music', actions: ['musicUrl'], qualitys: ['128k'] } }
+    })
+    """
+
+    let runtime = SourceRuntime(http: http, requestTimeout: 2, initTimeout: 2)
+    _ = try await runtime.load(script: script, meta: meta, preload: preload)
+    let music = MusicInfo(
+      id: "1",
+      name: "song",
+      singer: "artist",
+      source: "kw",
+      interval: nil,
+      meta: ["hash": .string("abc")]
+    )
+    let url = try await runtime.musicURL(source: "kw", musicInfo: music, quality: "128k")
+    XCTAssertEqual(url.absoluteString, "https://cdn.example.com/song.mp3")
+  }
+
+  func testMusicURLTimesOut() async {
+    MockURLProtocol.handler = { _ in
+      let response = HTTPURLResponse(url: URL(string: "https://api.example.com")!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+      return (response, Data("{}".utf8))
+    }
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.protocolClasses = [MockURLProtocol.self]
+    let http = HTTPClient(session: URLSession(configuration: configuration))
+
+    let script = """
+    const { EVENT_NAMES, on, send } = globalThis.lx
+    on(EVENT_NAMES.request, () => new Promise(() => {}))
+    send(EVENT_NAMES.inited, {
+      sources: { kw: { type: 'music', actions: ['musicUrl'], qualitys: ['128k'] } }
+    })
+    """
+
+    let runtime = SourceRuntime(http: http, requestTimeout: 0.2, initTimeout: 2)
+    _ = try? await runtime.load(script: script, meta: meta, preload: preload)
+    let music = MusicInfo(id: "1", name: "song", singer: "artist", source: "kw", interval: nil, meta: [:])
+    do {
+      _ = try await runtime.musicURL(source: "kw", musicInfo: music, quality: "128k")
+      XCTFail("expected timeout")
+    } catch {
+      XCTAssertEqual(error as? SourceRuntimeError, .requestTimeout)
+    }
+  }
 }

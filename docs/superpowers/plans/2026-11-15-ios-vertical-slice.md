@@ -1432,7 +1432,7 @@ git commit -m "feat: add JavaScriptCore source runtime"
 **Files:**
 - Modify: `LxMusicTests/SourceRuntimeTests.swift`
 
-- [ ] **Step 1: 追加失败测试**
+- [x] **Step 1: 追加失败测试**
 
 在 `LxMusicTests/SourceRuntimeTests.swift` 中追加：
 
@@ -1511,7 +1511,7 @@ git commit -m "feat: add JavaScriptCore source runtime"
   }
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run:
 ```bash
@@ -1520,11 +1520,11 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic -destination 'platfor
 
 Expected: 在 Task 7 的实现下应通过；若失败，按第 3 步修正。
 
-- [ ] **Step 3: 修正实现（如需要）**
+- [x] **Step 3: 修正实现（如需要）**
 
 确认 `SourceRuntime.handleNative` 已处理 `"response"`，且 `musicURL` 使用 `request` action。当前 Task 7 代码已包含。无需改动。
 
-- [ ] **Step 4: 运行全部 SourceRuntime 测试**
+- [x] **Step 4: 运行全部 SourceRuntime 测试**
 
 Run:
 ```bash
@@ -1533,7 +1533,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic -destination 'platfor
 
 Expected: 全部通过。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add LxMusicTests/SourceRuntimeTests.swift
