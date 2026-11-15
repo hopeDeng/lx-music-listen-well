@@ -245,3 +245,26 @@ final class OnlineSourceService {
     return envelope.result ?? .null
   }
 }
+
+protocol OnlineSearching {
+  func search(source: String, text: String, page: Int, limit: Int) async throws -> OnlineSearchResult
+  func tipSearch(keyword: String) async throws -> [String]
+  func hotSearch(source: String) async throws -> [String]
+  func songListSearch(source: String, text: String, page: Int, limit: Int) async throws -> OnlineSongListResult
+}
+
+protocol OnlineBoardProviding {
+  func boards(source: String) async throws -> OnlineBoardListResult
+  func boardSongs(source: String, bangid: String, page: Int, limit: Int) async throws -> OnlineSearchResult
+}
+
+protocol OnlineSongListProviding {
+  func songListSearch(source: String, text: String, page: Int, limit: Int) async throws -> OnlineSongListResult
+  func songListTags(source: String) async throws -> [OnlineTag]
+  func songListByTag(
+    source: String, sortId: String, tagId: String, page: Int, limit: Int
+  ) async throws -> OnlineSongListResult
+  func songListDetail(source: String, id: String, page: Int, limit: Int) async throws -> OnlineSearchResult
+}
+
+extension OnlineSourceService: OnlineSearching, OnlineBoardProviding, OnlineSongListProviding {}
