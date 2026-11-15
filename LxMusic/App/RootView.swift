@@ -13,6 +13,14 @@ struct RootView: View {
     NavigationView {
       LibraryView(viewModel: library)
         .navigationTitle("歌单")
+        .toolbar {
+          NavigationLink(destination: SettingsView(container: container, library: library)) {
+            Image(systemName: "gearshape")
+          }
+        }
+    }
+    .safeAreaInset(edge: .bottom) {
+      MiniPlayerView(player: container.player)
     }
     .task {
       await library.loadScript()

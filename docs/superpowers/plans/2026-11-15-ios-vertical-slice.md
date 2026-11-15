@@ -2400,7 +2400,7 @@ git commit -m "feat: add library screen and view model"
 - Create: `LxMusic/Features/Settings/DocumentPicker.swift`
 - Modify: `LxMusic/App/RootView.swift`
 
-- [ ] **Step 1: 实现 MiniPlayerView**
+- [x] **Step 1: 实现 MiniPlayerView**
 
 `LxMusic/Features/Player/MiniPlayerView.swift`：
 
@@ -2438,7 +2438,7 @@ struct MiniPlayerView: View {
 }
 ```
 
-- [ ] **Step 2: 实现 DocumentPicker**
+- [x] **Step 2: 实现 DocumentPicker**
 
 `LxMusic/Features/Settings/DocumentPicker.swift`：
 
@@ -2478,7 +2478,7 @@ struct DocumentPicker: UIViewControllerRepresentable {
 }
 ```
 
-- [ ] **Step 3: 实现 SettingsView**
+- [x] **Step 3: 实现 SettingsView**
 
 `LxMusic/Features/Settings/SettingsView.swift`：
 
@@ -2538,7 +2538,7 @@ struct SettingsView: View {
 }
 ```
 
-- [ ] **Step 4: 更新 RootView（导航与迷你播放器）**
+- [x] **Step 4: 更新 RootView（导航与迷你播放器）**
 
 `LxMusic/App/RootView.swift`：
 
@@ -2574,7 +2574,7 @@ struct RootView: View {
 }
 ```
 
-- [ ] **Step 5: 构建**
+- [x] **Step 5: 构建**
 
 Run:
 ```bash
@@ -2584,7 +2584,7 @@ xcodebuild -project LxMusic.xcodeproj -scheme LxMusic -destination 'platform=iOS
 
 Expected: `** BUILD SUCCEEDED **`。
 
-- [ ] **Step 6: 提交**
+- [x] **Step 6: 提交**
 
 ```bash
 git add LxMusic/Features LxMusic/App/RootView.swift LxMusic.xcodeproj
