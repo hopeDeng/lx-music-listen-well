@@ -2205,7 +2205,7 @@ git commit -m "feat: add app container and bundled sample data"
 - Create: `LxMusic/Features/Library/LibraryView.swift`
 - Modify: `LxMusic/App/RootView.swift`
 
-- [ ] **Step 1: 实现 LibraryViewModel**
+- [x] **Step 1: 实现 LibraryViewModel**
 
 `LxMusic/Features/Library/LibraryViewModel.swift`：
 
@@ -2303,7 +2303,7 @@ final class LibraryViewModel: ObservableObject {
 }
 ```
 
-- [ ] **Step 2: 实现 LibraryView**
+- [x] **Step 2: 实现 LibraryView**
 
 `LxMusic/Features/Library/LibraryView.swift`：
 
@@ -2345,7 +2345,7 @@ struct LibraryView: View {
 }
 ```
 
-- [ ] **Step 3: 更新 RootView**
+- [x] **Step 3: 更新 RootView**
 
 `LxMusic/App/RootView.swift`：
 
@@ -2373,7 +2373,7 @@ struct RootView: View {
 }
 ```
 
-- [ ] **Step 4: 构建**
+- [x] **Step 4: 构建**
 
 Run:
 ```bash
@@ -2383,7 +2383,7 @@ xcodebuild -project LxMusic.xcodeproj -scheme LxMusic -destination 'platform=iOS
 
 Expected: `** BUILD SUCCEEDED **`。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add LxMusic/Features/Library LxMusic/App/RootView.swift LxMusic.xcodeproj

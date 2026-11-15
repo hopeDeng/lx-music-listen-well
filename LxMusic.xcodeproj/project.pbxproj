@@ -10,6 +10,7 @@
 		0B950D42772C19BAAFEADADA780C2FDE /* ScriptStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57E76804697EE82FB0E82771C5259A5C /* ScriptStore.swift */; };
 		0C82ED2BCEB95FB6B4BE7EDCAB672090 /* AESCipherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D78FB06816545D4D7C17848D3C0E7E92 /* AESCipherTests.swift */; };
 		0D58AB6F613F60531D8633C31D005212 /* SmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D072EC1754282B72860E2FC863A563EC /* SmokeTests.swift */; };
+		21FAA5AB03B8C9CE343210C5330DCA90 /* LibraryViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 962118A912D32D81BC6BFCB4CE9DD794 /* LibraryViewModel.swift */; };
 		36B4DCD836D3A9F03E4F32D71A78B59B /* RSACipherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCE2CF11DD2E9F478EE245BB8598093F /* RSACipherTests.swift */; };
 		4353BB6AF2EB31E058ADB8A0F74ABA66 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CD0EA5F4C87AE4EB2F80702D8F4F861 /* RootView.swift */; };
 		4452FA64391203D82C7F8D1022172C21 /* user-api-preload.js in Resources */ = {isa = PBXBuildFile; fileRef = 18A4B90B8952347A4B094AE4D4A2251A /* user-api-preload.js */; };
@@ -25,6 +26,7 @@
 		862DBE1F4C9EA24466160B73FC6517D2 /* AESCipher.swift in Sources */ = {isa = PBXBuildFile; fileRef = 884C0F2BD8457089459145632F3A97B2 /* AESCipher.swift */; };
 		8A9FA03D46CD6A014D835A14ABD51C71 /* SourceRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3848D363E63D3B391647FB52844285AC /* SourceRuntime.swift */; };
 		986DDB88EB9CFEC8672F4716E42C9214 /* SourceRuntimeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 06ED9103EA1091BB7786D9821D6E6669 /* SourceRuntimeTests.swift */; };
+		996B0ADCB1CF2CE42F0EDBA0B55604CB /* LibraryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7059E79587F353C12671339D4B467492 /* LibraryView.swift */; };
 		AC19EAD419FF7639E645923955F5A473 /* sample_songs.json in Resources */ = {isa = PBXBuildFile; fileRef = 6B5C0BF7A24F2C849D00D87881CEFDE6 /* sample_songs.json */; };
 		AF2AC465B211B888EF931E80E1835CEE /* MusicInfo.swift in Sources */ = {isa = PBXBuildFile; fileRef = BD425067894942F0140385C3D99A502C /* MusicInfo.swift */; };
 		C2B69D1B50DF83F823F6E966DFFDA17E /* RSACipher.swift in Sources */ = {isa = PBXBuildFile; fileRef = F397B2E72BA2B0E305EAD02707344DD3 /* RSACipher.swift */; };
@@ -58,10 +60,12 @@
 		5BB8817571239E4BC2A4C6BC9B14C046 /* CryptoPrimitives.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CryptoPrimitives.swift; sourceTree = "<group>"; };
 		676869B888A2CFF1F7C5583092753124 /* HTTPClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTTPClient.swift; sourceTree = "<group>"; };
 		6B5C0BF7A24F2C849D00D87881CEFDE6 /* sample_songs.json */ = {isa = PBXFileReference; path = sample_songs.json; sourceTree = "<group>"; };
+		7059E79587F353C12671339D4B467492 /* LibraryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryView.swift; sourceTree = "<group>"; };
 		7B71E334857323340BB645BB43F77D13 /* HTTPClientTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HTTPClientTests.swift; sourceTree = "<group>"; };
 		884C0F2BD8457089459145632F3A97B2 /* AESCipher.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AESCipher.swift; sourceTree = "<group>"; };
 		8C4AB3C029DD6C3B6963EC674D30CDF1 /* LxMusic.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = LxMusic.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		8D90FF455AC48C52F603A4A50833A5A6 /* LxMusicApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LxMusicApp.swift; sourceTree = "<group>"; };
+		962118A912D32D81BC6BFCB4CE9DD794 /* LibraryViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LibraryViewModel.swift; sourceTree = "<group>"; };
 		96DB63FE2EF6D044C0B1F9A7C559CE8B /* ScriptStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptStoreTests.swift; sourceTree = "<group>"; };
 		9A5A6276D370824B790736922869CA0A /* CryptoPrimitivesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CryptoPrimitivesTests.swift; sourceTree = "<group>"; };
 		9D92844E25F3E7FE7E4FF97D205095BA /* PlayerEngineTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerEngineTests.swift; sourceTree = "<group>"; };
@@ -98,6 +102,15 @@
 			path = App;
 			sourceTree = "<group>";
 		};
+		2181444532BE365B9A833145AE65C304 /* Library */ = {
+			isa = PBXGroup;
+			children = (
+				7059E79587F353C12671339D4B467492 /* LibraryView.swift */,
+				962118A912D32D81BC6BFCB4CE9DD794 /* LibraryViewModel.swift */,
+			);
+			path = Library;
+			sourceTree = "<group>";
+		};
 		46312EF6126D65E05DAB378F58B01C72 /* Resources */ = {
 			isa = PBXGroup;
 			children = (
@@ -114,6 +127,7 @@
 				35F23B21B7D7E64B05E4936F256BA5E7 /* Info.plist */,
 				0BFBC73DD99B71F8D042CBABC7F77BB4 /* App */,
 				92C3924C8A9D8F141141DA05C4A40C78 /* Core */,
+				FFE90F1590183AEE9ECBD47E6155FD4F /* Features */,
 				720750B2EDB52222D5F039CD8EEB82B6 /* Models */,
 				46312EF6126D65E05DAB378F58B01C72 /* Resources */,
 			);
@@ -199,6 +213,14 @@
 				F397B2E72BA2B0E305EAD02707344DD3 /* RSACipher.swift */,
 			);
 			path = Crypto;
+			sourceTree = "<group>";
+		};
+		FFE90F1590183AEE9ECBD47E6155FD4F /* Features */ = {
+			isa = PBXGroup;
+			children = (
+				2181444532BE365B9A833145AE65C304 /* Library */,
+			);
+			path = Features;
 			sourceTree = "<group>";
 		};
 /* End PBXGroup section */
@@ -288,6 +310,8 @@
 				E3DF663C0A784AC467A4049358510055 /* AppContainer.swift in Sources */,
 				D8C94AA58CA692965E20AB9AF371F680 /* CryptoPrimitives.swift in Sources */,
 				6CF4F781945554D46A576D9997700A8A /* HTTPClient.swift in Sources */,
+				996B0ADCB1CF2CE42F0EDBA0B55604CB /* LibraryView.swift in Sources */,
+				21FAA5AB03B8C9CE343210C5330DCA90 /* LibraryViewModel.swift in Sources */,
 				5D477958F7A3EEF3EC2FB57306AE18C5 /* LxMusicApp.swift in Sources */,
 				AF2AC465B211B888EF931E80E1835CEE /* MusicInfo.swift in Sources */,
 				6EAEB08F1E97919BB426D9E8929CE43E /* NowPlayingController.swift in Sources */,
