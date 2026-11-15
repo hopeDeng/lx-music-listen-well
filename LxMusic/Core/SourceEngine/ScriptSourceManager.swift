@@ -68,6 +68,19 @@ final class ScriptSourceManager: ObservableObject {
     return qualities.contains("128k") ? "128k" : qualities[0]
   }
 
+  func rawLyric(for song: MusicInfo) async throws -> LyricPayload {
+    guard let runtime, let info = initInfo else {
+      throw SourceRuntimeError.initFailed("音源尚未加载")
+    }
+    guard let source = info.sources[song.source] else {
+      throw SourceRuntimeError.sourceUnsupported(song.source)
+    }
+    guard source.actions.contains("lyric") else {
+      throw SourceRuntimeError.actionUnsupported("lyric")
+    }
+    return try await runtime.lyric(source: song.source, musicInfo: song)
+  }
+
   func musicURL(for song: MusicInfo) async throws -> URL {
     guard let runtime, let info = initInfo else {
       throw SourceRuntimeError.initFailed("音源尚未加载")

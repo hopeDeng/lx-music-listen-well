@@ -2,18 +2,14 @@ import SwiftUI
 
 struct RootView: View {
   @ObservedObject var container: AppContainer
-  @StateObject private var playback: PlaybackController
+  @ObservedObject var playback: PlaybackController
   @StateObject private var search: SearchViewModel
   @StateObject private var leaderboard: LeaderboardViewModel
+  @State private var isPlayerPresented = false
 
   init(container: AppContainer) {
     self.container = container
-    _playback = StateObject(
-      wrappedValue: PlaybackController(
-        player: container.player,
-        sources: container.sourceManager
-      )
-    )
+    _playback = ObservedObject(wrappedValue: container.playback)
     _search = StateObject(
       wrappedValue: SearchViewModel(service: container.onlineService)
     )
@@ -27,6 +23,7 @@ struct RootView: View {
       NavigationView {
         LibraryView(container: container, playback: playback)
           .navigationTitle("音乐库")
+          .safeAreaInset(edge: .bottom) { miniPlayer }
       }
       .tabItem {
         Label("音乐库", systemImage: "music.note.list")
@@ -38,6 +35,7 @@ struct RootView: View {
           playback: playback,
           songListService: container.onlineService
         )
+        .safeAreaInset(edge: .bottom) { miniPlayer }
       }
       .tabItem {
         Label("搜索", systemImage: "magnifyingglass")
@@ -45,6 +43,7 @@ struct RootView: View {
 
       NavigationView {
         LeaderboardView(viewModel: leaderboard, playback: playback)
+          .safeAreaInset(edge: .bottom) { miniPlayer }
       }
       .tabItem {
         Label("排行榜", systemImage: "chart.bar")
@@ -52,16 +51,23 @@ struct RootView: View {
 
       NavigationView {
         SettingsView(container: container, sourceManager: container.sourceManager)
+          .safeAreaInset(edge: .bottom) { miniPlayer }
       }
       .tabItem {
         Label("设置", systemImage: "gearshape")
       }
     }
-    .safeAreaInset(edge: .bottom) {
-      MiniPlayerView(player: container.player)
-    }
     .task {
       await container.sourceManager.loadScript()
+    }
+    .fullScreenCover(isPresented: $isPlayerPresented) {
+      NowPlayingView(playback: playback, player: container.player)
+    }
+  }
+
+  private var miniPlayer: some View {
+    MiniPlayerView(player: container.player, playback: playback) {
+      isPlayerPresented = true
     }
   }
 }

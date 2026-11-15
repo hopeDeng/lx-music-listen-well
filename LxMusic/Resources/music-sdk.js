@@ -18657,7 +18657,7 @@ ${result.lyric}`;
   globalThis.__lx_msdk_call__ = async function(callID, source, module, method, argsJSON) {
     let payload;
     try {
-      const target = sources2[source] && sources2[source][module];
+      const target = module === "root" ? sources2[source] : sources2[source] && sources2[source][module];
       if (!target || typeof target[method] !== "function") {
         throw new Error(`unsupported method: ${source}.${module}.${method}`);
       }

@@ -206,6 +206,54 @@ final class SourceRuntimeTests: XCTestCase {
     XCTAssertEqual(box.value?.path, "/url/kw/12345/128k")
   }
 
+  func testLyricRequestReturnsPayload() async throws {
+    let script = """
+    const { EVENT_NAMES, on, send } = globalThis.lx
+    on(EVENT_NAMES.request, async ({ action, info }) => {
+      if (action !== 'lyric') throw new Error('unsupported action')
+      if (info.type !== 'music') throw new Error('bad type')
+      if (info.musicInfo.songmid !== 'abc') throw new Error('missing songmid')
+      return { lyric: '[00:01.00]hello', tlyric: '[00:01.00]你好' }
+    })
+    send(EVENT_NAMES.inited, {
+      sources: { kw: { type: 'music', actions: ['musicUrl', 'lyric'], qualitys: ['128k'] } }
+    })
+    """
+
+    let runtime = SourceRuntime(requestTimeout: 2, initTimeout: 2)
+    _ = try await runtime.load(script: script, meta: meta, preload: preload)
+    let music = MusicInfo(
+      id: "kw_abc",
+      name: "song",
+      singer: "artist",
+      source: "kw",
+      meta: ["songmid": .string("abc")]
+    )
+    let payload = try await runtime.lyric(source: "kw", musicInfo: music)
+    XCTAssertEqual(payload.lyric, "[00:01.00]hello")
+    XCTAssertEqual(payload.translation, "[00:01.00]你好")
+  }
+
+  func testLyricFailurePropagates() async throws {
+    let script = """
+    const { EVENT_NAMES, on, send } = globalThis.lx
+    on(EVENT_NAMES.request, async () => { throw new Error('no lyric') })
+    send(EVENT_NAMES.inited, {
+      sources: { kw: { type: 'music', actions: ['lyric'], qualitys: ['128k'] } }
+    })
+    """
+
+    let runtime = SourceRuntime(requestTimeout: 2, initTimeout: 2)
+    _ = try await runtime.load(script: script, meta: meta, preload: preload)
+    let music = MusicInfo(id: "kw_abc", name: "song", singer: "artist", source: "kw")
+    do {
+      _ = try await runtime.lyric(source: "kw", musicInfo: music)
+      XCTFail("expected failure")
+    } catch {
+      XCTAssertEqual(error as? SourceRuntimeError, .requestFailed("no lyric"))
+    }
+  }
+
   func testMusicURLTimesOut() async {
     MockURLProtocol.handler = { _ in
       let response = HTTPURLResponse(url: URL(string: "https://api.example.com")!, statusCode: 200, httpVersion: nil, headerFields: nil)!

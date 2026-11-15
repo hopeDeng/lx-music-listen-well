@@ -5056,3 +5056,11 @@ git commit -m "docs: document musicSdk sync and bundle workflow"
 - `NSAllowsArbitraryLoads` 仅为个人自用，上架需改为域名白名单。
 - 真机 TrollStore 验收（后台播放、锁屏、导入）待执行。
 
+
+## UI Sprint 1（2026-11-16）
+
+- 修复 MiniPlayer 顶掉 TabBar：`safeAreaInset` 下放到各 Tab 内容，播放页使用 `fullScreenCover`。
+- 新增设计系统、MiniPlayer 重构、全屏播放页（黑胶/歌词切换、进度拖动、循环模式、播放队列）。
+- 歌词链路：`SourceRuntime.lyric` + `ScriptSourceManager` + `BuiltInLyricProvider` + `LyricService` + `LyricParser`；内置 musicSdk 通过 `entry.js` 的 `module: "root"` 调用。
+- 新增 25 个测试，全量 112 个通过；模拟器安装启动正常；新 ipa 466K。
+- 详细 backlog 见 `docs/superpowers/plans/2026-11-16-agile-backlog.md`。

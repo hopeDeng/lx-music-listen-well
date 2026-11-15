@@ -9,7 +9,7 @@ const sources = { kw, kg, tx, wy, mg }
 globalThis.__lx_msdk_call__ = async function (callID, source, module, method, argsJSON) {
   let payload
   try {
-    const target = sources[source] && sources[source][module]
+    const target = module === 'root' ? sources[source] : sources[source] && sources[source][module]
     if (!target || typeof target[method] !== 'function') {
       throw new Error(`unsupported method: ${source}.${module}.${method}`)
     }

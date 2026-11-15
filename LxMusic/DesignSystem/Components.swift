@@ -1,0 +1,129 @@
+import SwiftUI
+
+struct CoverImage: View {
+  let url: String?
+  var size: CGFloat?
+  var radius: CGFloat = LxTheme.coverRadius
+
+  var body: some View {
+    Group {
+      if let url, let parsed = URL(string: url) {
+        AsyncImage(url: parsed) { phase in
+          switch phase {
+          case .success(let image):
+            image.resizable().scaledToFill()
+          default:
+            placeholder
+          }
+        }
+      } else {
+        placeholder
+      }
+    }
+    .frame(width: size, height: size)
+    .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+  }
+
+  private var placeholder: some View {
+    ZStack {
+      LinearGradient(
+        colors: [LxTheme.red.opacity(0.35), LxTheme.red.opacity(0.08)],
+        startPoint: .topLeading,
+        endPoint: .bottomTrailing
+      )
+      Image(systemName: "music.note")
+        .font(.system(size: (size ?? 40) * 0.32, weight: .semibold))
+        .foregroundColor(.white.opacity(0.8))
+    }
+  }
+}
+
+struct Chip: View {
+  let title: String
+  var selected = false
+
+  var body: some View {
+    Text(title)
+      .font(.subheadline)
+      .fontWeight(selected ? .semibold : .regular)
+      .foregroundColor(selected ? .white : .primary)
+      .padding(.horizontal, 14)
+      .padding(.vertical, 7)
+      .background(selected ? LxTheme.red : LxTheme.secondaryBackground)
+      .clipShape(Capsule())
+  }
+}
+
+struct PrimaryButton: View {
+  let title: String
+  var systemImage = "play.fill"
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      Label(title, systemImage: systemImage)
+        .font(.headline)
+        .foregroundColor(.white)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .background(LxTheme.red)
+        .clipShape(Capsule())
+    }
+    .buttonStyle(.plain)
+  }
+}
+
+struct SectionHeader: View {
+  let title: String
+  var actionTitle: String?
+  var action: (() -> Void)?
+
+  var body: some View {
+    HStack {
+      Text(title)
+        .font(.headline)
+      Spacer()
+      if let actionTitle, let action {
+        Button(actionTitle, action: action)
+          .font(.subheadline)
+          .foregroundColor(.secondary)
+      }
+    }
+  }
+}
+
+struct EmptyStateView: View {
+  let systemImage: String
+  let title: String
+  var message: String?
+
+  var body: some View {
+    VStack(spacing: 8) {
+      Image(systemName: systemImage)
+        .font(.system(size: 36))
+        .foregroundColor(.secondary)
+      Text(title)
+        .font(.subheadline)
+        .foregroundColor(.secondary)
+      if let message {
+        Text(message)
+          .font(.caption)
+          .foregroundColor(.secondary)
+          .multilineTextAlignment(.center)
+      }
+    }
+    .frame(maxWidth: .infinity)
+    .padding(.vertical, 32)
+  }
+}
+
+struct LoadingRow: View {
+  var body: some View {
+    HStack {
+      Spacer()
+      ProgressView()
+      Spacer()
+    }
+    .padding(.vertical, 8)
+  }
+}

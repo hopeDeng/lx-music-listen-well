@@ -7,6 +7,7 @@ final class AppContainer: ObservableObject {
   let httpClient = HTTPClient()
   let sourceManager: ScriptSourceManager
   let onlineService: OnlineSourceService
+  let lyricService: LyricService
 
   init() {
     let sourceManager = ScriptSourceManager(
@@ -27,9 +28,17 @@ final class AppContainer: ObservableObject {
       runtime: runtime,
       cache: OnlineSourceCache()
     )
+    lyricService = LyricService(providers: [
+      sourceManager,
+      BuiltInLyricProvider(sdk: runtime),
+    ])
   }
 
-  lazy var playback = PlaybackController(player: player, sources: sourceManager)
+  lazy var playback = PlaybackController(
+    player: player,
+    sources: sourceManager,
+    lyrics: lyricService
+  )
 
   func loadSongs() -> [MusicInfo] {
     guard let url = Bundle.main.url(forResource: "sample_songs", withExtension: "json"),

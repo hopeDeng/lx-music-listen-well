@@ -8,8 +8,13 @@ final class SourceRuntime {
   private let initTimeout: TimeInterval
   private var context: JSContext?
   private var key = UUID().uuidString
+  private enum PendingRequest {
+    case musicURL(CheckedContinuation<URL, Error>)
+    case lyric(CheckedContinuation<LyricPayload, Error>)
+  }
+
   private var initContinuation: CheckedContinuation<InitInfo, Error>?
-  private var pending: [String: CheckedContinuation<URL, Error>] = [:]
+  private var pending: [String: PendingRequest] = [:]
   private var timeoutWorkItems: [String: DispatchWorkItem] = [:]
   private var isReady = false
 
@@ -57,36 +62,84 @@ final class SourceRuntime {
   }
 
   func musicURL(source: String, musicInfo: MusicInfo, quality: String) async throws -> URL {
+    let request = makeRequest(
+      source: source,
+      action: "musicUrl",
+      info: ["type": quality, "musicInfo": musicInfo.legacyObject]
+    )
+    return try await withCheckedThrowingContinuation { continuation in
+      dispatch(requestKey: request.key, json: request.json, pending: .musicURL(continuation))
+    }
+  }
+
+  func lyric(source: String, musicInfo: MusicInfo) async throws -> LyricPayload {
+    let request = makeRequest(
+      source: source,
+      action: "lyric",
+      info: ["type": "music", "musicInfo": musicInfo.legacyObject]
+    )
+    return try await withCheckedThrowingContinuation { continuation in
+      dispatch(requestKey: request.key, json: request.json, pending: .lyric(continuation))
+    }
+  }
+
+  private func makeRequest(
+    source: String,
+    action: String,
+    info: [String: Any]
+  ) -> (key: String, json: String) {
     let requestKey = "request__\(UUID().uuidString)"
     let payload: [String: Any] = [
       "requestKey": requestKey,
       "data": [
         "source": source,
-        "action": "musicUrl",
-        "info": [
-          "type": quality,
-          "musicInfo": musicInfo.legacyObject,
-        ],
+        "action": action,
+        "info": info,
       ],
     ]
     guard let data = try? JSONSerialization.data(withJSONObject: payload),
           let json = String(data: data, encoding: .utf8) else {
-      throw SourceRuntimeError.invalidResponse
+      return (requestKey, "")
     }
+    return (requestKey, json)
+  }
 
-    return try await withCheckedThrowingContinuation { continuation in
-      queue.async {
-        guard self.isReady else {
-          continuation.resume(throwing: SourceRuntimeError.initFailed("script not ready"))
-          return
-        }
-        self.pending[requestKey] = continuation
-        let work = DispatchWorkItem { [weak self] in
-          self?.finishRequest(requestKey, .failure(SourceRuntimeError.requestTimeout))
-        }
-        self.timeoutWorkItems[requestKey] = work
-        self.queue.asyncAfter(deadline: .now() + self.requestTimeout, execute: work)
-        self.callJS(action: "request", data: json)
+  private func dispatch(requestKey: String, json: String, pending: PendingRequest) {
+    guard !json.isEmpty else {
+      resume(pending, with: .failure(SourceRuntimeError.invalidResponse))
+      return
+    }
+    queue.async {
+      guard self.isReady else {
+        self.resume(pending, with: .failure(SourceRuntimeError.initFailed("script not ready")))
+        return
+      }
+      self.pending[requestKey] = pending
+      let work = DispatchWorkItem { [weak self] in
+        self?.failRequest(requestKey, SourceRuntimeError.requestTimeout)
+      }
+      self.timeoutWorkItems[requestKey] = work
+      self.queue.asyncAfter(deadline: .now() + self.requestTimeout, execute: work)
+      self.callJS(action: "request", data: json)
+    }
+  }
+
+  private func resume(_ pending: PendingRequest, with result: Result<Any, Error>) {
+    switch (pending, result) {
+    case (.musicURL(let continuation), .success(let value as URL)):
+      continuation.resume(returning: value)
+    case (.lyric(let continuation), .success(let value as LyricPayload)):
+      continuation.resume(returning: value)
+    case (.musicURL(let continuation), .failure(let error)):
+      continuation.resume(throwing: error)
+    case (.lyric(let continuation), .failure(let error)):
+      continuation.resume(throwing: error)
+    default:
+      switch pending {
+      case .musicURL(let continuation):
+        continuation.resume(throwing: SourceRuntimeError.invalidResponse)
+      case .lyric(let continuation):
+        continuation.resume(throwing: SourceRuntimeError.invalidResponse)
       }
     }
   }
@@ -248,22 +301,53 @@ final class SourceRuntime {
           let requestKey = object["requestKey"] as? String else { return }
     let status = object["status"] as? Bool ?? false
     guard status else {
-      finishRequest(requestKey, .failure(SourceRuntimeError.requestFailed(object["errorMessage"] as? String ?? "unknown")))
+      failRequest(
+        requestKey,
+        SourceRuntimeError.requestFailed(object["errorMessage"] as? String ?? "unknown")
+      )
       return
     }
     guard let result = object["result"] as? [String: Any],
           let payload = result["data"] as? [String: Any],
-          let urlString = payload["url"] as? String,
-          let url = URL(string: urlString) else {
-      finishRequest(requestKey, .failure(SourceRuntimeError.invalidResponse))
+          let pendingRequest = pending[requestKey] else {
+      failRequest(requestKey, SourceRuntimeError.invalidResponse)
       return
     }
-    finishRequest(requestKey, .success(url))
+
+    switch pendingRequest {
+    case .musicURL:
+      guard let urlString = payload["url"] as? String,
+            let url = URL(string: urlString) else {
+        failRequest(requestKey, SourceRuntimeError.invalidResponse)
+        return
+      }
+      finishRequest(requestKey, pendingRequest, .success(url))
+    case .lyric:
+      guard let lyric = payload["lyric"] as? String else {
+        failRequest(requestKey, SourceRuntimeError.invalidResponse)
+        return
+      }
+      let payloadValue = LyricPayload(
+        lyric: lyric,
+        translation: payload["tlyric"] as? String
+      )
+      finishRequest(requestKey, pendingRequest, .success(payloadValue))
+    }
   }
 
-  private func finishRequest(_ requestKey: String, _ result: Result<URL, Error>) {
-    guard let continuation = pending.removeValue(forKey: requestKey) else { return }
+  private func finishRequest(
+    _ requestKey: String,
+    _ pendingRequest: PendingRequest,
+    _ result: Result<Any, Error>
+  ) {
+    pending.removeValue(forKey: requestKey)
     timeoutWorkItems.removeValue(forKey: requestKey)?.cancel()
-    continuation.resume(with: result)
+    resume(pendingRequest, with: result)
+  }
+
+  private func failRequest(_ requestKey: String, _ error: Error) {
+    guard let pendingRequest = pending.removeValue(forKey: requestKey) else { return }
+    timeoutWorkItems.removeValue(forKey: requestKey)?.cancel()
+    resume(pendingRequest, with: .failure(error))
   }
 }

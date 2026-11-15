@@ -60,6 +60,13 @@ node Tools/music-sdk/smoke.mjs
 - 应用通过 `NSAllowsArbitraryLoads` 允许各平台 HTTP 接口，仅用于个人自用。
 - 若启动后搜索提示「缺少 music-sdk.js 资源」，先执行上面的构建命令。
 
+## 界面
+
+- 浏览层使用底部四个 Tab（音乐库/搜索/排行榜/设置），MiniPlayer 固定在 TabBar 上方。
+- 点击 MiniPlayer 打开沉浸式播放页：黑胶封面/歌词切换、进度拖动、循环模式、播放队列。
+- 歌词优先取自定义音源，失败回退内置 musicSdk；设计系统位于 `LxMusic/DesignSystem/`。
+- 开发节奏见 `docs/superpowers/plans/2026-11-16-agile-backlog.md`。
+
 ## 已知限制
 
 - 播放 URL 依赖用户导入的自定义音源脚本；musicSdk 内置 `api-source` 为空，无法直接取播放地址。
@@ -67,4 +74,4 @@ node Tools/music-sdk/smoke.mjs
 
 ## 未完成
 
-歌单持久化、歌词、下载、同步、主题、本地音乐。
+歌单持久化、下载、同步、主题、本地音乐、搜索/歌单/排行榜页面重构（Sprint 2–4）。

@@ -34,6 +34,17 @@ private final class FakeSource: SourceURLProviding {
 }
 
 @MainActor
+private final class FakeLyrics: LyricLoading {
+  var lyrics: [String: Lyric] = [:]
+  private(set) var requested: [MusicInfo] = []
+
+  func lyric(for song: MusicInfo) async -> Lyric? {
+    requested.append(song)
+    return lyrics[song.id]
+  }
+}
+
+@MainActor
 final class PlaybackControllerTests: XCTestCase {
   private func song(_ id: String) -> MusicInfo {
     MusicInfo(id: id, name: "song-\(id)", singer: "artist", source: "kw")
@@ -115,6 +126,94 @@ final class PlaybackControllerTests: XCTestCase {
     XCTAssertEqual(controller.errorMessage, "音源脚本初始化失败：boom")
     XCTAssertTrue(player.played.isEmpty)
     XCTAssertEqual(controller.currentIndex, 0)
+  }
+
+  func testLoadsLyricAfterPlaybackStarts() async {
+    let player = FakePlayer()
+    let source = FakeSource()
+    let lyrics = FakeLyrics()
+    lyrics.lyrics["a"] = Lyric(lines: [LyricLine(time: 1, text: "hello")])
+    let controller = PlaybackController(player: player, sources: source, lyrics: lyrics)
+
+    controller.play(queue: [song("a")], startingAt: 0)
+    await waitUntil { controller.lyric != nil }
+
+    XCTAssertEqual(controller.lyric?.lines.first?.text, "hello")
+    XCTAssertEqual(lyrics.requested.map(\.id), ["a"])
+  }
+
+  func testLyricUpdatesWhenSongChanges() async {
+    let player = FakePlayer()
+    let source = FakeSource()
+    let lyrics = FakeLyrics()
+    lyrics.lyrics["a"] = Lyric(lines: [LyricLine(time: 1, text: "first")])
+    lyrics.lyrics["b"] = Lyric(lines: [LyricLine(time: 1, text: "second")])
+    let controller = PlaybackController(player: player, sources: source, lyrics: lyrics)
+
+    controller.play(queue: [song("a"), song("b")], startingAt: 0)
+    await waitUntil { controller.lyric?.lines.first?.text == "first" }
+
+    controller.playNext()
+    await waitUntil { player.played.count == 2 && controller.lyric?.lines.first?.text == "second" }
+
+    XCTAssertEqual(controller.lyric?.lines.first?.text, "second")
+  }
+
+  func testMissingLyricDoesNotBreakPlayback() async {
+    let player = FakePlayer()
+    let source = FakeSource()
+    let lyrics = FakeLyrics()
+    let controller = PlaybackController(player: player, sources: source, lyrics: lyrics)
+
+    controller.play(queue: [song("a")], startingAt: 0)
+    await waitUntil { lyrics.requested.count == 1 && !player.played.isEmpty }
+
+    XCTAssertNil(controller.lyric)
+    XCTAssertNil(controller.errorMessage)
+  }
+
+  func testLoadFailureSkipsLyric() async {
+    let player = FakePlayer()
+    let source = FakeSource()
+    source.error = SourceRuntimeError.initFailed("boom")
+    let lyrics = FakeLyrics()
+    let controller = PlaybackController(player: player, sources: source, lyrics: lyrics)
+
+    controller.play(queue: [song("a")], startingAt: 0)
+    await waitUntil { controller.errorMessage != nil }
+
+    XCTAssertTrue(lyrics.requested.isEmpty)
+    XCTAssertNil(controller.lyric)
+  }
+
+  func testSingleModeRepeatsCurrentSong() async {
+    let player = FakePlayer()
+    let source = FakeSource()
+    let controller = PlaybackController(player: player, sources: source)
+    controller.play(queue: [song("a"), song("b")], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+
+    controller.playMode = .single
+    controller.playNext()
+    await waitUntil { player.played.count == 2 }
+
+    XCTAssertEqual(controller.currentIndex, 0)
+    XCTAssertEqual(player.played.last?.0.id, "a")
+  }
+
+  func testShuffleModePicksDifferentSong() async {
+    let player = FakePlayer()
+    let source = FakeSource()
+    let controller = PlaybackController(player: player, sources: source)
+    controller.play(queue: [song("a"), song("b"), song("c")], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+
+    controller.playMode = .shuffle
+    controller.playNext()
+    await waitUntil { player.played.count == 2 }
+
+    XCTAssertNotEqual(controller.currentIndex, 0)
+    XCTAssertTrue((0..<3).contains(controller.currentIndex ?? -1))
   }
 
   func testEmptyQueueDoesNothing() {
