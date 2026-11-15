@@ -1,0 +1,10 @@
+[
+  {
+    "id": "sample-kw-1",
+    "name": "示例歌曲",
+    "singer": "示例歌手",
+    "source": "kw",
+    "interval": "03:30",
+    "meta": { "songmid": "sample", "hash": "sample" }
+  }
+]

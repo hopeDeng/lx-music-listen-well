@@ -2073,7 +2073,7 @@ git commit -m "feat: add AVPlayer engine and now playing controls"
 - Modify: `LxMusic/App/AppContainer.swift`
 - Test: `LxMusicTests/LibraryDataTests.swift`
 
-- [ ] **Step 1: 创建示例数据**
+- [x] **Step 1: 创建示例数据**
 
 `LxMusic/Resources/sample_songs.json`（集成验证时把 `meta` 换成真实值）：
 
@@ -2090,7 +2090,7 @@ git commit -m "feat: add AVPlayer engine and now playing controls"
 ]
 ```
 
-- [ ] **Step 2: 复制默认音源脚本**
+- [x] **Step 2: 复制默认音源脚本**
 
 Run:
 ```bash
@@ -2099,7 +2099,7 @@ cp "/Users/hope_deng/works/mine/lx-music/source/source音源.js" LxMusic/Resourc
 
 Expected: `LxMusic/Resources/default-source.js` 存在且非空。
 
-- [ ] **Step 3: 写失败测试**
+- [x] **Step 3: 写失败测试**
 
 `LxMusicTests/LibraryDataTests.swift`：
 
@@ -2130,7 +2130,7 @@ final class LibraryDataTests: XCTestCase {
 }
 ```
 
-- [ ] **Step 4: 运行测试确认失败**
+- [x] **Step 4: 运行测试确认失败**
 
 Run:
 ```bash
@@ -2139,7 +2139,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic -destination 'platfor
 
 Expected: 测试文件找到资源后通过；若 `default-source.js` 缺失则失败。
 
-- [ ] **Step 5: 扩展 AppContainer**
+- [x] **Step 5: 扩展 AppContainer**
 
 `LxMusic/App/AppContainer.swift`：
 
@@ -2179,7 +2179,7 @@ final class AppContainer: ObservableObject {
 }
 ```
 
-- [ ] **Step 6: 运行测试与构建**
+- [x] **Step 6: 运行测试与构建**
 
 Run:
 ```bash
@@ -2189,7 +2189,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic -destination 'platfor
 
 Expected: 全部通过。
 
-- [ ] **Step 7: 提交**
+- [x] **Step 7: 提交**
 
 ```bash
 git add LxMusic/App/AppContainer.swift LxMusic/Resources/sample_songs.json LxMusic/Resources/default-source.js LxMusicTests/LibraryDataTests.swift LxMusic.xcodeproj
