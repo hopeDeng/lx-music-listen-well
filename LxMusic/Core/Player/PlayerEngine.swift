@@ -1,0 +1,149 @@
+import AVFoundation
+import Combine
+import Foundation
+
+struct PlaybackState {
+  var isPlaying = false
+  var currentTime: Double = 0
+  var duration: Double = 0
+}
+
+@MainActor
+final class PlayerEngine: NSObject, ObservableObject {
+  @Published private(set) var state = PlaybackState()
+  @Published private(set) var current: MusicInfo?
+  @Published private(set) var errorMessage: String?
+
+  var onNext: (() -> Void)?
+  var onPrevious: (() -> Void)?
+
+  private let player = AVPlayer()
+  private let nowPlaying = NowPlayingController()
+  private var timeObserver: Any?
+  private var endObserver: NSObjectProtocol?
+
+  override init() {
+    super.init()
+    configureAudioSession()
+    nowPlaying.onPlay = { [weak self] in self?.play() }
+    nowPlaying.onPause = { [weak self] in self?.pause() }
+    nowPlaying.onToggle = { [weak self] in self?.toggle() }
+    nowPlaying.onNext = { [weak self] in self?.onNext?() }
+    nowPlaying.onPrevious = { [weak self] in self?.onPrevious?() }
+    nowPlaying.onSeek = { [weak self] time in self?.seek(to: time) }
+    observePlayer()
+    NotificationCenter.default.addObserver(
+      self,
+      selector: #selector(handleInterruption(_:)),
+      name: AVAudioSession.interruptionNotification,
+      object: nil
+    )
+    NotificationCenter.default.addObserver(
+      self,
+      selector: #selector(handleRouteChange(_:)),
+      name: AVAudioSession.routeChangeNotification,
+      object: nil
+    )
+  }
+
+  deinit {
+    if let timeObserver = timeObserver {
+      player.removeTimeObserver(timeObserver)
+    }
+    if let endObserver = endObserver {
+      NotificationCenter.default.removeObserver(endObserver)
+    }
+  }
+
+  func play(_ music: MusicInfo, url: URL) {
+    current = music
+    errorMessage = nil
+    let item = AVPlayerItem(url: url)
+    player.replaceCurrentItem(with: item)
+    player.play()
+    state.isPlaying = true
+    nowPlaying.update(title: music.name, artist: music.singer, duration: 0)
+  }
+
+  func play() {
+    guard player.currentItem != nil else { return }
+    player.play()
+    state.isPlaying = true
+  }
+
+  func pause() {
+    player.pause()
+    state.isPlaying = false
+  }
+
+  func toggle() {
+    if state.isPlaying {
+      pause()
+    } else {
+      play()
+    }
+  }
+
+  func seek(to time: Double) {
+    player.seek(to: CMTime(seconds: time, preferredTimescale: 600))
+    state.currentTime = time
+  }
+
+  private func configureAudioSession() {
+    let session = AVAudioSession.sharedInstance()
+    do {
+      try session.setCategory(.playback, mode: .default)
+      try session.setActive(true)
+    } catch {
+      errorMessage = error.localizedDescription
+    }
+  }
+
+  private func observePlayer() {
+    timeObserver = player.addPeriodicTimeObserver(
+      forInterval: CMTime(seconds: 0.5, preferredTimescale: 600),
+      queue: .main
+    ) { [weak self] time in
+      guard let self = self else { return }
+      self.state.currentTime = time.seconds
+      if let duration = self.player.currentItem?.duration.seconds, duration.isFinite {
+        self.state.duration = duration
+      }
+      self.nowPlaying.updateProgress(current: self.state.currentTime, duration: self.state.duration)
+    }
+
+    endObserver = NotificationCenter.default.addObserver(
+      forName: .AVPlayerItemDidPlayToEndTime,
+      object: nil,
+      queue: .main
+    ) { [weak self] _ in
+      self?.onNext?()
+    }
+  }
+
+  @objc private func handleInterruption(_ notification: Notification) {
+    guard let info = notification.userInfo,
+          let typeValue = info[AVAudioSessionInterruptionTypeKey] as? UInt,
+          let type = AVAudioSession.InterruptionType(rawValue: typeValue) else {
+      return
+    }
+    if type == .began {
+      pause()
+    } else if let optionsValue = info[AVAudioSessionInterruptionOptionKey] as? UInt {
+      let options = AVAudioSession.InterruptionOptions(rawValue: optionsValue)
+      if options.contains(.shouldResume) {
+        play()
+      }
+    }
+  }
+
+  @objc private func handleRouteChange(_ notification: Notification) {
+    guard let reasonValue = notification.userInfo?[AVAudioSessionRouteChangeReasonKey] as? UInt,
+          let reason = AVAudioSession.RouteChangeReason(rawValue: reasonValue) else {
+      return
+    }
+    if reason == .oldDeviceUnavailable {
+      pause()
+    }
+  }
+}
