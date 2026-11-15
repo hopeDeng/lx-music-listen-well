@@ -3,7 +3,7 @@ import JavaScriptCore
 
 final class SourceRuntime {
   private let queue = DispatchQueue(label: "com.hopedeng.lxmusic.source-runtime")
-  private let http: HTTPClient
+  private let http: HTTPRequesting
   private let requestTimeout: TimeInterval
   private let initTimeout: TimeInterval
   private var context: JSContext?
@@ -14,7 +14,7 @@ final class SourceRuntime {
   private var isReady = false
 
   init(
-    http: HTTPClient = HTTPClient(),
+    http: HTTPRequesting = HTTPClient(),
     requestTimeout: TimeInterval = 20,
     initTimeout: TimeInterval = 10
   ) {

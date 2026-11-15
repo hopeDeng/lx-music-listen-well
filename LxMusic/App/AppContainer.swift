@@ -5,6 +5,16 @@ final class AppContainer: ObservableObject {
   let scriptStore = ScriptStore()
   let player = PlayerEngine()
   let httpClient = HTTPClient()
+  let sourceManager: ScriptSourceManager
+
+  init() {
+    sourceManager = ScriptSourceManager(
+      scriptStore: scriptStore,
+      httpClient: httpClient,
+      preloadScript: Self.loadPreloadScript(),
+      bundledScript: Self.loadBundledDefaultScript()
+    )
+  }
 
   func loadSongs() -> [MusicInfo] {
     guard let url = Bundle.main.url(forResource: "sample_songs", withExtension: "json"),
@@ -15,7 +25,7 @@ final class AppContainer: ObservableObject {
     return songs
   }
 
-  func loadPreloadScript() -> String {
+  static func loadPreloadScript() -> String {
     guard let url = Bundle.main.url(forResource: "user-api-preload", withExtension: "js"),
           let script = try? String(contentsOf: url, encoding: .utf8) else {
       return ""
@@ -23,7 +33,7 @@ final class AppContainer: ObservableObject {
     return script
   }
 
-  func loadBundledDefaultScript() -> String? {
+  static func loadBundledDefaultScript() -> String? {
     guard let url = Bundle.main.url(forResource: "default-source", withExtension: "js"),
           let script = try? String(contentsOf: url, encoding: .utf8) else {
       return nil

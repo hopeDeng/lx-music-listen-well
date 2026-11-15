@@ -5,7 +5,7 @@ private let logger = Logger(subsystem: "com.hopedeng.lxmusic", category: "import
 
 struct SettingsView: View {
   @ObservedObject var container: AppContainer
-  @ObservedObject var library: LibraryViewModel
+  @ObservedObject var sourceManager: ScriptSourceManager
 
   @State private var alertTitle = ""
   @State private var alertMessage = ""
@@ -17,7 +17,7 @@ struct SettingsView: View {
         HStack {
           Text("当前")
           Spacer()
-          Text(library.scriptName)
+          Text(sourceManager.scriptName)
             .foregroundColor(.secondary)
         }
         Button("导入脚本…") {
@@ -25,7 +25,7 @@ struct SettingsView: View {
             do {
               let meta = try container.scriptStore.importScript(from: url)
               logger.info("imported script \(meta.name, privacy: .public)")
-              Task { await library.loadScript() }
+              Task { await sourceManager.loadScript() }
               show(title: "导入成功", message: "已导入：\(meta.name)")
             } catch {
               logger.error("import failed: \(error.localizedDescription, privacy: .public)")
@@ -34,7 +34,7 @@ struct SettingsView: View {
           }
         }
       }
-      if let error = library.scriptError {
+      if let error = sourceManager.scriptError {
         Section("状态") {
           Text(error)
             .foregroundColor(.red)
@@ -48,7 +48,7 @@ struct SettingsView: View {
       Text(alertMessage)
     }
     .task {
-      await library.loadScript()
+      await sourceManager.loadScript()
     }
   }
 

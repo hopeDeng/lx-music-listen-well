@@ -14,7 +14,10 @@ struct RootView: View {
       LibraryView(viewModel: library)
         .navigationTitle("歌单")
         .toolbar {
-          NavigationLink(destination: SettingsView(container: container, library: library)) {
+          NavigationLink(destination: SettingsView(
+            container: container,
+            sourceManager: container.sourceManager
+          )) {
             Image(systemName: "gearshape")
           }
         }

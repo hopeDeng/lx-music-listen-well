@@ -17,6 +17,7 @@ enum SourceRuntimeError: LocalizedError, Equatable {
   case requestTimeout
   case requestFailed(String)
   case invalidResponse
+  case sourceUnsupported(String)
 
   var errorDescription: String? {
     switch self {
@@ -32,6 +33,8 @@ enum SourceRuntimeError: LocalizedError, Equatable {
       return "音源请求失败：\(message)"
     case .invalidResponse:
       return "音源返回数据无效"
+    case .sourceUnsupported(let source):
+      return "当前音源不支持 \(source)"
     }
   }
 }
