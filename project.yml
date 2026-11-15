@@ -1,0 +1,50 @@
+name: LxMusic
+options:
+  bundleIdPrefix: com.hopedeng
+  deploymentTarget:
+    iOS: "15.0"
+  createIntermediateGroups: true
+settings:
+  base:
+    SWIFT_VERSION: "5.9"
+    IPHONEOS_DEPLOYMENT_TARGET: "15.0"
+    ALWAYS_SEARCH_USER_PATHS: NO
+  configs:
+    Debug:
+      ENABLE_TESTABILITY: YES
+      SWIFT_OPTIMIZATION_LEVEL: "-Onone"
+targets:
+  LxMusic:
+    type: application
+    platform: iOS
+    sources:
+      - path: LxMusic
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.hopedeng.lxmusic
+        PRODUCT_NAME: LxMusic
+        TARGETED_DEVICE_FAMILY: "1"
+    info:
+      path: LxMusic/Info.plist
+      properties:
+        CFBundleDisplayName: LxMusic
+        CFBundleShortVersionString: "0.1.0"
+        CFBundleVersion: "1"
+        UILaunchScreen: {}
+        UIBackgroundModes:
+          - audio
+        UISupportedInterfaceOrientations:
+          - UIInterfaceOrientationPortrait
+  LxMusicTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: LxMusicTests
+    dependencies:
+      - target: LxMusic
+    settings:
+      base:
+        PRODUCT_NAME: LxMusicTests
+        PRODUCT_BUNDLE_IDENTIFIER: com.hopedeng.lxmusic.tests
+        BUNDLE_LOADER: "$(TEST_HOST)"
+        GENERATE_INFOPLIST_FILE: YES

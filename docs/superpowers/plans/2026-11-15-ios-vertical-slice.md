@@ -37,7 +37,7 @@
 - Create: `LxMusic/App/RootView.swift`
 - Create: `LxMusicTests/SmokeTests.swift`
 
-- [ ] **Step 1: 创建 .gitignore**
+- [x] **Step 1: 创建 .gitignore**
 
 ```gitignore
 .DS_Store
@@ -48,7 +48,7 @@ xcuserdata/
 *.ipa
 ```
 
-- [ ] **Step 2: 创建 project.yml**
+- [x] **Step 2: 创建 project.yml**
 
 ```yaml
 name: LxMusic
@@ -96,7 +96,7 @@ targets:
         GENERATE_INFOPLIST_FILE: YES
 ```
 
-- [ ] **Step 3: 创建应用入口与空壳**
+- [x] **Step 3: 创建应用入口与空壳**
 
 `LxMusic/App/LxMusicApp.swift`：
 
@@ -142,7 +142,7 @@ struct RootView: View {
 }
 ```
 
-- [ ] **Step 4: 创建冒烟测试**
+- [x] **Step 4: 创建冒烟测试**
 
 `LxMusicTests/SmokeTests.swift`：
 
@@ -157,7 +157,7 @@ final class SmokeTests: XCTestCase {
 }
 ```
 
-- [ ] **Step 5: 生成工程并构建**
+- [x] **Step 5: 生成工程并构建**
 
 Run:
 ```bash
@@ -167,7 +167,7 @@ xcodebuild -project LxMusic.xcodeproj -scheme LxMusic -destination 'platform=iOS
 
 Expected: `** BUILD SUCCEEDED **`，且生成 `LxMusic.xcodeproj`。
 
-- [ ] **Step 6: 运行测试**
+- [x] **Step 6: 运行测试**
 
 Run:
 ```bash
@@ -176,12 +176,18 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic -destination 'platfor
 
 Expected: `** TEST SUCCEEDED **`。
 
-- [ ] **Step 7: 提交**
+- [x] **Step 7: 提交**
 
 ```bash
 git add .gitignore project.yml LxMusic LxMusicTests LxMusic.xcodeproj
 git commit -m "chore: scaffold native iOS app"
 ```
+
+> **实现记录（偏差）：** 为使 Xcode 16.4 下 `xcodebuild test` 通过，额外需要：
+> - 顶层 `settings.configs.Debug` 设置 `ENABLE_TESTABILITY: YES`、`SWIFT_OPTIMIZATION_LEVEL: "-Onone"`；
+> - 测试 target 显式设置 `PRODUCT_NAME: LxMusicTests`（否则生成 `.xctest`）与 `BUNDLE_LOADER: "$(TEST_HOST)"`；
+> - 顶层 `settings.base` 增加 `ALWAYS_SEARCH_USER_PATHS: NO` 以消除 headermap 警告；
+> - 冒烟测试方法标注 `@MainActor`（`AppContainer` 是 `@MainActor`）。
 
 ---
 

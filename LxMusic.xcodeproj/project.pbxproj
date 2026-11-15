@@ -1,0 +1,275 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 50;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		0D58AB6F613F60531D8633C31D005212 /* SmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D072EC1754282B72860E2FC863A563EC /* SmokeTests.swift */; };
+		4353BB6AF2EB31E058ADB8A0F74ABA66 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1CD0EA5F4C87AE4EB2F80702D8F4F861 /* RootView.swift */; };
+		5D477958F7A3EEF3EC2FB57306AE18C5 /* LxMusicApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8D90FF455AC48C52F603A4A50833A5A6 /* LxMusicApp.swift */; };
+		E3DF663C0A784AC467A4049358510055 /* AppContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA3BDCAA0E5C1274ACE0C96D8B9B6937 /* AppContainer.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		DACAFB2CD8909B3CAD201F27A601241E /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 628D0D5A3AFBDBCB3B8BB57ED0F24134 /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = E955249E92964081F842272F14A587D2;
+			remoteInfo = LxMusic;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		1CD0EA5F4C87AE4EB2F80702D8F4F861 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		35F23B21B7D7E64B05E4936F256BA5E7 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		8C4AB3C029DD6C3B6963EC674D30CDF1 /* LxMusic.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = LxMusic.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		8D90FF455AC48C52F603A4A50833A5A6 /* LxMusicApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LxMusicApp.swift; sourceTree = "<group>"; };
+		B0B1F7FE4D7815B1313616C7138CAFCF /* LxMusicTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = LxMusicTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		CA3BDCAA0E5C1274ACE0C96D8B9B6937 /* AppContainer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppContainer.swift; sourceTree = "<group>"; };
+		D072EC1754282B72860E2FC863A563EC /* SmokeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmokeTests.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		0BFBC73DD99B71F8D042CBABC7F77BB4 /* App */ = {
+			isa = PBXGroup;
+			children = (
+				CA3BDCAA0E5C1274ACE0C96D8B9B6937 /* AppContainer.swift */,
+				8D90FF455AC48C52F603A4A50833A5A6 /* LxMusicApp.swift */,
+				1CD0EA5F4C87AE4EB2F80702D8F4F861 /* RootView.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		6EF529979BE662B7E19FDA9ED8D0E86F /* LxMusic */ = {
+			isa = PBXGroup;
+			children = (
+				35F23B21B7D7E64B05E4936F256BA5E7 /* Info.plist */,
+				0BFBC73DD99B71F8D042CBABC7F77BB4 /* App */,
+			);
+			path = LxMusic;
+			sourceTree = "<group>";
+		};
+		9B42D69DAB1DE94F4193902A22B822FC /* LxMusicTests */ = {
+			isa = PBXGroup;
+			children = (
+				D072EC1754282B72860E2FC863A563EC /* SmokeTests.swift */,
+			);
+			path = LxMusicTests;
+			sourceTree = "<group>";
+		};
+		AACAC867C320555AE14CA9BB3DEFAF56 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				8C4AB3C029DD6C3B6963EC674D30CDF1 /* LxMusic.app */,
+				B0B1F7FE4D7815B1313616C7138CAFCF /* LxMusicTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		ED51E102E77C07F5027A48D554E7C705 = {
+			isa = PBXGroup;
+			children = (
+				6EF529979BE662B7E19FDA9ED8D0E86F /* LxMusic */,
+				9B42D69DAB1DE94F4193902A22B822FC /* LxMusicTests */,
+				AACAC867C320555AE14CA9BB3DEFAF56 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		0CF0ED1BEC1C5DBD8A5B08A0FEDC72BD /* LxMusicTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 89726DD8591CF60F652CCE775E7D6111 /* Build configuration list for PBXNativeTarget "LxMusicTests" */;
+			buildPhases = (
+				24104C2F59A6CE92DE807F07A6A52CDB /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				BA972F6DFC43757D6E5877A008D8E309 /* PBXTargetDependency */,
+			);
+			name = LxMusicTests;
+			productName = LxMusicTests;
+			productReference = B0B1F7FE4D7815B1313616C7138CAFCF /* LxMusicTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+		E955249E92964081F842272F14A587D2 /* LxMusic */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = EB835113D6C030656837BB4773C943A4 /* Build configuration list for PBXNativeTarget "LxMusic" */;
+			buildPhases = (
+				1E2B2772E3774EFF5A04BC086DEA050C /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = LxMusic;
+			productName = LxMusic;
+			productReference = 8C4AB3C029DD6C3B6963EC674D30CDF1 /* LxMusic.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		628D0D5A3AFBDBCB3B8BB57ED0F24134 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				LastUpgradeCheck = 1000;
+				TargetAttributes = {
+					0CF0ED1BEC1C5DBD8A5B08A0FEDC72BD = {
+						TestTargetID = E955249E92964081F842272F14A587D2;
+					};
+				};
+			};
+			buildConfigurationList = B7CAE11C667C5BC76ED23280AD69E2A2 /* Build configuration list for PBXProject "LxMusic" */;
+			compatibilityVersion = "Xcode 9.3";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+			);
+			mainGroup = ED51E102E77C07F5027A48D554E7C705;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				E955249E92964081F842272F14A587D2 /* LxMusic */,
+				0CF0ED1BEC1C5DBD8A5B08A0FEDC72BD /* LxMusicTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		1E2B2772E3774EFF5A04BC086DEA050C /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				E3DF663C0A784AC467A4049358510055 /* AppContainer.swift in Sources */,
+				5D477958F7A3EEF3EC2FB57306AE18C5 /* LxMusicApp.swift in Sources */,
+				4353BB6AF2EB31E058ADB8A0F74ABA66 /* RootView.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		24104C2F59A6CE92DE807F07A6A52CDB /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				0D58AB6F613F60531D8633C31D005212 /* SmokeTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		BA972F6DFC43757D6E5877A008D8E309 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = E955249E92964081F842272F14A587D2 /* LxMusic */;
+			targetProxy = DACAFB2CD8909B3CAD201F27A601241E /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		3C4EE48742D7B22E2874E13551363C88 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = LxMusic/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hopedeng.lxmusic;
+				PRODUCT_NAME = LxMusic;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		52330BB6B8645EBE87EF6EA044423631 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				ENABLE_TESTABILITY = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = iphoneos;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 5.9;
+			};
+			name = Debug;
+		};
+		90D4E87D81E1C2B3B48563DBE20D8F15 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.0;
+				SDKROOT = iphoneos;
+				SWIFT_VERSION = 5.9;
+			};
+			name = Release;
+		};
+		99AAC422DA53AAA25074F4908BBD78C8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hopedeng.lxmusic.tests;
+				PRODUCT_NAME = LxMusicTests;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LxMusic.app/LxMusic";
+				TEST_TARGET_NAME = LxMusic;
+			};
+			name = Debug;
+		};
+		BE02B7D577BBAB6F89A240A78994171B /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = LxMusic/Info.plist;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hopedeng.lxmusic;
+				PRODUCT_NAME = LxMusic;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		CB6B6B7A333176E9EB058880BB13AC12 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				PRODUCT_BUNDLE_IDENTIFIER = com.hopedeng.lxmusic.tests;
+				PRODUCT_NAME = LxMusicTests;
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/LxMusic.app/LxMusic";
+				TEST_TARGET_NAME = LxMusic;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		89726DD8591CF60F652CCE775E7D6111 /* Build configuration list for PBXNativeTarget "LxMusicTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				99AAC422DA53AAA25074F4908BBD78C8 /* Debug */,
+				CB6B6B7A333176E9EB058880BB13AC12 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = "";
+		};
+		B7CAE11C667C5BC76ED23280AD69E2A2 /* Build configuration list for PBXProject "LxMusic" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				52330BB6B8645EBE87EF6EA044423631 /* Debug */,
+				90D4E87D81E1C2B3B48563DBE20D8F15 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		EB835113D6C030656837BB4773C943A4 /* Build configuration list for PBXNativeTarget "LxMusic" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BE02B7D577BBAB6F89A240A78994171B /* Debug */,
+				3C4EE48742D7B22E2874E13551363C88 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = "";
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 628D0D5A3AFBDBCB3B8BB57ED0F24134 /* Project object */;
+}
