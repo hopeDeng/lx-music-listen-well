@@ -197,7 +197,7 @@ git commit -m "chore: scaffold native iOS app"
 - Create: `LxMusic/Core/Crypto/CryptoPrimitives.swift`
 - Test: `LxMusicTests/CryptoPrimitivesTests.swift`
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `LxMusicTests/CryptoPrimitivesTests.swift`：
 
@@ -231,7 +231,7 @@ final class CryptoPrimitivesTests: XCTestCase {
 }
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run:
 ```bash
@@ -240,7 +240,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic -destination 'platfor
 
 Expected: 编译失败，提示 `CryptoPrimitives` 不存在。
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 `LxMusic/Core/Crypto/CryptoPrimitives.swift`：
 
@@ -273,7 +273,7 @@ enum CryptoPrimitives {
 }
 ```
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 Run:
 ```bash
@@ -282,7 +282,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic -destination 'platfor
 
 Expected: 全部通过。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add LxMusic/Core/Crypto/CryptoPrimitives.swift LxMusicTests/CryptoPrimitivesTests.swift
