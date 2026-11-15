@@ -1,0 +1,18 @@
+{
+  "name": "lx-music-sdk-bundle",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "smoke": "node smoke.mjs",
+    "sync": "bash sync.sh"
+  },
+  "devDependencies": {
+    "esbuild": "^0.25.0"
+  },
+  "dependencies": {
+    "buffer": "^6.0.3",
+    "he": "^1.2.0",
+    "pako": "^2.1.0"
+  }
+}

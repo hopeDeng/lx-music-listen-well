@@ -4,3 +4,4 @@ DerivedData/
 xcuserdata/
 *.xcuserstate
 *.ipa
+Tools/music-sdk/node_modules/
