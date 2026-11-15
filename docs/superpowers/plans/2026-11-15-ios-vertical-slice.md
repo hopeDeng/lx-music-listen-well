@@ -1548,7 +1548,7 @@ git commit -m "test: cover source runtime request bridge and timeout"
 - Modify: `LxMusic/Core/SourceEngine/ScriptStore.swift`
 - Test: `LxMusicTests/ScriptStoreTests.swift`
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `LxMusicTests/ScriptStoreTests.swift`：
 
@@ -1601,7 +1601,7 @@ final class ScriptStoreTests: XCTestCase {
 }
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run:
 ```bash
@@ -1610,7 +1610,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic -destination 'platfor
 
 Expected: 编译失败，提示 `ScriptStore` 缺少初始化或方法。
 
-- [ ] **Step 3: 实现 ScriptStore**
+- [x] **Step 3: 实现 ScriptStore**
 
 把 `LxMusic/Core/SourceEngine/ScriptStore.swift` 替换为：
 
@@ -1741,7 +1741,7 @@ final class ScriptStore {
 }
 ```
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 Run:
 ```bash
@@ -1750,7 +1750,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic -destination 'platfor
 
 Expected: 全部通过。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add LxMusic/Core/SourceEngine/ScriptStore.swift LxMusicTests/ScriptStoreTests.swift
