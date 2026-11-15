@@ -21,6 +21,16 @@ enum CryptoPrimitives {
     return digest.map { String(format: "%02x", $0) }.joined()
   }
 
+  static func md5Hex(_ string: String) -> String {
+    let digest = Insecure.MD5.hash(data: Data(string.utf8))
+    return digest.map { String(format: "%02x", $0) }.joined()
+  }
+
+  static func sha1Hex(_ string: String) -> String {
+    let digest = Insecure.SHA1.hash(data: Data(string.utf8))
+    return digest.map { String(format: "%02x", $0) }.joined()
+  }
+
   /// 对齐 Android 的 `b642buf`：Base64 解码后按有符号 Int8 输出 JSON 数组。
   static func signedByteArrayJSON(base64 string: String) -> String {
     guard let data = base64Decode(string) else { return "" }
