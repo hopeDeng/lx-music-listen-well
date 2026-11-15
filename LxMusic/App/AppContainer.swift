@@ -6,16 +6,30 @@ final class AppContainer: ObservableObject {
   let player = PlayerEngine()
   let httpClient = HTTPClient()
   let sourceManager: ScriptSourceManager
-  lazy var playback = PlaybackController(player: player, sources: sourceManager)
+  let onlineService: OnlineSourceService
 
   init() {
-    sourceManager = ScriptSourceManager(
+    let sourceManager = ScriptSourceManager(
       scriptStore: scriptStore,
       httpClient: httpClient,
       preloadScript: Self.loadPreloadScript(),
       bundledScript: Self.loadBundledDefaultScript()
     )
+    self.sourceManager = sourceManager
+
+    let runtime: MusicSDKCalling
+    if let created = try? MusicSDKRuntime(http: httpClient) {
+      runtime = created
+    } else {
+      runtime = UnavailableMusicSDK()
+    }
+    onlineService = OnlineSourceService(
+      runtime: runtime,
+      cache: OnlineSourceCache()
+    )
   }
+
+  lazy var playback = PlaybackController(player: player, sources: sourceManager)
 
   func loadSongs() -> [MusicInfo] {
     guard let url = Bundle.main.url(forResource: "sample_songs", withExtension: "json"),

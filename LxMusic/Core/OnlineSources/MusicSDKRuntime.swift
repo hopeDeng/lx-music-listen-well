@@ -28,6 +28,12 @@ protocol MusicSDKCalling {
   func call(source: String, module: String, method: String, arguments: [Any]) async throws -> String
 }
 
+struct UnavailableMusicSDK: MusicSDKCalling {
+  func call(source: String, module: String, method: String, arguments: [Any]) async throws -> String {
+    throw MusicSDKRuntimeError.bundleMissing
+  }
+}
+
 final class MusicSDKRuntime {
   private let context: JSContext
   private let http: HTTPRequesting
