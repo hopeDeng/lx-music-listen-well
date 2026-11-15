@@ -105,7 +105,14 @@ struct SearchView: View {
           }
         }
       } else {
-        Section("歌单") {
+        Section {
+          NavigationLink("分类浏览") {
+            SongListCategoryView(
+              service: songListService,
+              source: viewModel.source == "all" ? "kw" : viewModel.source,
+              playback: playback
+            )
+          }
           ForEach(viewModel.songLists) { list in
             NavigationLink {
               SongListDetailView(
@@ -119,6 +126,8 @@ struct SearchView: View {
               SongListRow(list: list)
             }
           }
+        } header: {
+          Text("歌单")
         }
       }
 
