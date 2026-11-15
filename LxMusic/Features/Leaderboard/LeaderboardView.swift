@@ -36,6 +36,10 @@ struct LeaderboardView: View {
             }
           }
         }
+        if !viewModel.isLoading, viewModel.boards.isEmpty {
+          Text("暂无榜单数据")
+            .foregroundColor(.secondary)
+        }
       }
 
       if viewModel.isLoading {

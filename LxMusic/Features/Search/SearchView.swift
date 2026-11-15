@@ -88,6 +88,12 @@ struct SearchView: View {
               )
             }
           }
+          if viewModel.didSearch,
+             !viewModel.isLoading,
+             viewModel.songs.isEmpty {
+            Text("没有找到相关歌曲")
+              .foregroundColor(.secondary)
+          }
           if viewModel.source != "all" && viewModel.page < viewModel.allPage {
             Button {
               Task { await viewModel.loadMore() }
@@ -125,6 +131,12 @@ struct SearchView: View {
             } label: {
               SongListRow(list: list)
             }
+          }
+          if viewModel.didSearch,
+             !viewModel.isLoading,
+             viewModel.songLists.isEmpty {
+            Text("没有找到相关歌单")
+              .foregroundColor(.secondary)
           }
         } header: {
           Text("歌单")

@@ -49,6 +49,10 @@ struct SongListDetailView: View {
             )
           }
         }
+        if !viewModel.isLoading, viewModel.songs.isEmpty {
+          Text("暂无歌曲")
+            .foregroundColor(.secondary)
+        }
         if viewModel.page < viewModel.allPage {
           Button {
             Task { await viewModel.loadMore() }

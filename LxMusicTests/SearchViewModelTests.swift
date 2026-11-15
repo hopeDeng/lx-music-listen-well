@@ -6,7 +6,14 @@ private final class FakeSearchService: OnlineSearching {
   var tipHandler: (String) async throws -> [String]
   var hotHandler: (String) async throws -> [String]
   var songListHandler: (String, String, Int) async throws -> OnlineSongListResult
-  private(set) var searchedSources: [String] = []
+  private let lock = NSLock()
+  private var recordedSources: [String] = []
+
+  var searchedSources: [String] {
+    lock.lock()
+    defer { lock.unlock() }
+    return recordedSources
+  }
 
   init() {
     searchHandler = { source, text, page in
@@ -41,7 +48,9 @@ private final class FakeSearchService: OnlineSearching {
   }
 
   func search(source: String, text: String, page: Int, limit: Int) async throws -> OnlineSearchResult {
-    searchedSources.append(source)
+    lock.lock()
+    recordedSources.append(source)
+    lock.unlock()
     return try await searchHandler(source, text, page)
   }
   func tipSearch(keyword: String) async throws -> [String] { try await tipHandler(keyword) }
