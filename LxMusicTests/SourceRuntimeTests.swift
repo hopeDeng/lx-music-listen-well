@@ -129,6 +129,83 @@ final class SourceRuntimeTests: XCTestCase {
     XCTAssertEqual(url.absoluteString, "https://cdn.example.com/song.mp3")
   }
 
+  func testMusicURLPassesFlattenedMusicInfo() async throws {
+    let script = """
+    const { EVENT_NAMES, on, send } = globalThis.lx
+    on(EVENT_NAMES.request, async ({ action, info }) => {
+      if (action !== 'musicUrl') throw new Error('unsupported action')
+      if (info.musicInfo.meta) throw new Error('payload should be flat')
+      if (info.musicInfo.songmid !== 'abc') throw new Error('missing songmid')
+      return 'https://cdn.example.com/legacy.mp3'
+    })
+    send(EVENT_NAMES.inited, {
+      sources: { kw: { type: 'music', actions: ['musicUrl'], qualitys: ['128k'] } }
+    })
+    """
+
+    let runtime = SourceRuntime(requestTimeout: 2, initTimeout: 2)
+    _ = try await runtime.load(script: script, meta: meta, preload: preload)
+    let music = MusicInfo(
+      id: "kw_abc",
+      name: "song",
+      singer: "artist",
+      source: "kw",
+      meta: ["songmid": .string("abc")]
+    )
+    let url = try await runtime.musicURL(source: "kw", musicInfo: music, quality: "128k")
+    XCTAssertEqual(url.absoluteString, "https://cdn.example.com/legacy.mp3")
+  }
+
+  func testBundledDefaultScriptBuildsSongURL() async throws {
+    let root = URL(fileURLWithPath: #filePath)
+      .deletingLastPathComponent()
+      .deletingLastPathComponent()
+    let script = try String(
+      contentsOf: root.appendingPathComponent("LxMusic/Resources/default-source.js"),
+      encoding: .utf8
+    )
+    let box = LockedBox<URL?>(nil)
+    MockURLProtocol.handler = { request in
+      box.value = request.url
+      let body = "{\"code\":0,\"data\":\"https://cdn.example.com/default.mp3\"}"
+      let response = HTTPURLResponse(
+        url: request.url!,
+        statusCode: 200,
+        httpVersion: nil,
+        headerFields: ["Content-Type": "application/json"]
+      )!
+      return (response, Data(body.utf8))
+    }
+    let configuration = URLSessionConfiguration.ephemeral
+    configuration.protocolClasses = [MockURLProtocol.self]
+    let http = HTTPClient(session: URLSession(configuration: configuration))
+
+    let runtime = SourceRuntime(http: http, requestTimeout: 3, initTimeout: 3)
+    _ = try await runtime.load(
+      script: script,
+      meta: ScriptMeta(
+        id: "bundled-default",
+        name: "内置音源",
+        description: "",
+        version: "",
+        author: "",
+        homepage: "",
+        fileName: "bundled-default.js"
+      ),
+      preload: preload
+    )
+    let music = MusicInfo(
+      id: "kw_12345",
+      name: "song",
+      singer: "artist",
+      source: "kw",
+      meta: ["songmid": .string("12345")]
+    )
+    let url = try await runtime.musicURL(source: "kw", musicInfo: music, quality: "128k")
+    XCTAssertEqual(url.absoluteString, "https://cdn.example.com/default.mp3")
+    XCTAssertEqual(box.value?.path, "/url/kw/12345/128k")
+  }
+
   func testMusicURLTimesOut() async {
     MockURLProtocol.handler = { _ in
       let response = HTTPURLResponse(url: URL(string: "https://api.example.com")!, statusCode: 200, httpVersion: nil, headerFields: nil)!

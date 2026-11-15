@@ -5008,7 +5008,7 @@ git commit -m "docs: document musicSdk sync and bundle workflow"
 
 ### 测试
 
-- 单元测试 83 个全部通过（`xcodebuild test`，iPhone 16 / iOS 18.6 模拟器）。
+- 单元测试 87 个全部通过（`xcodebuild test`，iPhone 16 / iOS 18.6 模拟器）。
 - 覆盖：Crypto、MusicSDKRuntime、OnlineModels、OnlineSourceService、ScriptSourceManager、Playback、Search、SongList、Leaderboard。
 
 ### 真实网络链路验证（musicSdk @ 0669d1b）
@@ -5034,6 +5034,14 @@ git commit -m "docs: document musicSdk sync and bundle workflow"
 已修复的上游问题：
 
 - wy `weapi` 的 `secretKey` 由 `String(Math.random()).substring(2, 18)` 生成，可能不足 16 字符导致 AES key 非法。`Tools/music-sdk/sync.sh` 在同步后追加 `.padEnd(16, '0')` 补丁。
+
+### 自定义音源播放修复
+
+现象：搜索页与歌单歌曲播放时报「酷我歌曲ID不存在」。
+
+原因：`SourceRuntime` 把 `MusicInfo.jsonObject`（`{id,name,singer,source,meta:{...}}`）直接传给用户音源；Android 端传给自定义源的是 `toOldMusicInfo()` 的扁平旧格式（`songmid`/`hash`/`types`/`_types`/`typeUrl` 在顶层）。脚本读取 `musicInfo.hash ?? musicInfo.songmid` 得到 `undefined`，请求变成 `/url/kw/undefined/128k`。
+
+修复：`MusicInfo` 新增 `legacyObject`，平铺 `meta` 并补齐 `songmid`/`songId`/`img`/`albumName`/`interval`/`typeUrl`，`SourceRuntime.musicURL` 改用该结构。新增 3 个测试：扁平契约、id 回退、用真实 `default-source.js` 断言请求路径为 `/url/kw/12345/128k`。
 
 ### 偏差
 

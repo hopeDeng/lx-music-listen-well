@@ -65,7 +65,7 @@ final class SourceRuntime {
         "action": "musicUrl",
         "info": [
           "type": quality,
-          "musicInfo": musicInfo.jsonObject,
+          "musicInfo": musicInfo.legacyObject,
         ],
       ],
     ]

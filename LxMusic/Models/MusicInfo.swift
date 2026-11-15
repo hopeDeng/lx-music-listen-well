@@ -43,6 +43,25 @@ struct MusicInfo: Codable, Equatable, Identifiable {
     )
   }
 
+  var legacyObject: [String: Any] {
+    var object = meta.mapValues { $0.anyValue }
+    object["name"] = name
+    object["singer"] = singer
+    object["source"] = source
+
+    let songmid = (meta["songmid"] ?? meta["songId"])?.stringValue ?? id
+    object["songmid"] = songmid
+    object["songId"] = meta["songId"]?.stringValue ?? songmid
+
+    object["interval"] = interval ?? meta["interval"]?.stringValue ?? "00:00"
+    object["albumName"] = albumName ?? meta["albumName"]?.stringValue ?? ""
+    object["img"] = picUrl ?? meta["img"]?.stringValue ?? ""
+    object["typeUrl"] = meta["typeUrl"]?.anyValue ?? [String: Any]()
+    if object["types"] == nil, let types = meta["qualitys"] { object["types"] = types.anyValue }
+    if object["_types"] == nil, let types = meta["_qualitys"] { object["_types"] = types.anyValue }
+    return object
+  }
+
   var jsonObject: [String: Any] {
     var object: [String: Any] = [
       "id": id,

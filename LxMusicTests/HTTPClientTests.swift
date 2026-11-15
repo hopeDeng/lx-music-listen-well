@@ -103,6 +103,28 @@ final class HTTPClientTests: XCTestCase {
   }
 }
 
+final class LockedBox<Value> {
+  private let lock = NSLock()
+  private var storage: Value
+
+  init(_ value: Value) {
+    storage = value
+  }
+
+  var value: Value {
+    get {
+      lock.lock()
+      defer { lock.unlock() }
+      return storage
+    }
+    set {
+      lock.lock()
+      defer { lock.unlock() }
+      storage = newValue
+    }
+  }
+}
+
 final class MockURLProtocol: URLProtocol {
   static var handler: ((URLRequest) -> (HTTPURLResponse, Data))?
 
