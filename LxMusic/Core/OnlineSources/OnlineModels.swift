@@ -81,3 +81,17 @@ struct OnlineSongListResult: Equatable {
   let limit: Int
   let source: String
 }
+
+struct OnlineTag: Equatable, Identifiable {
+  let id: String
+  let name: String
+  let source: String
+  let raw: [String: JSONValue]
+
+  init(raw: [String: JSONValue], fallbackSource: String) {
+    self.raw = raw
+    name = raw["name"]?.stringValue ?? ""
+    source = raw["source"]?.stringValue ?? fallbackSource
+    id = raw["id"]?.stringValue ?? raw["name"]?.stringValue ?? ""
+  }
+}

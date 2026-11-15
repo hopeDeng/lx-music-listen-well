@@ -24,6 +24,10 @@ enum MusicSDKRuntimeError: LocalizedError {
   }
 }
 
+protocol MusicSDKCalling {
+  func call(source: String, module: String, method: String, arguments: [Any]) async throws -> String
+}
+
 final class MusicSDKRuntime {
   private let context: JSContext
   private let http: HTTPRequesting
@@ -256,3 +260,5 @@ final class MusicSDKRuntime {
     return json
   }
 }
+
+extension MusicSDKRuntime: MusicSDKCalling {}
