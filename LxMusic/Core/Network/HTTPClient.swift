@@ -95,3 +95,14 @@ final class HTTPClient {
     value.addingPercentEncoding(withAllowedCharacters: .alphanumerics) ?? value
   }
 }
+
+protocol HTTPRequesting {
+  @discardableResult
+  func request(
+    url: String,
+    options: [String: Any],
+    completion: @escaping (Result<HTTPResponse, Error>) -> Void
+  ) -> () -> Void
+}
+
+extension HTTPClient: HTTPRequesting {}
