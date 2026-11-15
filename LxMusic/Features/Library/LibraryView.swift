@@ -1,12 +1,21 @@
 import SwiftUI
 
 struct LibraryView: View {
-  @ObservedObject var viewModel: LibraryViewModel
+  @ObservedObject var container: AppContainer
+  @ObservedObject var playback: PlaybackController
+  private let songs: [MusicInfo]
+
+  init(container: AppContainer, playback: PlaybackController) {
+    self.container = container
+    self.playback = playback
+    self.songs = container.loadSongs()
+  }
 
   var body: some View {
-    List(viewModel.songs) { song in
+    List(songs) { song in
       Button {
-        Task { await viewModel.play(song) }
+        let index = songs.firstIndex(of: song) ?? 0
+        playback.play(queue: songs, startingAt: index)
       } label: {
         HStack {
           VStack(alignment: .leading, spacing: 4) {
@@ -17,19 +26,19 @@ struct LibraryView: View {
               .foregroundColor(.secondary)
           }
           Spacer()
-          if viewModel.loadingSongID == song.id {
+          if playback.loadingSongID == song.id {
             ProgressView()
           }
         }
       }
     }
     .alert("出错了", isPresented: Binding(
-      get: { viewModel.errorMessage != nil },
-      set: { if !$0 { viewModel.errorMessage = nil } }
+      get: { playback.errorMessage != nil },
+      set: { if !$0 { playback.errorMessage = nil } }
     )) {
       Button("好", role: .cancel) {}
     } message: {
-      Text(viewModel.errorMessage ?? "")
+      Text(playback.errorMessage ?? "")
     }
   }
 }

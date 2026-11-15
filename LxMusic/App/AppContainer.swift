@@ -6,6 +6,7 @@ final class AppContainer: ObservableObject {
   let player = PlayerEngine()
   let httpClient = HTTPClient()
   let sourceManager: ScriptSourceManager
+  lazy var playback = PlaybackController(player: player, sources: sourceManager)
 
   init() {
     sourceManager = ScriptSourceManager(

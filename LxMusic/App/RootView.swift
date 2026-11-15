@@ -2,16 +2,21 @@ import SwiftUI
 
 struct RootView: View {
   @ObservedObject var container: AppContainer
-  @StateObject private var library: LibraryViewModel
+  @StateObject private var playback: PlaybackController
 
   init(container: AppContainer) {
     self.container = container
-    _library = StateObject(wrappedValue: LibraryViewModel(container: container))
+    _playback = StateObject(
+      wrappedValue: PlaybackController(
+        player: container.player,
+        sources: container.sourceManager
+      )
+    )
   }
 
   var body: some View {
     NavigationView {
-      LibraryView(viewModel: library)
+      LibraryView(container: container, playback: playback)
         .navigationTitle("歌单")
         .toolbar {
           NavigationLink(destination: SettingsView(
@@ -26,7 +31,7 @@ struct RootView: View {
       MiniPlayerView(player: container.player)
     }
     .task {
-      await library.loadScript()
+      await container.sourceManager.loadScript()
     }
   }
 }
