@@ -1039,7 +1039,7 @@ git commit -m "feat: add source models and preload resource"
 - Create: `LxMusic/Core/SourceEngine/ScriptStore.swift`（仅 `ScriptMeta` 类型，完整存储在 Task 9）
 - Test: `LxMusicTests/SourceRuntimeTests.swift`
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `LxMusicTests/SourceRuntimeTests.swift`：
 
@@ -1106,7 +1106,7 @@ final class SourceRuntimeTests: XCTestCase {
 }
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run:
 ```bash
@@ -1115,7 +1115,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic -destination 'platfor
 
 Expected: 编译失败，提示 `SourceRuntime` / `ScriptMeta` 不存在。
 
-- [ ] **Step 3: 定义 ScriptMeta**
+- [x] **Step 3: 定义 ScriptMeta**
 
 `LxMusic/Core/SourceEngine/ScriptStore.swift`（此任务只放类型，Task 9 补实现）：
 
@@ -1133,7 +1133,7 @@ struct ScriptMeta: Codable, Equatable {
 }
 ```
 
-- [ ] **Step 4: 实现 SourceRuntime（加载 + init + 宿主函数）**
+- [x] **Step 4: 实现 SourceRuntime（加载 + init + 宿主函数）**
 
 `LxMusic/Core/SourceEngine/SourceRuntime.swift`：
 
@@ -1406,7 +1406,7 @@ final class SourceRuntime {
 }
 ```
 
-- [ ] **Step 5: 运行测试确认通过**
+- [x] **Step 5: 运行测试确认通过**
 
 Run:
 ```bash
@@ -1416,7 +1416,9 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic -destination 'platfor
 
 Expected: 全部通过（`testLoadsScriptAndReceivesInit` 能拿到 `kw` 的能力）。
 
-- [ ] **Step 6: 提交**
+> **实现记录（偏差）：** 原生 `JSContext` 没有 `console`，preload 末尾会调用 `console.log`，因此 `prepare` 在加载 preload 前注入空的 `console` 对象。
+
+- [x] **Step 6: 提交**
 
 ```bash
 git add LxMusic/Core/SourceEngine/SourceRuntime.swift LxMusic/Core/SourceEngine/ScriptStore.swift LxMusicTests/SourceRuntimeTests.swift LxMusic.xcodeproj
