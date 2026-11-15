@@ -297,7 +297,7 @@ git commit -m "feat: add base64/md5/signed-byte crypto primitives"
 - Create: `LxMusic/Core/Crypto/AESCipher.swift`
 - Test: `LxMusicTests/AESCipherTests.swift`
 
-- [ ] **Step 1: 写失败测试**
+- [x] **Step 1: 写失败测试**
 
 `LxMusicTests/AESCipherTests.swift`：
 
@@ -341,7 +341,7 @@ final class AESCipherTests: XCTestCase {
 }
 ```
 
-- [ ] **Step 2: 运行测试确认失败**
+- [x] **Step 2: 运行测试确认失败**
 
 Run:
 ```bash
@@ -350,7 +350,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic -destination 'platfor
 
 Expected: 编译失败，提示 `AESCipher` 不存在。
 
-- [ ] **Step 3: 实现**
+- [x] **Step 3: 实现**
 
 `LxMusic/Core/Crypto/AESCipher.swift`：
 
@@ -402,7 +402,7 @@ enum AESCipher {
 }
 ```
 
-- [ ] **Step 4: 运行测试确认通过**
+- [x] **Step 4: 运行测试确认通过**
 
 Run:
 ```bash
@@ -411,7 +411,7 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic -destination 'platfor
 
 Expected: 全部通过。
 
-- [ ] **Step 5: 提交**
+- [x] **Step 5: 提交**
 
 ```bash
 git add LxMusic/Core/Crypto/AESCipher.swift LxMusicTests/AESCipherTests.swift

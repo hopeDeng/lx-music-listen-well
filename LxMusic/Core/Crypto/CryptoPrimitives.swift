@@ -3,7 +3,11 @@ import Foundation
 
 enum CryptoPrimitives {
   static func base64Encode(_ string: String) -> String {
-    Data(string.utf8).base64EncodedString()
+    base64Encode(Data(string.utf8))
+  }
+
+  static func base64Encode(_ data: Data) -> String {
+    data.base64EncodedString()
   }
 
   static func base64Decode(_ string: String) -> Data? {
