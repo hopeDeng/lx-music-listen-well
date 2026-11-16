@@ -1,5 +1,14 @@
 import Foundation
 
+struct HTTPTransportError: LocalizedError {
+  let url: URL
+  let underlying: URLError
+
+  var errorDescription: String? {
+    "\(underlying.localizedDescription) (\(underlying.code.rawValue)) \(url.absoluteString)"
+  }
+}
+
 struct HTTPResponse {
   let statusCode: Int
   let statusMessage: String
@@ -61,6 +70,10 @@ final class HTTPClient {
     let binary = options["binary"] as? Bool ?? false
 
     let task = session.dataTask(with: request) { data, response, error in
+      if let error = error as? URLError {
+        completion(.failure(HTTPTransportError(url: url, underlying: error)))
+        return
+      }
       if let error = error {
         completion(.failure(error))
         return

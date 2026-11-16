@@ -10,6 +10,9 @@ struct SettingsView: View {
   @State private var alertTitle = ""
   @State private var alertMessage = ""
   @State private var showAlert = false
+  @State private var apiURL = ""
+  @State private var apiKey = ""
+
 
   var body: some View {
     List {
@@ -50,6 +53,23 @@ struct SettingsView: View {
       } footer: {
         Text("支持 LX Music 自定义音源脚本，用于解析歌曲播放地址与歌词。")
       }
+      Section {
+        TextField("服务器地址", text: $apiURL)
+          .textInputAutocapitalization(.never)
+          .autocorrectionDisabled()
+          .keyboardType(.URL)
+        TextField("请求 Key（可选）", text: $apiKey)
+          .textInputAutocapitalization(.never)
+          .autocorrectionDisabled()
+        Button("保存并重载") {
+          sourceManager.updateServerOverride(apiURL: apiURL, apiKey: apiKey)
+          show(title: "已保存", message: "内置音源将使用新的服务器地址重新加载。")
+        }
+      } header: {
+        Text("内置音源服务器")
+      } footer: {
+        Text("公共音源服务器可能随时失效。可填写自建的 LX Music API Server 地址；留空则使用脚本默认值。仅对内置换源生效。")
+      }
       if let error = sourceManager.scriptError {
         Section("状态详情") {
           Text(error)
@@ -79,6 +99,8 @@ struct SettingsView: View {
       Text(alertMessage)
     }
     .task {
+      if apiURL.isEmpty { apiURL = sourceManager.apiURL }
+      if apiKey.isEmpty { apiKey = sourceManager.apiKey }
       await sourceManager.loadScript()
     }
   }

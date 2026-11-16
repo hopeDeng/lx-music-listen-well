@@ -18656,6 +18656,56 @@ ${result.lyric}`;
   var mg_default = mg;
 
   // entry.js
+  var KW_BOARD_LIMIT = 100;
+  var kwBoardQualities = (formats) => {
+    const fields = String(formats || "").split("|");
+    const has = (prefix) => fields.some((field) => field.startsWith(prefix));
+    const types = [];
+    const _types = {};
+    const add = (type) => {
+      types.push({ type, size: null });
+      _types[type] = { size: null };
+    };
+    if (has("MP3128")) add("128k");
+    if (has("MP3H")) add("320k");
+    if (has("ALFLAC")) add("flac");
+    if (has("ZPGA")) add("flac24bit");
+    return { types, _types };
+  };
+  kw_default.leaderboard.getList = async (bangid, page = 1) => {
+    const url = `https://kbangserver.kuwo.cn/ksong.s?from=pc&fmt=json&pn=${page - 1}&rn=${KW_BOARD_LIMIT}&type=bang&data=content&id=${bangid}&show_copyright_off=0&pcmp4=1&isbang=1`;
+    const { statusCode, body } = await httpFetch(url, { timeout: 2e4 }).promise;
+    if (statusCode !== 200 || !body || !Array.isArray(body.musiclist)) {
+      throw new Error("kw board request failed");
+    }
+    const list = body.musiclist.map((item) => {
+      const { types, _types } = kwBoardQualities(item.formats);
+      const hash = String(item.param || "").split(";")[5] || `MUSIC_${item.id}`;
+      return {
+        singer: formatSinger(decodeName(item.artist)),
+        name: decodeName(item.name),
+        albumName: decodeName(item.album),
+        albumId: item.albumid,
+        songmid: item.id,
+        hash,
+        source: "kw",
+        interval: formatPlayTime(Number(item.song_duration) || 0),
+        img: null,
+        lrc: null,
+        otherSource: null,
+        types,
+        _types,
+        typeUrl: {}
+      };
+    });
+    return {
+      total: Number(body.num) || list.length,
+      list,
+      limit: KW_BOARD_LIMIT,
+      page,
+      source: "kw"
+    };
+  };
   var sources2 = { kw: kw_default, kg: kg_default, tx: tx_default, wy: wy_default, mg: mg_default };
   globalThis.__lx_msdk_call__ = async function(callID, source, module, method, argsJSON) {
     let payload;

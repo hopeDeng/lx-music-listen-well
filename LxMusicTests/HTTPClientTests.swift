@@ -60,6 +60,24 @@ final class HTTPClientTests: XCTestCase {
     wait(for: [expectation], timeout: 2)
   }
 
+  func testTransportErrorReportsURLAndCode() {
+    MockURLProtocol.handler = { _ in
+      throw URLError(.cannotConnectToHost)
+    }
+
+    let expectation = expectation(description: "response")
+    makeClient().request(url: "https://example.com/api", options: [:]) { result in
+      if case .failure(let error) = result {
+        XCTAssertTrue(error.localizedDescription.contains("https://example.com/api"))
+        XCTAssertTrue(error.localizedDescription.contains("\(URLError.Code.cannotConnectToHost.rawValue)"))
+      } else {
+        XCTFail("expected failure")
+      }
+      expectation.fulfill()
+    }
+    wait(for: [expectation], timeout: 2)
+  }
+
   func testFormBodyIsURLEncoded() {
     MockURLProtocol.handler = { request in
       let body = Self.bodyData(of: request).flatMap { String(data: $0, encoding: .utf8) }
@@ -146,17 +164,21 @@ final class LockedBox<Value> {
 }
 
 final class MockURLProtocol: URLProtocol {
-  static var handler: ((URLRequest) -> (HTTPURLResponse, Data))?
+  static var handler: ((URLRequest) throws -> (HTTPURLResponse, Data))?
 
   override class func canInit(with request: URLRequest) -> Bool { true }
   override class func canonicalRequest(for request: URLRequest) -> URLRequest { request }
 
   override func startLoading() {
     guard let handler = Self.handler else { return }
-    let (response, data) = handler(request)
-    client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
-    client?.urlProtocol(self, didLoad: data)
-    client?.urlProtocolDidFinishLoading(self)
+    do {
+      let (response, data) = try handler(request)
+      client?.urlProtocol(self, didReceive: response, cacheStoragePolicy: .notAllowed)
+      client?.urlProtocol(self, didLoad: data)
+      client?.urlProtocolDidFinishLoading(self)
+    } catch {
+      client?.urlProtocol(self, didFailWithError: error)
+    }
   }
 
   override func stopLoading() {}

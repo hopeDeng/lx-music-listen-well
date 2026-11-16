@@ -80,6 +80,10 @@
 - tx 歌单搜索 `max retry`：接口返回体含被截断的 UTF-8 字节，`HTTPClient` 严格 UTF-8 解码失败导致 body 为空；改为 `String(decoding:as:)` 容错解码。
 - 补充测试：ECB PKCS7 向量、非法 UTF-8 解码、平台/模式切换重新搜索，全量 123 个通过。
 
+- 酷我飙升榜等榜单详情报 `aes encrypt failed`：上游 `wbdCrypto` 对非 16 字节对齐的明文使用 ECB NoPadding，服务端会拒绝任意填充。改用无需加密的 `kbangserver.kuwo.cn/ksong.s` 老接口，在 `Tools/music-sdk/entry.js` 中覆盖 `kw.leaderboard.getList`（从 `param` 取 `MUSIC_<rid>` 作为 hash，从 `formats` 推导音质）。
+- 咪咕/酷狗播放地址失败：内置音源脚本的公共服务器 `43.248.185.248:9763` 已不可达（连接超时）。设置页新增「内置音源服务器」地址/Key 配置，可指向自建的 LX Music API Server；HTTP 传输错误现在会带上 URL 与错误码，便于定位。
+- 补充测试：HTTP 传输错误信息、内置音源服务器覆盖（含引号转义），全量 127 个通过。
+
 ## 长期 Backlog
 
 - 歌单持久化与收藏。
