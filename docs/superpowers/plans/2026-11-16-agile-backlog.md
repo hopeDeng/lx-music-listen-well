@@ -69,6 +69,11 @@
 - 模拟器安装启动验证通过（进程存活）。
 - 产物：`LxMusic-unsigned.ipa` 506K，sha256 `e4fb476c629be6aa2442928531f5f39e8e383cc20630133075468dd0f5a4d825`。
 
+## 缺陷修复
+
+- 播放音质按歌曲 `_qualitys` 与音源声明音质求交集选择（优先 128k），避免无 128k 的歌曲请求 128k 导致「未获取到有效播放链接」；无可用音质时提示「当前音源无法提供该歌曲的可用音质」。
+- 新增 `SourceRuntimeError.qualityUnavailable` 与 `ScriptSourceManager.selectQuality`，补充 6 个测试。
+
 ## 长期 Backlog
 
 - 歌单持久化与收藏。

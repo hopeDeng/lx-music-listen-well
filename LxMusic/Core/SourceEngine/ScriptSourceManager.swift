@@ -61,11 +61,29 @@ final class ScriptSourceManager: ObservableObject {
   }
 
   func quality(for source: String) -> String? {
-    guard let qualities = initInfo?.sources[source]?.qualitys,
-          !qualities.isEmpty else {
-      return nil
+    guard let qualities = initInfo?.sources[source]?.qualitys else { return nil }
+    return Self.selectQuality(supported: qualities, available: nil)
+  }
+
+  func quality(for song: MusicInfo) -> String? {
+    guard let qualities = initInfo?.sources[song.source]?.qualitys else { return nil }
+    let available = song.meta["_qualitys"]?.objectValue
+      ?? song.meta["_types"]?.objectValue
+    return Self.selectQuality(supported: qualities, available: available)
+  }
+
+  static func selectQuality(
+    supported: [String],
+    available: [String: JSONValue]?
+  ) -> String? {
+    guard !supported.isEmpty else { return nil }
+    let preference = ["128k", "320k", "flac", "flac24bit"]
+    guard let available else {
+      return preference.first { supported.contains($0) } ?? supported[0]
     }
-    return qualities.contains("128k") ? "128k" : qualities[0]
+    let usable = supported.filter { available[$0] != nil }
+    guard !usable.isEmpty else { return nil }
+    return preference.first { usable.contains($0) } ?? usable[0]
   }
 
   func rawLyric(for song: MusicInfo) async throws -> LyricPayload {
@@ -88,8 +106,8 @@ final class ScriptSourceManager: ObservableObject {
     guard info.sources[song.source] != nil else {
       throw SourceRuntimeError.sourceUnsupported(song.source)
     }
-    guard let quality = quality(for: song.source) else {
-      throw SourceRuntimeError.initFailed("音源未提供可用音质")
+    guard let quality = quality(for: song) else {
+      throw SourceRuntimeError.qualityUnavailable
     }
     return try await runtime.musicURL(
       source: song.source,

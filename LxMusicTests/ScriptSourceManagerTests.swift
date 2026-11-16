@@ -19,7 +19,7 @@ final class ScriptSourceManagerTests: XCTestCase {
   })
   send(EVENT_NAMES.inited, {
     sources: {
-      kw: { type: 'music', actions: ['musicUrl'], qualitys: ['128k', '320k'] }
+      kw: { type: 'music', actions: ['musicUrl'], qualitys: ['128k', '320k', 'flac', 'flac24bit'] }
     }
   })
   """
@@ -47,6 +47,62 @@ final class ScriptSourceManagerTests: XCTestCase {
     XCTAssertEqual(manager.quality(for: "kw"), "128k")
   }
 
+  func testQualityUsesSongAvailableQuality() async throws {
+    let manager = try makeManager()
+    await manager.loadScript()
+    let song = MusicInfo(
+      id: "1", name: "song", singer: "artist", source: "kw",
+      meta: [
+        "songmid": .string("1"),
+        "_qualitys": .object(["flac": .object(["size": .string("30M")])]),
+      ]
+    )
+    XCTAssertEqual(manager.quality(for: song), "flac")
+  }
+
+  func testQualityPrefers128kWhenAvailable() async throws {
+    let manager = try makeManager()
+    await manager.loadScript()
+    let song = MusicInfo(
+      id: "1", name: "song", singer: "artist", source: "kw",
+      meta: [
+        "songmid": .string("1"),
+        "_qualitys": .object([
+          "320k": .object([:]),
+          "flac": .object([:]),
+        ]),
+      ]
+    )
+    XCTAssertEqual(manager.quality(for: song), "320k")
+  }
+
+  func testQualityNilWhenSongHasNoSupportedQuality() async throws {
+    let manager = try makeManager()
+    await manager.loadScript()
+    let song = MusicInfo(
+      id: "1", name: "song", singer: "artist", source: "kw",
+      meta: [
+        "songmid": .string("1"),
+        "_qualitys": .object(["ape": .object([:])]),
+      ]
+    )
+    XCTAssertNil(manager.quality(for: song))
+  }
+
+  func testQualityFallsBackWithoutSongQualityInfo() async throws {
+    let manager = try makeManager()
+    await manager.loadScript()
+    let song = MusicInfo(id: "1", name: "song", singer: "artist", source: "kw")
+    XCTAssertEqual(manager.quality(for: song), "128k")
+  }
+
+  func testQualityNilForUnsupportedSource() async throws {
+    let manager = try makeManager()
+    await manager.loadScript()
+    let song = MusicInfo(id: "1", name: "song", singer: "artist", source: "tx")
+    XCTAssertNil(manager.quality(for: song))
+  }
+
   func testMusicURL() async throws {
     let manager = try makeManager()
     await manager.loadScript()
@@ -56,6 +112,24 @@ final class ScriptSourceManagerTests: XCTestCase {
     )
     let url = try await manager.musicURL(for: song)
     XCTAssertEqual(url.absoluteString, "https://cdn.example.com/song.mp3")
+  }
+
+  func testMusicURLFailsWhenNoQualityAvailable() async throws {
+    let manager = try makeManager()
+    await manager.loadScript()
+    let song = MusicInfo(
+      id: "1", name: "song", singer: "artist", source: "kw",
+      meta: [
+        "songmid": .string("1"),
+        "_qualitys": .object(["ape": .object([:])]),
+      ]
+    )
+    do {
+      _ = try await manager.musicURL(for: song)
+      XCTFail("expected failure")
+    } catch {
+      XCTAssertEqual(error as? SourceRuntimeError, .qualityUnavailable)
+    }
   }
 
   func testMusicURLBeforeLoadFails() async throws {
