@@ -62,6 +62,21 @@ final class SearchViewModel: ObservableObject {
     }
   }
 
+  func selectSource(_ source: String) async {
+    guard source != self.source else { return }
+    self.source = source
+    requestSuggestions()
+    guard didSearch else { return }
+    await search()
+  }
+
+  func selectMode(_ mode: Mode) async {
+    guard mode != self.mode else { return }
+    self.mode = mode
+    guard didSearch else { return }
+    await search()
+  }
+
   func requestSuggestions() {
     tipTask?.cancel()
     let text = keyword.trimmingCharacters(in: .whitespacesAndNewlines)

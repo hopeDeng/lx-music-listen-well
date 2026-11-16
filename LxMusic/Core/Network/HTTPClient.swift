@@ -73,7 +73,7 @@ final class HTTPClient {
       if binary {
         body = (data ?? Data()).base64EncodedString()
       } else {
-        body = data.flatMap { String(data: $0, encoding: .utf8) } ?? ""
+        body = String(decoding: data ?? Data(), as: UTF8.self)
       }
       let headerFields = http.allHeaderFields.reduce(into: [String: String]()) { result, pair in
         guard let key = pair.key as? String else { return }

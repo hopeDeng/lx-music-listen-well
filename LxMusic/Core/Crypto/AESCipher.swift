@@ -5,6 +5,9 @@ enum AESCipher {
   enum Mode {
     case cbcPKCS7
     case ecbNoPadding
+    case ecbPKCS7
+
+    var usesIV: Bool { self == .cbcPKCS7 }
   }
 
   static func encrypt(dataB64: String, keyB64: String, ivB64: String, modeString: String) -> String {
@@ -13,22 +16,36 @@ enum AESCipher {
       return ""
     }
     let iv = ivB64.isEmpty ? Data() : (CryptoPrimitives.base64Decode(ivB64) ?? Data())
-    let mode: Mode = iv.isEmpty ? .ecbNoPadding : .cbcPKCS7
+    let mode = resolveMode(ivB64: ivB64, modeString: modeString)
     return encrypt(data: data, key: key, iv: iv, mode: mode)?.base64EncodedString() ?? ""
+  }
+
+  private static func ccOptions(for mode: Mode) -> CCOptions {
+    switch mode {
+    case .cbcPKCS7:
+      return CCOptions(kCCOptionPKCS7Padding)
+    case .ecbNoPadding:
+      return CCOptions(kCCOptionECBMode)
+    case .ecbPKCS7:
+      return CCOptions(kCCOptionECBMode | kCCOptionPKCS7Padding)
+    }
+  }
+
+  static func resolveMode(ivB64: String, modeString: String) -> Mode {
+    if modeString == "AES/ECB/PKCS7Padding" { return .ecbPKCS7 }
+    return ivB64.isEmpty ? .ecbNoPadding : .cbcPKCS7
   }
 
   static func encrypt(data: Data, key: Data, iv: Data, mode: Mode) -> Data? {
     var ivBytes = [UInt8](repeating: 0, count: 16)
-    if mode == .cbcPKCS7 {
+    if mode.usesIV {
       let prefix = [UInt8](iv.prefix(16))
       for (index, byte) in prefix.enumerated() {
         ivBytes[index] = byte
       }
     }
 
-    let options: CCOptions = mode == .cbcPKCS7
-      ? CCOptions(kCCOptionPKCS7Padding)
-      : CCOptions(kCCOptionECBMode)
+    let options: CCOptions = ccOptions(for: mode)
     var output = [UInt8](repeating: 0, count: data.count + kCCBlockSizeAES128)
     var outputLength = 0
     let status = CCCrypt(
@@ -36,7 +53,7 @@ enum AESCipher {
       CCAlgorithm(kCCAlgorithmAES),
       options,
       [UInt8](key), key.count,
-      mode == .cbcPKCS7 ? ivBytes : nil,
+      mode.usesIV ? ivBytes : nil,
       [UInt8](data), data.count,
       &output, output.count,
       &outputLength
@@ -51,23 +68,21 @@ enum AESCipher {
       return nil
     }
     let iv = ivB64.isEmpty ? Data() : (CryptoPrimitives.base64Decode(ivB64) ?? Data())
-    let mode: Mode = iv.isEmpty ? .ecbNoPadding : .cbcPKCS7
+    let mode = resolveMode(ivB64: ivB64, modeString: modeString)
     guard let plain = decrypt(data: encrypted, key: key, iv: iv, mode: mode) else { return nil }
     return String(data: plain, encoding: .utf8)
   }
 
   static func decrypt(data: Data, key: Data, iv: Data, mode: Mode) -> Data? {
     var ivBytes = [UInt8](repeating: 0, count: 16)
-    if mode == .cbcPKCS7 {
+    if mode.usesIV {
       let prefix = [UInt8](iv.prefix(16))
       for (index, byte) in prefix.enumerated() {
         ivBytes[index] = byte
       }
     }
 
-    let options: CCOptions = mode == .cbcPKCS7
-      ? CCOptions(kCCOptionPKCS7Padding)
-      : CCOptions(kCCOptionECBMode)
+    let options: CCOptions = ccOptions(for: mode)
     var output = [UInt8](repeating: 0, count: data.count + kCCBlockSizeAES128)
     var outputLength = 0
     let status = CCCrypt(
@@ -75,7 +90,7 @@ enum AESCipher {
       CCAlgorithm(kCCAlgorithmAES),
       options,
       [UInt8](key), key.count,
-      mode == .cbcPKCS7 ? ivBytes : nil,
+      mode.usesIV ? ivBytes : nil,
       [UInt8](data), data.count,
       &output, output.count,
       &outputLength

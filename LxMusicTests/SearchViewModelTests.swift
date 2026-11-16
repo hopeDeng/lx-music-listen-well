@@ -86,6 +86,41 @@ final class SearchViewModelTests: XCTestCase {
     XCTAssertEqual(viewModel.history.first, "test")
   }
 
+  func testSelectSourceRepeatsSearch() async {
+    let service = FakeSearchService()
+    let viewModel = makeViewModel(service: service)
+    viewModel.keyword = "test"
+    await viewModel.search()
+
+    await viewModel.selectSource("kw")
+
+    XCTAssertEqual(viewModel.source, "kw")
+    XCTAssertEqual(service.searchedSources.last, "kw")
+    XCTAssertEqual(viewModel.songs.first?.source, "kw")
+  }
+
+  func testSelectModeRepeatsSearch() async {
+    let service = FakeSearchService()
+    let viewModel = makeViewModel(service: service)
+    viewModel.keyword = "test"
+    await viewModel.search()
+
+    await viewModel.selectMode(.songList)
+
+    XCTAssertEqual(viewModel.mode, .songList)
+    XCTAssertFalse(viewModel.songLists.isEmpty)
+  }
+
+  func testSelectSourceBeforeSearchDoesNotSearch() async {
+    let service = FakeSearchService()
+    let viewModel = makeViewModel(service: service)
+
+    await viewModel.selectSource("kw")
+
+    XCTAssertTrue(service.searchedSources.isEmpty)
+    XCTAssertFalse(viewModel.didSearch)
+  }
+
   func testSearchSingleSourceSupportsPaging() async {
     let service = FakeSearchService()
     let viewModel = makeViewModel(service: service)

@@ -31,7 +31,13 @@ export { default as decodeLyric } from './decodeLyric'
 // }
 
 export const objStr2JSON = str => {
-  return JSON.parse(str.replace(/('(?=(,\s*')))|('(?=:))|((?<=([:,]\s*))')|((?<={)')|('(?=}))/g, '"'))
+  // JavaScriptCore (iOS < 16.4) does not support lookbehind assertions, so the
+  // original single-regex version fails with "invalid group specifier name".
+  return JSON.parse(
+    str
+      .replace(/('(?=(,\s*')))|('(?=:))|('(?=}))/g, '"')
+      .replace(/([:,]\s*)'|(\{)'/g, (match, prefix, brace) => `${prefix || brace || ''}"`),
+  )
 }
 
 

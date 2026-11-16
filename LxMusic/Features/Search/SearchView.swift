@@ -89,7 +89,7 @@ struct SearchView: View {
       HStack(spacing: 8) {
         ForEach(SearchViewModel.platforms) { platform in
           Button {
-            viewModel.source = platform.id
+            Task { await viewModel.selectSource(platform.id) }
           } label: {
             Chip(
               title: platform.name,
@@ -107,7 +107,7 @@ struct SearchView: View {
     HStack(spacing: 24) {
       ForEach(SearchViewModel.Mode.allCases) { mode in
         Button {
-          viewModel.mode = mode
+          Task { await viewModel.selectMode(mode) }
         } label: {
           VStack(spacing: 4) {
             Text(mode.rawValue)

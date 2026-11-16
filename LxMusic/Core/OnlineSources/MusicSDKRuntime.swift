@@ -144,7 +144,7 @@ final class MusicSDKRuntime {
       return Self.response(ok: true, value: CryptoPrimitives.sha1Hex(text), error: nil)
     case "aesEncrypt":
       let output = AESCipher.encrypt(
-        dataB64: CryptoPrimitives.base64Encode(text),
+        dataB64: text,
         keyB64: payload["key"] as? String ?? "",
         ivB64: payload["vi"] as? String ?? "",
         modeString: payload["mode"] as? String ?? ""
@@ -165,7 +165,7 @@ final class MusicSDKRuntime {
       return Self.response(ok: true, value: output, error: nil)
     case "rsaEncrypt":
       let output = RSACipher.encrypt(
-        dataB64: CryptoPrimitives.base64Encode(text),
+        dataB64: text,
         publicKeyBase64DER: payload["key"] as? String ?? "",
         padding: payload["padding"] as? String ?? ""
       )

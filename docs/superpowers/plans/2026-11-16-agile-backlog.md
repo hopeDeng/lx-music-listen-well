@@ -74,6 +74,12 @@
 - 播放音质按歌曲 `_qualitys` 与音源声明音质求交集选择（优先 128k），避免无 128k 的歌曲请求 128k 导致「未获取到有效播放链接」；无可用音质时提示「当前音源无法提供该歌曲的可用音质」。
 - 新增 `SourceRuntimeError.qualityUnavailable` 与 `ScriptSourceManager.selectQuality`，补充 6 个测试。
 
+- 搜索切换平台/单曲歌单模式后自动重新发起请求（`SearchViewModel.selectSource/selectMode`）。
+- kw 搜索在 JSC 报 `invalid group specifier name`：`objStr2JSON` 使用了 lookbehind，改为等价的 lookahead + 捕获组替换（sync.sh 补丁）。
+- wy 搜索失败：eapi 使用 `AES/ECB/NoPadding` 且明文非 16 对齐；改为 `AES/ECB/PKCS7Padding`，同时修正 iOS 原生 AES/RSA 对 base64 输入多做了一次编码的语义偏差。
+- tx 歌单搜索 `max retry`：接口返回体含被截断的 UTF-8 字节，`HTTPClient` 严格 UTF-8 解码失败导致 body 为空；改为 `String(decoding:as:)` 容错解码。
+- 补充测试：ECB PKCS7 向量、非法 UTF-8 解码、平台/模式切换重新搜索，全量 123 个通过。
+
 ## 长期 Backlog
 
 - 歌单持久化与收藏。

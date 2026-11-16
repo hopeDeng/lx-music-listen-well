@@ -27,6 +27,17 @@ final class AESCipherTests: XCTestCase {
     XCTAssertEqual(result, "OQaYvr78d5eogNH32Thzqw==")
   }
 
+  func testECBPKCS7MatchesOpenSSL() {
+    let dataB64 = CryptoPrimitives.base64Encode("hello world")
+    let result = AESCipher.encrypt(
+      dataB64: dataB64,
+      keyB64: keyB64,
+      ivB64: "",
+      modeString: "AES/ECB/PKCS7Padding"
+    )
+    XCTAssertEqual(result, "gWm+1O9JqIdFWcWyANqt5w==")
+  }
+
   func testEmptyIVSelectsECB() {
     let dataB64 = CryptoPrimitives.base64Encode("abcdefghijklmnop")
     XCTAssertEqual(

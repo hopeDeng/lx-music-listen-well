@@ -40,6 +40,26 @@ final class HTTPClientTests: XCTestCase {
     wait(for: [expectation], timeout: 2)
   }
 
+  func testInvalidUTF8IsReplacedInsteadOfDroppingBody() {
+    MockURLProtocol.handler = { request in
+      let response = HTTPURLResponse(url: request.url!, statusCode: 200, httpVersion: nil, headerFields: nil)!
+      // "很" truncated to two bytes followed by ".&#46;"
+      return (response, Data([0x7b, 0x22, 0x61, 0x22, 0x3a, 0xe5, 0xbe, 0x2e, 0x7d]))
+    }
+
+    let expectation = expectation(description: "response")
+    makeClient().request(url: "https://example.com/api", options: [:]) { result in
+      if case .success(let response) = result {
+        XCTAssertFalse(response.body.isEmpty)
+        XCTAssertTrue(response.body.contains("\u{FFFD}"))
+      } else {
+        XCTFail("expected success")
+      }
+      expectation.fulfill()
+    }
+    wait(for: [expectation], timeout: 2)
+  }
+
   func testFormBodyIsURLEncoded() {
     MockURLProtocol.handler = { request in
       let body = Self.bodyData(of: request).flatMap { String(data: $0, encoding: .utf8) }

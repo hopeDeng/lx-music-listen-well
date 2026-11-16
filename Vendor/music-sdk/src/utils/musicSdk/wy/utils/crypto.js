@@ -51,7 +51,7 @@ export const eapi = (url, object) => {
   const digest = toMD5(message)
   const data = `${url}-36cd479b6b5-${text}-36cd479b6b5-${digest}`
   return {
-    params: Buffer.from(aesEncrypt(Buffer.from(data).toString('base64'), AES_MODE.ECB_128_NoPadding, eapiKey, ''), 'base64').toString('hex').toUpperCase(),
+    params: Buffer.from(aesEncrypt(Buffer.from(data).toString('base64'), AES_MODE.ECB_128_PKCS7Padding, eapiKey, ''), 'base64').toString('hex').toUpperCase(),
   }
 }
 

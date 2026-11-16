@@ -6804,7 +6804,8 @@
   init_inject_buffer();
   var AES_MODE = {
     CBC_128_PKCS7Padding: "AES/CBC/PKCS7Padding",
-    ECB_128_NoPadding: "AES"
+    ECB_128_NoPadding: "AES",
+    ECB_128_PKCS7Padding: "AES/ECB/PKCS7Padding"
   };
   var RSA_PADDING = {
     OAEPWithSHA1AndMGF1Padding: "RSA/ECB/OAEPWithSHA1AndMGF1Padding",
@@ -6869,7 +6870,9 @@
 
   // ../../Vendor/music-sdk/src/utils/musicSdk/kw/util.js
   var objStr2JSON = (str) => {
-    return JSON.parse(str.replace(new RegExp("('(?=(,\\s*')))|('(?=:))|((?<=([:,]\\s*))')|((?<={)')|('(?=}))", "g"), '"'));
+    return JSON.parse(
+      str.replace(/('(?=(,\s*')))|('(?=:))|('(?=}))/g, '"').replace(/([:,]\s*)'|(\{)'/g, (match, prefix, brace) => `${prefix || brace || ""}"`)
+    );
   };
   var formatSinger = (rawData) => rawData.replace(/&/g, "\u3001");
   var lrcTools = {
@@ -16317,7 +16320,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
     const digest = toMD5(message);
     const data = `${url}-36cd479b6b5-${text}-36cd479b6b5-${digest}`;
     return {
-      params: import_buffer.Buffer.from(aesEncrypt(import_buffer.Buffer.from(data).toString("base64"), AES_MODE.ECB_128_NoPadding, eapiKey, ""), "base64").toString("hex").toUpperCase()
+      params: import_buffer.Buffer.from(aesEncrypt(import_buffer.Buffer.from(data).toString("base64"), AES_MODE.ECB_128_PKCS7Padding, eapiKey, ""), "base64").toString("hex").toUpperCase()
     };
   };
 
