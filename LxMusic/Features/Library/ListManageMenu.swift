@@ -414,7 +414,8 @@ private struct ListSortSheet: View {
 
 // MARK: - .lxmc 文件选择器（UIDocumentPickerViewController forOpeningContentTypes: [.data, .json]）
 
-private struct LxmcImportPicker: UIViewControllerRepresentable {
+/// 内部共享：设置页 Backup 组导入复用（S6-T4）。
+struct LxmcImportPicker: UIViewControllerRepresentable {
   let onPick: (URL) -> Void
   let onCancel: () -> Void
 

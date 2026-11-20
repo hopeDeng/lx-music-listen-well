@@ -22,7 +22,8 @@ final class OnlineSourceService {
   }
 
   private let runtime: MusicSDKCalling
-  private let cache: OnlineSourceCache
+  /// 暴露给设置页 MetaCache 组（计数/清除）。
+  let cache: OnlineSourceCache
 
   init(runtime: MusicSDKCalling, cache: OnlineSourceCache) {
     self.runtime = runtime

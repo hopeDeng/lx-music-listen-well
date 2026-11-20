@@ -31,6 +31,13 @@ final class OnlineSourceCache {
     storage[key] = Entry(value: value, createdAt: Date())
   }
 
+  /// 当前缓存条目数（设置页 MetaCache 组显示用）。
+  var count: Int {
+    lock.lock()
+    defer { lock.unlock() }
+    return storage.count
+  }
+
   func removeAll() {
     lock.lock()
     defer { lock.unlock() }

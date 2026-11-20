@@ -4,7 +4,7 @@ import SwiftUI
 /// 顶部横向 ScrollView Tab 导航（Vertical/NavList.tsx，高 50，10 分组，
 /// 选中 c-primary 背景白字圆角）+ 下方单页 ScrollView 渲染全部组
 /// （Vertical/Main.tsx），Tab 点击 scrollTo 组锚点 + 高亮。
-/// Basic/Player 已装配，其余八组占位标题（T4 填充）。
+/// 10 组全部装配（S6-T3 Basic/Player + S6-T4 其余八组）。
 struct SettingsView: View {
   @ObservedObject var container: AppContainer
   @ObservedObject var sourceManager: ScriptSourceManager
@@ -103,11 +103,22 @@ struct SettingsView: View {
       BasicSettingsGroup(container: container, sourceManager: sourceManager)
     case .player:
       PlayerSettingsGroup()
-    default:
-      // 其余八组占位标题，T4 填充内容。
-      LxSection(title: i18n.t(group.titleKey)) {
-        EmptyView()
-      }
+    case .lyricDesktop:
+      LyricDesktopSettingsGroup()
+    case .search:
+      SearchSettingsGroup()
+    case .list:
+      ListSettingsGroup()
+    case .sync:
+      SyncSettingsGroup(container: container)
+    case .backup:
+      BackupSettingsGroup()
+    case .other:
+      OtherSettingsGroup(container: container)
+    case .version:
+      VersionSettingsGroup()
+    case .about:
+      AboutSettingsGroup()
     }
   }
 }

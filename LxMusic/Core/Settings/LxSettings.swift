@@ -2,8 +2,9 @@ import Foundation
 
 /// Full-parity settings model ported from Android lx-music-mobile
 /// `src/config/defaultSetting.ts`. Keys are identical to Android so backups
-/// remain interoperable. `desktopLyric.*` keys are trimmed (no desktop lyric
-/// on iOS). Values persist in UserDefaults; reads fall back to defaultsMap.
+/// remain interoperable. `desktopLyric.*` keys are kept for settings UI
+/// display parity (controls disabled on iOS, no desktop lyric mechanism).
+/// Values persist in UserDefaults; reads fall back to defaultsMap.
 @MainActor
 final class LxSettings: ObservableObject {
   private let defaults: UserDefaults
@@ -54,6 +55,22 @@ final class LxSettings: ObservableObject {
       "playDetail.horizontal.style.lrcFontSize": 220,
       "playDetail.isShowLyricProgressSetting": false,
 
+      "desktopLyric.enable": false,
+      "desktopLyric.isLock": false,
+      "desktopLyric.width": 100,
+      "desktopLyric.maxLineNum": 5,
+      "desktopLyric.isSingleLine": false,
+      "desktopLyric.showToggleAnima": true,
+      "desktopLyric.position.x": 0,
+      "desktopLyric.position.y": 0,
+      "desktopLyric.textPosition.x": "left",
+      "desktopLyric.textPosition.y": "top",
+      "desktopLyric.style.fontSize": 180,
+      "desktopLyric.style.opacity": 100,
+      "desktopLyric.style.lyricUnplayColor": "rgba(255, 255, 255, 1)",
+      "desktopLyric.style.lyricPlayedColor": "rgba(7, 197, 86, 1)",
+      "desktopLyric.style.lyricShadowColor": "rgba(0, 0, 0, 0.6)",
+
       "search.isShowHotSearch": false,
       "search.isShowHistorySearch": false,
 
@@ -78,6 +95,7 @@ final class LxSettings: ObservableObject {
     // 使用新年皮肤（对照 defaultSetting.ts 尾部：1–2 月）
     if Calendar.current.component(.month, from: Date()) < 3 {
       m["theme.id"] = "happy_new_year"
+      m["desktopLyric.style.lyricPlayedColor"] = "rgba(255, 18, 34, 1)"
     }
     defaultsMap = m
   }
