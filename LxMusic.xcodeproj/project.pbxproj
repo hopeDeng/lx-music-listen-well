@@ -13,6 +13,7 @@
 		09E625B6235E6BC65A04354BB3BB7F40 /* LxThemeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 047043D1DFD781EC0EAB69A68BC19F72 /* LxThemeModel.swift */; };
 		0AF5F405E46049B9FA9898B52284236D /* OnlineCommentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB0A592F899643957557099CC0392B2E /* OnlineCommentTests.swift */; };
 		0B950D42772C19BAAFEADADA780C2FDE /* ScriptStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 57E76804697EE82FB0E82771C5259A5C /* ScriptStore.swift */; };
+		0BB22C71C92539ED2030CFB43379C052 /* BoardsDrawer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 156B8254CE3EA0386C8E10805B95314A /* BoardsDrawer.swift */; };
 		0C82ED2BCEB95FB6B4BE7EDCAB672090 /* AESCipherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D78FB06816545D4D7C17848D3C0E7E92 /* AESCipherTests.swift */; };
 		0D58AB6F613F60531D8633C31D005212 /* SmokeTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = D072EC1754282B72860E2FC863A563EC /* SmokeTests.swift */; };
 		10DB905596AA3625096E38F5B7A5DE75 /* LeaderboardView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7AFD10D1EC57EC9FCB7E1432B55780A6 /* LeaderboardView.swift */; };
@@ -167,6 +168,7 @@
 		107B1BCA477F407E7065F66B58B793A9 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		1317C4914DED5D0BFA7A05571AA626A4 /* PlayerEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerEngine.swift; sourceTree = "<group>"; };
 		14C0DAABB899954E2E26F3D22EB29B8C /* SongListCategoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongListCategoryView.swift; sourceTree = "<group>"; };
+		156B8254CE3EA0386C8E10805B95314A /* BoardsDrawer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoardsDrawer.swift; sourceTree = "<group>"; };
 		15C513A3DD32F6536FC50A0C336AD6D4 /* themes.json */ = {isa = PBXFileReference; path = themes.json; sourceTree = "<group>"; };
 		173FF6CFBB5E8F2418373FE619CC94C8 /* HomeViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeViewModel.swift; sourceTree = "<group>"; };
 		18A4B90B8952347A4B094AE4D4A2251A /* user-api-preload.js */ = {isa = PBXFileReference; path = "user-api-preload.js"; sourceTree = "<group>"; };
@@ -485,6 +487,7 @@
 			children = (
 				1D079A97B028E57F7E662271F9C736A8 /* BoardDetailView.swift */,
 				01604C6C659D3170E6E227DAD269253B /* BoardDetailViewModel.swift */,
+				156B8254CE3EA0386C8E10805B95314A /* BoardsDrawer.swift */,
 				7AFD10D1EC57EC9FCB7E1432B55780A6 /* LeaderboardView.swift */,
 				5226C62F4601CE21CB1C490A96606829 /* LeaderboardViewModel.swift */,
 			);
@@ -788,6 +791,7 @@
 				4D3322C1BC2F8B7BC4DFDD562AAA17A3 /* AppearanceSettings.swift in Sources */,
 				16C73D0BA2DCF3DD9E3E80C211460CA8 /* BoardDetailView.swift in Sources */,
 				D89292D1FF7287623F41F4953AED1798 /* BoardDetailViewModel.swift in Sources */,
+				0BB22C71C92539ED2030CFB43379C052 /* BoardsDrawer.swift in Sources */,
 				201D6FD5C9E1A9F09AA9D240FF3523CF /* CommentSheet.swift in Sources */,
 				EF53B4DD92E6D9E7FE32930C7BE19442 /* Components.swift in Sources */,
 				D8C94AA58CA692965E20AB9AF371F680 /* CryptoPrimitives.swift in Sources */,
