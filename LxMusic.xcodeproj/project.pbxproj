@@ -31,6 +31,7 @@
 		2B5F493B3CDF194ADCCECDA281A2CB81 /* OnlineModels.swift in Sources */ = {isa = PBXBuildFile; fileRef = BCC4B1D264D3CD6EAA0FBFE177E0794E /* OnlineModels.swift */; };
 		2D5BF1C40ED57C5DDFC22B24FD7B02ED /* ScriptSourceManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5ED1C9F96BE86CC00494590846864A8F /* ScriptSourceManager.swift */; };
 		30D79EF268F37EC06CDAC83054CC0EE9 /* LyricParser.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8645D0C5F4B4A7D4038C934D190E0E2B /* LyricParser.swift */; };
+		36A30AB4C4A34AFE2FBA78AE73312436 /* themes.json in Resources */ = {isa = PBXBuildFile; fileRef = 15C513A3DD32F6536FC50A0C336AD6D4 /* themes.json */; };
 		36B4DCD836D3A9F03E4F32D71A78B59B /* RSACipherTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = DCE2CF11DD2E9F478EE245BB8598093F /* RSACipherTests.swift */; };
 		3C03A9820B0F4D81609AD5301AB8927E /* SongListDetailView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B73AF7F6002DA7B869CA5B419ECEDB77 /* SongListDetailView.swift */; };
 		3DC8877E91C0D0401425E501D3A5AF0B /* SongListDetailViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = CDC524707CAC24EDE20A2101DA1E0EE0 /* SongListDetailViewModel.swift */; };
@@ -140,6 +141,7 @@
 		107B1BCA477F407E7065F66B58B793A9 /* zh-Hans */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "zh-Hans"; path = "zh-Hans.lproj/InfoPlist.strings"; sourceTree = "<group>"; };
 		1317C4914DED5D0BFA7A05571AA626A4 /* PlayerEngine.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlayerEngine.swift; sourceTree = "<group>"; };
 		14C0DAABB899954E2E26F3D22EB29B8C /* SongListCategoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongListCategoryView.swift; sourceTree = "<group>"; };
+		15C513A3DD32F6536FC50A0C336AD6D4 /* themes.json */ = {isa = PBXFileReference; path = themes.json; sourceTree = "<group>"; };
 		173FF6CFBB5E8F2418373FE619CC94C8 /* HomeViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeViewModel.swift; sourceTree = "<group>"; };
 		18A4B90B8952347A4B094AE4D4A2251A /* user-api-preload.js */ = {isa = PBXFileReference; path = "user-api-preload.js"; sourceTree = "<group>"; };
 		19B83C04F747156D9D8F0C12CBE27244 /* en */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = en; path = en.lproj/InfoPlist.strings; sourceTree = "<group>"; };
@@ -339,6 +341,7 @@
 				1E347B69C7B2C5323AE6F9DDBA607E10 /* default-source.js */,
 				D5729913240D393B15D96E9C03C372D6 /* music-sdk.js */,
 				6B5C0BF7A24F2C849D00D87881CEFDE6 /* sample_songs.json */,
+				15C513A3DD32F6536FC50A0C336AD6D4 /* themes.json */,
 				18A4B90B8952347A4B094AE4D4A2251A /* user-api-preload.js */,
 			);
 			path = Resources;
@@ -671,6 +674,7 @@
 				82DCB1A595CA30D7438D43C9F717A5F0 /* default-source.js in Resources */,
 				2B20B8CA4B504F7D53F0E866097EA8A3 /* music-sdk.js in Resources */,
 				AC19EAD419FF7639E645923955F5A473 /* sample_songs.json in Resources */,
+				36A30AB4C4A34AFE2FBA78AE73312436 /* themes.json in Resources */,
 				4452FA64391203D82C7F8D1022172C21 /* user-api-preload.js in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
