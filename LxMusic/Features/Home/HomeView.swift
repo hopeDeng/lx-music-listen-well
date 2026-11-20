@@ -487,7 +487,7 @@ struct HomeView: View {
     if let board = viewModel.boards.first {
       let songs = viewModel.songs(for: board)
       if !songs.isEmpty {
-        playback.playMode = .sequence
+        playback.playMode = .listLoop
         playback.play(queue: songs.map(MusicInfo.init(onlineSong:)), startingAt: 0)
         return
       }
@@ -501,7 +501,7 @@ struct HomeView: View {
       onLeaderboard()
       return
     }
-    playback.playMode = .shuffle
+    playback.playMode = .random
     playback.play(
       queue: songs.map(MusicInfo.init(onlineSong:)),
       startingAt: Int.random(in: 0..<songs.count)

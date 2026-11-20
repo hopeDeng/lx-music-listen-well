@@ -9,13 +9,17 @@ private final class FakePlayer: AudioPlaying {
   var onNext: (() -> Void)?
   var onPrevious: (() -> Void)?
   var played: [(MusicInfo, URL)] = []
+  var pauseCount = 0
 
   func play(_ music: MusicInfo, url: URL) {
     current = music
     played.append((music, url))
   }
   func play() { state.isPlaying = true }
-  func pause() { state.isPlaying = false }
+  func pause() {
+    state.isPlaying = false
+    pauseCount += 1
+  }
   func toggle() { state.isPlaying.toggle() }
   func seek(to time: Double) { state.currentTime = time }
 }
@@ -58,6 +62,10 @@ final class PlaybackControllerTests: XCTestCase {
     while !condition() && Date() < deadline {
       try? await Task.sleep(nanoseconds: 10_000_000)
     }
+  }
+
+  private func freshDefaults() -> UserDefaults {
+    UserDefaults(suiteName: "PlaybackControllerTests.\(UUID().uuidString)")!
   }
 
   func testPlayQueueLoadsStartingSong() async {
@@ -189,12 +197,12 @@ final class PlaybackControllerTests: XCTestCase {
   func testSingleModeRepeatsCurrentSong() async {
     let player = FakePlayer()
     let source = FakeSource()
-    let controller = PlaybackController(player: player, sources: source)
+    let controller = PlaybackController(player: player, sources: source, defaults: freshDefaults())
     controller.play(queue: [song("a"), song("b")], startingAt: 0)
     await waitUntil { player.played.count == 1 }
 
-    controller.playMode = .single
-    controller.playNext()
+    controller.playMode = .singleLoop
+    player.onNext?() // 自动 ended：单曲循环重播当前曲
     await waitUntil { player.played.count == 2 }
 
     XCTAssertEqual(controller.currentIndex, 0)
@@ -204,11 +212,11 @@ final class PlaybackControllerTests: XCTestCase {
   func testShuffleModePicksDifferentSong() async {
     let player = FakePlayer()
     let source = FakeSource()
-    let controller = PlaybackController(player: player, sources: source)
+    let controller = PlaybackController(player: player, sources: source, defaults: freshDefaults())
     controller.play(queue: [song("a"), song("b"), song("c")], startingAt: 0)
     await waitUntil { player.played.count == 1 }
 
-    controller.playMode = .shuffle
+    controller.playMode = .random
     controller.playNext()
     await waitUntil { player.played.count == 2 }
 
@@ -436,5 +444,111 @@ final class PlaybackControllerTests: XCTestCase {
       defaults: defaults
     )
     XCTAssertEqual(controller.lyricOffset, 5)
+  }
+
+  // MARK: - S5-T1 五播放模式 + playedList
+
+  func testPlayModeDefaultsToListLoopAndPersists() {
+    let suite = "PlaybackControllerTests.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+
+    let controller = PlaybackController(player: FakePlayer(), sources: FakeSource(), defaults: defaults)
+    XCTAssertEqual(controller.playMode, .listLoop)
+
+    controller.playMode = .random
+    XCTAssertEqual(defaults.string(forKey: "player.togglePlayMethod"), "random")
+
+    let reloaded = PlaybackController(player: FakePlayer(), sources: FakeSource(), defaults: defaults)
+    XCTAssertEqual(reloaded.playMode, .random)
+  }
+
+  func testPlayModeReadsStoredSettingOnInit() {
+    let suite = "PlaybackControllerTests.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.set("singleLoop", forKey: "player.togglePlayMethod")
+
+    let controller = PlaybackController(player: FakePlayer(), sources: FakeSource(), defaults: defaults)
+    XCTAssertEqual(controller.playMode, .singleLoop)
+  }
+
+  func testPlayedListRecordsAndDedups() async {
+    let player = FakePlayer()
+    let controller = PlaybackController(player: player, sources: FakeSource(), defaults: freshDefaults())
+    controller.play(queue: [song("a"), song("b")], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+    XCTAssertEqual(controller.playedList, [0])
+
+    controller.playNext()
+    await waitUntil { player.played.count == 2 }
+    XCTAssertEqual(controller.playedList, [0, 1])
+
+    controller.playNext() // listLoop 回绕到 0，去重不重复记录
+    await waitUntil { player.played.count == 3 }
+    XCTAssertEqual(controller.playedList, [0, 1])
+  }
+
+  func testPlayQueueClearsPlayedList() async {
+    let player = FakePlayer()
+    let controller = PlaybackController(player: player, sources: FakeSource(), defaults: freshDefaults())
+    controller.play(queue: [song("a"), song("b")], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+    controller.playNext()
+    await waitUntil { player.played.count == 2 }
+    XCTAssertEqual(controller.playedList, [0, 1])
+
+    controller.play(queue: [song("c"), song("d")], startingAt: 1)
+    await waitUntil { player.played.count == 3 }
+    XCTAssertEqual(controller.playedList, [1])
+  }
+
+  func testListModeAutoEndPausesWithoutAdvancing() async {
+    let player = FakePlayer()
+    let controller = PlaybackController(player: player, sources: FakeSource(), defaults: freshDefaults())
+    controller.playMode = .list
+    controller.play(queue: [song("a"), song("b")], startingAt: 1)
+    await waitUntil { player.played.count == 1 }
+
+    player.onNext?() // 自动 ended：list 末尾停止
+    XCTAssertEqual(controller.currentIndex, 1)
+    XCTAssertEqual(player.pauseCount, 1)
+    XCTAssertEqual(player.played.count, 1)
+  }
+
+  func testNoneModeAutoEndPausesButManualWraps() async {
+    let player = FakePlayer()
+    let controller = PlaybackController(player: player, sources: FakeSource(), defaults: freshDefaults())
+    controller.playMode = .none
+    controller.play(queue: [song("a"), song("b")], startingAt: 1)
+    await waitUntil { player.played.count == 1 }
+
+    player.onNext?()
+    XCTAssertEqual(controller.currentIndex, 1)
+    XCTAssertEqual(player.pauseCount, 1)
+
+    controller.playNext() // 手动：none 视作 listLoop 回绕
+    await waitUntil { player.played.count == 2 }
+    XCTAssertEqual(controller.currentIndex, 0)
+  }
+
+  func testPreviousUsesPlayedHistoryInRandomMode() async {
+    let player = FakePlayer()
+    let controller = PlaybackController(player: player, sources: FakeSource(), defaults: freshDefaults())
+    controller.playMode = .random
+    controller.play(queue: [song("a"), song("b"), song("c"), song("d")], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+
+    // 手动构造历史：0 → 3 → 2（playSingle 走 loadAndPlayCurrent 记录 playedList）
+    controller.playSingle(song("d"))
+    await waitUntil { player.played.count == 2 }
+    controller.playSingle(song("c"))
+    await waitUntil { player.played.count == 3 }
+    XCTAssertEqual(controller.playedList, [0, 3, 2])
+
+    controller.playPrevious() // 历史向前：2 → 3
+    await waitUntil { player.played.count == 4 }
+    XCTAssertEqual(controller.currentIndex, 3)
+    XCTAssertEqual(player.played.last?.0.id, "d")
   }
 }
