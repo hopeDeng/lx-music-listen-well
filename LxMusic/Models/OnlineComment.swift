@@ -10,6 +10,8 @@ struct OnlineComment: Identifiable, Equatable {
   let likedCount: Int
   let replyCount: Int
   let replies: [OnlineCommentReply]
+  /// 评论配图 URL 列表（对照 Android Comment.images）。
+  let images: [String]
 
   init?(
     id: String,
@@ -20,7 +22,8 @@ struct OnlineComment: Identifiable, Equatable {
     location: String?,
     likedCount: Int,
     replyCount: Int,
-    replies: [OnlineCommentReply]
+    replies: [OnlineCommentReply],
+    images: [String] = []
   ) {
     guard !text.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty else { return nil }
     self.id = id
@@ -32,6 +35,7 @@ struct OnlineComment: Identifiable, Equatable {
     self.likedCount = likedCount
     self.replyCount = max(replyCount, replies.count)
     self.replies = replies
+    self.images = images
   }
 
   init?(raw: [String: JSONValue]) {
@@ -48,7 +52,11 @@ struct OnlineComment: Identifiable, Equatable {
       location: raw["location"]?.stringValue,
       likedCount: raw["likedCount"]?.intValue ?? 0,
       replyCount: raw["replyNum"]?.intValue ?? 0,
-      replies: replies
+      replies: replies,
+      images: (raw["images"]?.arrayValue ?? []).compactMap {
+        guard case .string(let url) = $0, !url.isEmpty else { return nil }
+        return url
+      }
     )
   }
 

@@ -51,7 +51,7 @@ struct SongDetailView: View {
     }
     .sheet(isPresented: $showComments) {
       if let service = onlineSourceService {
-        CommentSheet(song: info, service: service)
+        CommentView(song: info, service: service, playbackSong: { playback.current })
       }
     }
     .task { await loadLyric() }

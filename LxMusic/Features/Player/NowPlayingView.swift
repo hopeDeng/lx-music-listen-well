@@ -11,6 +11,7 @@ struct NowPlayingView: View {
   @ObservedObject var player: PlayerEngine
   @ObservedObject var sourceManager: ScriptSourceManager
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.onlineSourceService) private var onlineSourceService
   @EnvironmentObject private var themeManager: LxThemeManager
   @EnvironmentObject private var i18n: LxI18n
   @EnvironmentObject private var sleepTimer: SleepTimer
@@ -21,6 +22,7 @@ struct NowPlayingView: View {
   @State private var showSetting = false
   @State private var showTimeout = false
   @State private var showAddTo = false
+  @State private var showComments = false
   /// user-api pic action 解析出的封面；nil 时回退 song.picUrl。
   @State private var coverURL: URL?
 
@@ -51,6 +53,13 @@ struct NowPlayingView: View {
     .sheet(isPresented: $showAddTo) {
       if let song = currentSong {
         AddToPlaylistSheet(songs: [OnlineSong(musicInfo: song)])
+      }
+    }
+    .sheet(isPresented: $showComments) {
+      if let service = onlineSourceService, let song = currentSong {
+        CommentView(song: song, service: service, playbackSong: { currentSong })
+          .environmentObject(themeManager)
+          .environmentObject(i18n)
       }
     }
   }
@@ -323,8 +332,8 @@ struct NowPlayingView: View {
         // 按序循环 5 模式（didSet 写 player.togglePlayMethod）
         playback.playMode = playback.playMode.next
       }
-      moreButton(icon: "bubble.right", disabled: true) {
-        // 评论入口 Backlog S7
+      moreButton(icon: "bubble.right", disabled: onlineSourceService == nil) {
+        showComments = true
       }
     }
   }

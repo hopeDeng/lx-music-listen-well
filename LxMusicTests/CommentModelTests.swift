@@ -27,4 +27,24 @@ final class CommentModelTests: XCTestCase {
     let c = try XCTUnwrap(OnlineComment(raw: raw))
     XCTAssertEqual(c.replyCount, 1)
   }
+
+  /// S7-T3：images 字段解析（字符串数组，过滤非字符串/空串）。
+  func testImagesParsing() throws {
+    let raw: [String: JSONValue] = [
+      "text": .string("带图评论"),
+      "images": .array([
+        .string("https://i/a.jpg"),
+        .string("https://i/b.png"),
+        .string(""),
+        .number(3),
+      ]),
+    ]
+    let c = try XCTUnwrap(OnlineComment(raw: raw))
+    XCTAssertEqual(c.images, ["https://i/a.jpg", "https://i/b.png"])
+  }
+
+  func testImagesDefaultsToEmpty() throws {
+    let c = try XCTUnwrap(OnlineComment(raw: ["text": .string("无图")]))
+    XCTAssertEqual(c.images, [])
+  }
 }
