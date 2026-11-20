@@ -86,6 +86,28 @@ final class SongListViewModelTests: XCTestCase {
     await viewModel.load()
     XCTAssertNotNil(viewModel.errorMessage)
     XCTAssertTrue(viewModel.songs.isEmpty)
+    XCTAssertEqual(viewModel.listStatus, .error)
+    XCTAssertFalse(viewModel.hasDetail)
+  }
+
+  func testDetailLoadAllSongsFetchesEveryPage() async throws {
+    let service = FakeSongListService()
+    let viewModel = SongListDetailViewModel(service: service, source: "tx", id: "l1")
+    let all = try await viewModel.loadAllSongs()
+    XCTAssertEqual(all.map(\.id), ["l1-1", "l1-2"])
+    XCTAssertEqual(service.detailCalls.map(\.1), [1, 2])
+  }
+
+  func testDetailLoadAllSongsReusesFullyLoadedList() async throws {
+    let service = FakeSongListService()
+    let viewModel = SongListDetailViewModel(service: service, source: "tx", id: "l1")
+    await viewModel.load()
+    await viewModel.loadMore()
+    XCTAssertEqual(viewModel.listStatus, .end)
+    XCTAssertTrue(viewModel.hasDetail)
+    let all = try await viewModel.loadAllSongs()
+    XCTAssertEqual(all.map(\.id), ["l1-1", "l1-2"])
+    XCTAssertEqual(service.detailCalls.count, 2)
   }
 
   func testCategoryLoadsTagsAndFirstTag() async {

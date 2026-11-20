@@ -20,6 +20,8 @@ struct OnlineListView: View {
   @ObservedObject var playback: PlaybackController
   var onLoadMore: () -> Void = {}
   var onRefresh: (() -> Void)? = nil
+  /// 随列表滚动的头部（对照 Android OnlineList 的 ListHeaderComponent，歌单详情用）
+  var header: AnyView? = nil
 
   @EnvironmentObject private var themeManager: LxThemeManager
   @EnvironmentObject private var i18n: LxI18n
@@ -41,6 +43,9 @@ struct OnlineListView: View {
     ZStack(alignment: .bottom) {
       ScrollView {
         LazyVStack(spacing: 0) {
+          if let header {
+            header
+          }
           ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
             OnlineSongRow(
               song: song,

@@ -55,6 +55,34 @@ final class UserLibraryStoreTests: XCTestCase {
     XCTAssertEqual(store.lovedSongs.count, 2)
   }
 
+  func testCreatePlaylistRecordsSourceListId() {
+    let store = UserLibraryStore(directory: directory)
+    let playlist = store.createPlaylist(name: "夜航歌单", source: "tx", sourceListId: "l1")
+    XCTAssertEqual(playlist.source, "tx")
+    XCTAssertEqual(playlist.sourceListId, "l1")
+    XCTAssertNil(store.createPlaylist(name: "普通").source)
+    XCTAssertNil(store.createPlaylist(name: "普通").sourceListId)
+  }
+
+  func testReplaceSongsOverwritesPlaylist() {
+    let store = UserLibraryStore(directory: directory)
+    let playlist = store.createPlaylist(name: "收藏", source: "kw", sourceListId: "l1")
+    store.add(song("1"), to: playlist.id)
+    store.replaceSongs(in: playlist.id, with: [song("2"), song("3")])
+    XCTAssertEqual(store.playlist(id: playlist.id)?.songs.map(\.id), ["2", "3"])
+    XCTAssertEqual(store.playlist(id: playlist.id)?.sourceListId, "l1")
+  }
+
+  func testUserPlaylistDecodesLegacyJSONWithoutSourceFields() throws {
+    let legacy = """
+    {"id":"p1","name":"旧歌单","songs":[],"createdAt":0,"isLoved":false}
+    """
+    let playlist = try JSONDecoder().decode(UserPlaylist.self, from: Data(legacy.utf8))
+    XCTAssertEqual(playlist.id, "p1")
+    XCTAssertNil(playlist.source)
+    XCTAssertNil(playlist.sourceListId)
+  }
+
   func testRenameAndDelete() {
     let store = UserLibraryStore(directory: directory)
     let playlist = store.createPlaylist(name: "旧名")

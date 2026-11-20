@@ -81,6 +81,7 @@ struct SongListCardGrid: View {
         id: list.id,
         title: list.name,
         cover: list.img,
+        listInfo: list,
         playback: playback
       )
     } label: {

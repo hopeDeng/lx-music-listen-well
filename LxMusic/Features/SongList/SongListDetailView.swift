@@ -1,11 +1,34 @@
 import SwiftUI
 
+/// 歌单详情，复刻 Android `screens/SonglistDetail`（Header + ActionBar + MusicList/listAction）：
+/// - 头部随列表滚动（OnlineListView header，对照 ListHeaderComponent）：
+///   70×70 封面圆角 4 + 播放量底部黑色半透明条白字 12 覆盖；
+///   右侧歌单名 14 号 1 行 + 简介 13 号灰色最多 4 行（不显示作者）。
+///   数据优先传入 listInfo，详情接口回填 desc/playCount/img。
+/// - ActionBar：头部下方三等宽文字按钮「收藏歌单/播放全部/返回」
+///   （上下 padding 12 字号 13；详情未加载完成前两个点击无效）。
+/// - 播放全部：直接播已加载列表（Android setTempList+后台拉全量优化记 Backlog S5）。
+/// - 收藏：已有同 source+sourceListId 列表→确认弹窗后整单更新；
+///   否则拉全量 createPlaylist+逐首 add 并记 source/sourceListId，toast 收藏成功
+///   （listUpdateInfo 自动更新跟踪记 Backlog）。
+/// - 歌曲列表：复用 OnlineListView（分页/多选/菜单）。
 struct SongListDetailView: View {
   @ObservedObject var playback: PlaybackController
-  @EnvironmentObject private var favorites: FavoriteSongListStore
   @StateObject private var viewModel: SongListDetailViewModel
   private let title: String
   private let cover: String?
+  private let listInfo: OnlineSongList?
+
+  @EnvironmentObject private var library: UserLibraryStore
+  @EnvironmentObject private var themeManager: LxThemeManager
+  @EnvironmentObject private var i18n: LxI18n
+  @Environment(\.dismiss) private var dismiss
+
+  @State private var isMultiSelect = false
+  @State private var isCollecting = false
+  @State private var duplicateTarget: UserPlaylist?
+  @State private var showDuplicateAlert = false
+  @State private var toastText: String?
 
   init(
     service: OnlineSongListProviding,
@@ -13,10 +36,12 @@ struct SongListDetailView: View {
     id: String,
     title: String,
     cover: String? = nil,
+    listInfo: OnlineSongList? = nil,
     playback: PlaybackController
   ) {
     self.title = title
     self.cover = cover
+    self.listInfo = listInfo
     self.playback = playback
     _viewModel = StateObject(
       wrappedValue: SongListDetailViewModel(service: service, source: source, id: id)
@@ -24,115 +49,209 @@ struct SongListDetailView: View {
   }
 
   var body: some View {
-    ScrollView(showsIndicators: false) {
-      LazyVStack(spacing: 0) {
-        DetailHeaderView(
-          title: displayTitle,
-          subtitle: displaySubtitle,
-          songCount: songCount,
-          coverURL: displayCover,
-          coverSeed: displayTitle,
-          isFavorite: isFavorite,
-          onToggleFavorite: toggleFavorite,
-          onPlayAll: playAll
-        )
-
-        ForEach(Array(viewModel.songs.enumerated()), id: \.offset) { index, song in
-          Button {
-            playback.playSingle(MusicInfo(onlineSong: song))
-          } label: {
-            SongRowView(
-              song: song,
-              index: index + 1,
-              isCurrent: playback.current?.id == song.id,
-              isLoading: playback.loadingSongID == song.id
-            )
-            .padding(.horizontal, LxTheme.pagePadding)
-          }
-          .buttonStyle(.plain)
-          .songContextMenu(song: song, playback: playback)
-
-          if index < viewModel.songs.count - 1 {
-            Divider().background(LxTheme.line).padding(.leading, LxTheme.pagePadding + 58)
+    OnlineListView(
+      songs: viewModel.songs,
+      status: viewModel.listStatus,
+      isMultiSelect: $isMultiSelect,
+      playback: playback,
+      onLoadMore: {
+        Task {
+          if viewModel.songs.isEmpty {
+            await viewModel.load()
+          } else {
+            await viewModel.loadMore()
           }
         }
-
-        if viewModel.isLoading {
-          LoadingRow()
-        } else if !viewModel.songs.isEmpty && viewModel.page < viewModel.allPage {
-          Button {
-            Task { await viewModel.loadMore() }
-          } label: {
-            Text("加载更多")
-              .font(.system(size: 13))
-              .foregroundColor(LxTheme.dim)
-              .frame(maxWidth: .infinity)
-              .padding(.vertical, 16)
-          }
-          .buttonStyle(.plain)
-        }
-
-        if !viewModel.isLoading, viewModel.songs.isEmpty {
-          EmptyStateView(systemImage: "music.note.list", title: "暂无歌曲")
-        }
-      }
-      .padding(.bottom, 20)
-    }
-    .background(LxTheme.glow.ignoresSafeArea())
-    .navigationBarTitleDisplayMode(.inline)
-    .navigationBarHidden(false)
+      },
+      onRefresh: { Task { await viewModel.refresh() } },
+      header: AnyView(listHeader)
+    )
+    .background(themeManager.color("c-app-background").ignoresSafeArea())
+    .navigationBarHidden(true)
     .task {
       if viewModel.songs.isEmpty { await viewModel.load() }
     }
-    .alert("出错了", isPresented: Binding(
-      get: { viewModel.errorMessage != nil },
-      set: { if !$0 { viewModel.errorMessage = nil } }
-    )) {
-      Button("好", role: .cancel) {}
-    } message: {
-      Text(viewModel.errorMessage ?? "")
+    .alert(
+      i18n.t("duplicate_list_tip", ["name": duplicateTarget?.name ?? ""]),
+      isPresented: $showDuplicateAlert,
+      presenting: duplicateTarget
+    ) { target in
+      Button(i18n.t("confirm_button_text")) {
+        performCollect(replacing: target)
+      }
+      Button(i18n.t("list_import_part_button_cancel"), role: .cancel) {}
     }
+    .overlay(alignment: .top) { toastView }
+  }
+
+  // MARK: - 头部（对照 Header.tsx：padding 10 横排 封面 + 名字/简介，下接 ActionBar）
+
+  private var listHeader: some View {
+    VStack(spacing: 0) {
+      HStack(alignment: .top, spacing: 5) {
+        coverView
+        VStack(alignment: .leading, spacing: 4) {
+          Text(displayName)
+            .font(.system(size: 14))
+            .foregroundColor(themeManager.color("c-font"))
+            .lineLimit(1)
+          if !displayDesc.isEmpty {
+            Text(displayDesc)
+              .font(.system(size: 13))
+              .foregroundColor(themeManager.color("c-font-label"))
+              .lineLimit(4)
+              .multilineTextAlignment(.leading)
+          }
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
+      }
+      .padding(10)
+
+      actionBar
+
+      Rectangle()
+        .fill(themeManager.color("c-border-background"))
+        .frame(height: 1)
+    }
+  }
+
+  /// 70×70 封面圆角 4，播放量以底部黑色半透明条白字 12 覆盖（对照 Pic + playCount 样式）
+  private var coverView: some View {
+    CoverArt(url: displayCover, seed: viewModel.id, radius: 4)
+      .frame(width: 70, height: 70)
+      .overlay(alignment: .bottom) {
+        if let playCount = displayPlayCount, !playCount.isEmpty {
+          Text(playCount)
+            .font(.system(size: 12))
+            .foregroundColor(.white)
+            .lineLimit(1)
+            .padding(.horizontal, 3)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .background(Color.black.opacity(0.5))
+        }
+      }
+      .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
+  }
+
+  // MARK: - ActionBar（对照 ActionBar.tsx：三等宽 33%，上下 padding 12，字号 13）
+
+  private var actionBar: some View {
+    HStack(spacing: 0) {
+      actionButton(title: i18n.t("collect_songlist"), action: collect)
+      actionButton(title: i18n.t("play_all"), action: playAll)
+      actionButton(title: i18n.t("back")) { dismiss() }
+    }
+  }
+
+  private func actionButton(title: String, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      Text(title)
+        .font(.system(size: 13))
+        .foregroundColor(themeManager.color("c-button-font"))
+        .lineLimit(1)
+        .frame(maxWidth: .infinity)
+        .padding(.vertical, 12)
+        .padding(.horizontal, 10)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+  }
+
+  // MARK: - 显示数据（优先传入 listInfo，详情接口回填 desc/playCount/img）
+
+  private var displayName: String {
+    if let name = listInfo?.name, !name.isEmpty { return name }
+    if let name = viewModel.info?.name, !name.isEmpty { return name }
+    return title
+  }
+
+  private var displayDesc: String {
+    viewModel.info?.desc ?? ""
+  }
+
+  private var displayPlayCount: String? {
+    listInfo?.playCount ?? viewModel.info?.playCount
   }
 
   private var displayCover: String? {
-    viewModel.info?.img ?? cover ?? viewModel.songs.first?.picUrl
+    listInfo?.img ?? viewModel.info?.img ?? cover
   }
 
-  private var displayTitle: String {
-    viewModel.info?.name ?? title
-  }
+  // MARK: - 行为（对照 listAction.ts）
 
-  private var displaySubtitle: String {
-    guard let desc = viewModel.info?.desc, !desc.isEmpty else {
-      return "精选歌单 · 每日更新"
-    }
-    return desc
-  }
-
-  private var songCount: Int {
-    viewModel.total > 0 ? viewModel.total : viewModel.songs.count
-  }
-
-  private var isFavorite: Bool {
-    favorites.contains(source: viewModel.source, listID: viewModel.id, kind: .songList)
-  }
-
-  private func toggleFavorite() {
-    favorites.toggle(
-      source: viewModel.source,
-      listID: viewModel.id,
-      name: displayTitle,
-      cover: displayCover,
-      subtitle: displaySubtitle,
-      kind: .songList
-    )
-  }
-
+  /// 播放全部：S3 直接播已加载列表（temp-list+后台全量优化记 Backlog S5）
   private func playAll() {
-    guard !viewModel.songs.isEmpty else { return }
+    guard viewModel.hasDetail, !viewModel.songs.isEmpty else { return }
     playback.play(
       queue: viewModel.songs.map(MusicInfo.init(onlineSong:)),
       startingAt: 0
     )
+  }
+
+  /// 收藏歌单：已有同 source+sourceListId 列表→确认更新；否则拉全量新建
+  private func collect() {
+    guard viewModel.hasDetail, !isCollecting else { return }
+    if let existing = library.playlists.first(where: {
+      $0.source == viewModel.source && $0.sourceListId == viewModel.id
+    }) {
+      duplicateTarget = existing
+      showDuplicateAlert = true
+    } else {
+      performCollect(replacing: nil)
+    }
+  }
+
+  private func performCollect(replacing existing: UserPlaylist?) {
+    guard !isCollecting else { return }
+    isCollecting = true
+    Task {
+      defer { isCollecting = false }
+      do {
+        let all = try await viewModel.loadAllSongs()
+        let infos = all.map(MusicInfo.init(onlineSong:))
+        if let existing {
+          library.replaceSongs(in: existing.id, with: infos)
+        } else {
+          let playlist = library.createPlaylist(
+            name: displayName,
+            source: viewModel.source,
+            sourceListId: viewModel.id
+          )
+          for info in infos {
+            library.add(info, to: playlist.id)
+          }
+        }
+        showToast(i18n.t("collect_success"))
+      } catch {
+        showToast(error.localizedDescription)
+      }
+    }
+  }
+
+  // MARK: - Toast
+
+  @ViewBuilder
+  private var toastView: some View {
+    if let toastText {
+      Text(toastText)
+        .font(.system(size: 12.5, weight: .medium))
+        .foregroundColor(themeManager.color("c-font"))
+        .padding(.horizontal, 16)
+        .padding(.vertical, 9)
+        .background(themeManager.color("c-content-background").opacity(0.96))
+        .clipShape(Capsule())
+        .overlay(
+          Capsule().stroke(themeManager.color("c-border-background"), lineWidth: 1)
+        )
+        .padding(.top, 58)
+        .transition(.move(edge: .top).combined(with: .opacity))
+    }
+  }
+
+  private func showToast(_ message: String) {
+    withAnimation(.easeInOut(duration: 0.2)) { toastText = message }
+    DispatchQueue.main.asyncAfter(deadline: .now() + 1.6) {
+      withAnimation(.easeInOut(duration: 0.2)) { toastText = nil }
+    }
   }
 }

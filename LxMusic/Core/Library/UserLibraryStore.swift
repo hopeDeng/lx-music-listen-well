@@ -57,12 +57,27 @@ final class UserLibraryStore: ObservableObject {
   }
 
   @discardableResult
-  func createPlaylist(name: String) -> UserPlaylist {
+  func createPlaylist(
+    name: String,
+    source: String? = nil,
+    sourceListId: String? = nil
+  ) -> UserPlaylist {
     let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-    let playlist = UserPlaylist(name: trimmed.isEmpty ? "新建歌单" : trimmed)
+    let playlist = UserPlaylist(
+      name: trimmed.isEmpty ? "新建歌单" : trimmed,
+      source: source,
+      sourceListId: sourceListId
+    )
     playlists.append(playlist)
     save()
     return playlist
+  }
+
+  /// 整单更新歌曲（收藏歌单重复时确认更新，对照 Android syncSourceList 的整单替换）
+  func replaceSongs(in id: String, with songs: [MusicInfo]) {
+    guard let index = index(of: id) else { return }
+    playlists[index].songs = songs
+    save()
   }
 
   func rename(_ id: String, to name: String) {

@@ -129,6 +129,8 @@
 - 应用显示名「动听音悦」→「洛雪音乐」（对齐 Android 品牌）。
 - 横屏双布局（Android 有 Vertical/Horizontal 两套）。
 - 抽屉头部品牌图标/文案对齐 Android。
+- 歌单详情播放全部：S3 直接播已加载列表；Android setTempList+后台拉全量替换优化记 S5（对照 listAction.ts handlePlay）。
+- 收藏歌单自动更新跟踪：Android syncSourceList/listUpdateInfo（重复收藏确认更新已实现，源歌单变更自动跟踪待补）。
 
 ## 复刻 Sprint 2（搜索+OnlineList，已完成）
 
