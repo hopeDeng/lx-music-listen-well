@@ -12,12 +12,12 @@ struct SongListCategoryView: View {
   }
 
   var body: some View {
-    ScrollView {
+    ScrollView(showsIndicators: false) {
       VStack(alignment: .leading, spacing: 16) {
         tagChips
 
         LazyVGrid(
-          columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)],
+          columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
           alignment: .leading,
           spacing: 18
         ) {
@@ -28,6 +28,7 @@ struct SongListCategoryView: View {
                 source: list.source,
                 id: list.id,
                 title: list.name,
+                cover: list.img,
                 playback: playback
               )
             } label: {
@@ -45,10 +46,10 @@ struct SongListCategoryView: View {
             Task { await viewModel.loadMore() }
           } label: {
             Text("加载更多")
-              .font(.subheadline)
-              .foregroundColor(.secondary)
+              .font(.system(size: 13))
+              .foregroundColor(LxTheme.dim)
               .frame(maxWidth: .infinity)
-              .padding(.vertical, 14)
+              .padding(.vertical, 16)
           }
           .buttonStyle(.plain)
         }
@@ -57,11 +58,12 @@ struct SongListCategoryView: View {
           EmptyStateView(systemImage: "square.stack", title: "暂无歌单")
         }
       }
-      .padding(.vertical, 8)
+      .padding(.vertical, 10)
     }
-    .background(LxTheme.groupedBackground.ignoresSafeArea())
-    .navigationTitle("歌单分类")
+    .background(LxTheme.glow.ignoresSafeArea())
+    .navigationTitle("歌单广场")
     .navigationBarTitleDisplayMode(.inline)
+    .navigationBarHidden(false)
     .task {
       if viewModel.tags.isEmpty { await viewModel.load() }
     }

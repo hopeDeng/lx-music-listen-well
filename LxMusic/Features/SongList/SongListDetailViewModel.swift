@@ -5,6 +5,8 @@ final class SongListDetailViewModel: ObservableObject {
   @Published private(set) var songs: [OnlineSong] = []
   @Published private(set) var page = 1
   @Published private(set) var allPage = 1
+  @Published private(set) var total = 0
+  @Published private(set) var info: OnlineSongListInfo?
   @Published private(set) var isLoading = false
   @Published private(set) var isLoadingMore = false
   @Published var errorMessage: String?
@@ -30,6 +32,8 @@ final class SongListDetailViewModel: ObservableObject {
       songs = result.list
       page = 1
       allPage = result.allPage
+      total = result.total
+      info = result.info
     } catch {
       errorMessage = error.localizedDescription
     }
@@ -47,6 +51,8 @@ final class SongListDetailViewModel: ObservableObject {
       songs += result.list
       page = next
       allPage = result.allPage
+      total = max(total, result.total)
+      if info == nil { info = result.info }
     } catch {
       errorMessage = error.localizedDescription
     }

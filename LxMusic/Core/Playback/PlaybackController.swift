@@ -62,19 +62,51 @@ final class PlaybackController: ObservableObject {
   @Published private(set) var loadingSongID: String?
   @Published private(set) var lyric: Lyric?
   @Published var errorMessage: String?
+  @Published var lyricOffset: TimeInterval {
+    didSet {
+      let clamped = min(max(lyricOffset, Self.lyricOffsetRange.lowerBound), Self.lyricOffsetRange.upperBound)
+      if clamped != lyricOffset {
+        lyricOffset = clamped
+        return
+      }
+      defaults.set(lyricOffset, forKey: Self.lyricOffsetKey)
+    }
+  }
+
+  static let lyricOffsetKey = "playback.lyricOffset"
+  static let lyricOffsetRange: ClosedRange<TimeInterval> = -5...5
+
+  var onSongPlayed: ((MusicInfo) -> Void)?
 
   private let player: AudioPlaying
   private let sources: SourceURLProviding
   private let lyrics: LyricLoading?
+  private let defaults: UserDefaults
   private var loadTask: Task<Void, Never>?
   private var lyricTask: Task<Void, Never>?
 
-  init(player: AudioPlaying, sources: SourceURLProviding, lyrics: LyricLoading? = nil) {
+  init(
+    player: AudioPlaying,
+    sources: SourceURLProviding,
+    lyrics: LyricLoading? = nil,
+    defaults: UserDefaults = .standard
+  ) {
     self.player = player
     self.sources = sources
     self.lyrics = lyrics
+    self.defaults = defaults
+    let stored = defaults.double(forKey: Self.lyricOffsetKey)
+    lyricOffset = min(max(stored, Self.lyricOffsetRange.lowerBound), Self.lyricOffsetRange.upperBound)
     player.onNext = { [weak self] in self?.playNext() }
     player.onPrevious = { [weak self] in self?.playPrevious() }
+  }
+
+  func adjustLyricOffset(by delta: TimeInterval) {
+    lyricOffset = lyricOffset + delta
+  }
+
+  func resetLyricOffset() {
+    lyricOffset = 0
   }
 
   var current: MusicInfo? {
@@ -91,6 +123,25 @@ final class PlaybackController: ObservableObject {
 
   func play(_ song: MusicInfo) {
     play(queue: [song], startingAt: 0)
+  }
+
+  func playSingle(_ song: MusicInfo) {
+    if let index = queue.firstIndex(where: {
+      $0.id == song.id && $0.source == song.source
+    }) {
+      currentIndex = index
+      loadAndPlayCurrent()
+      return
+    }
+
+    guard let currentIndex, queue.indices.contains(currentIndex) else {
+      play(queue: [song], startingAt: 0)
+      return
+    }
+
+    queue.insert(song, at: currentIndex + 1)
+    self.currentIndex = currentIndex + 1
+    loadAndPlayCurrent()
   }
 
   func playNext() {
@@ -112,6 +163,42 @@ final class PlaybackController: ObservableObject {
     loadAndPlayCurrent()
   }
 
+  func playNext(_ song: MusicInfo) {
+    guard let currentIndex, queue.indices.contains(currentIndex) else {
+      play(song)
+      return
+    }
+    guard !(queue[currentIndex].id == song.id && queue[currentIndex].source == song.source) else {
+      return
+    }
+    var index = currentIndex
+    if let existing = queue.firstIndex(where: { $0.id == song.id && $0.source == song.source }) {
+      queue.remove(at: existing)
+      if existing < index { index -= 1 }
+    }
+    queue.insert(song, at: min(index + 1, queue.count))
+    self.currentIndex = index
+  }
+
+  func removeFromQueue(at index: Int) {
+    guard queue.indices.contains(index) else { return }
+    let wasCurrent = currentIndex == index
+    queue.remove(at: index)
+
+    guard let current = currentIndex else { return }
+    if queue.isEmpty {
+      currentIndex = nil
+      player.pause()
+      return
+    }
+    if index < current {
+      currentIndex = current - 1
+    } else if wasCurrent {
+      currentIndex = min(index, queue.count - 1)
+      loadAndPlayCurrent()
+    }
+  }
+
   func playPrevious() {
     guard !queue.isEmpty else { return }
     currentIndex = ((currentIndex ?? 0) - 1 + queue.count) % queue.count
@@ -126,6 +213,7 @@ final class PlaybackController: ObservableObject {
     lyric = nil
     loadingSongID = song.id
     errorMessage = nil
+    onSongPlayed?(song)
 
     loadTask = Task { [weak self] in
       guard let self else { return }

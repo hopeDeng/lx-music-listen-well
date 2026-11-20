@@ -216,6 +216,89 @@ final class PlaybackControllerTests: XCTestCase {
     XCTAssertTrue((0..<3).contains(controller.currentIndex ?? -1))
   }
 
+  func testPlayNextInsertsAfterCurrent() async {
+    let player = FakePlayer()
+    let source = FakeSource()
+    let controller = PlaybackController(player: player, sources: source)
+    controller.play(queue: [song("a"), song("b")], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+
+    controller.playNext(song("c"))
+    XCTAssertEqual(controller.queue.map(\.id), ["a", "c", "b"])
+    XCTAssertEqual(controller.currentIndex, 0)
+
+    controller.playNext()
+    await waitUntil { player.played.count == 2 }
+    XCTAssertEqual(player.played.last?.0.id, "c")
+  }
+
+  func testPlayNextMovesExistingSongWithoutDuplicating() async {
+    let player = FakePlayer()
+    let source = FakeSource()
+    let controller = PlaybackController(player: player, sources: source)
+    controller.play(queue: [song("a"), song("b"), song("c")], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+
+    controller.playNext(song("c"))
+    XCTAssertEqual(controller.queue.map(\.id), ["a", "c", "b"])
+    XCTAssertEqual(controller.currentIndex, 0)
+  }
+
+  func testOnSongPlayedReportsEachSong() async {
+    let player = FakePlayer()
+    let source = FakeSource()
+    let controller = PlaybackController(player: player, sources: source)
+    var played: [String] = []
+    controller.onSongPlayed = { played.append($0.id) }
+
+    controller.play(queue: [song("a"), song("b")], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+    controller.playNext()
+    await waitUntil { player.played.count == 2 }
+
+    XCTAssertEqual(played, ["a", "b"])
+  }
+
+  func testRemoveCurrentSongAdvances() async {
+    let player = FakePlayer()
+    let source = FakeSource()
+    let controller = PlaybackController(player: player, sources: source)
+    controller.play(queue: [song("a"), song("b"), song("c")], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+
+    controller.removeFromQueue(at: 0)
+    XCTAssertEqual(controller.queue.map(\.id), ["b", "c"])
+    XCTAssertEqual(controller.currentIndex, 0)
+    await waitUntil { player.played.count == 2 }
+    XCTAssertEqual(player.played.last?.0.id, "b")
+  }
+
+  func testRemoveSongBeforeCurrentShiftsIndex() async {
+    let player = FakePlayer()
+    let source = FakeSource()
+    let controller = PlaybackController(player: player, sources: source)
+    controller.play(queue: [song("a"), song("b"), song("c")], startingAt: 1)
+    await waitUntil { player.played.count == 1 }
+
+    controller.removeFromQueue(at: 0)
+    XCTAssertEqual(controller.queue.map(\.id), ["b", "c"])
+    XCTAssertEqual(controller.currentIndex, 0)
+    XCTAssertEqual(controller.current?.id, "b")
+  }
+
+  func testRemovingLastSongStopsPlayback() async {
+    let player = FakePlayer()
+    let source = FakeSource()
+    let controller = PlaybackController(player: player, sources: source)
+    controller.play(queue: [song("a")], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+
+    controller.removeFromQueue(at: 0)
+    XCTAssertTrue(controller.queue.isEmpty)
+    XCTAssertNil(controller.currentIndex)
+    XCTAssertNil(controller.current)
+  }
+
   func testEmptyQueueDoesNothing() {
     let player = FakePlayer()
     let source = FakeSource()
@@ -223,5 +306,92 @@ final class PlaybackControllerTests: XCTestCase {
     controller.play(queue: [], startingAt: 0)
     XCTAssertNil(controller.currentIndex)
     XCTAssertTrue(controller.queue.isEmpty)
+  }
+
+  func testLyricOffsetClampsAndPersists() {
+    let suite = "PlaybackControllerTests.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+
+    let controller = PlaybackController(
+      player: FakePlayer(),
+      sources: FakeSource(),
+      defaults: defaults
+    )
+    XCTAssertEqual(controller.lyricOffset, 0)
+
+    controller.adjustLyricOffset(by: 0.5)
+    XCTAssertEqual(controller.lyricOffset, 0.5, accuracy: 0.001)
+
+    controller.adjustLyricOffset(by: 100)
+    XCTAssertEqual(controller.lyricOffset, 5)
+
+    controller.adjustLyricOffset(by: -100)
+    XCTAssertEqual(controller.lyricOffset, -5)
+    XCTAssertEqual(defaults.double(forKey: PlaybackController.lyricOffsetKey), -5)
+
+    let reloaded = PlaybackController(
+      player: FakePlayer(),
+      sources: FakeSource(),
+      defaults: defaults
+    )
+    XCTAssertEqual(reloaded.lyricOffset, -5)
+
+    reloaded.resetLyricOffset()
+    XCTAssertEqual(reloaded.lyricOffset, 0)
+    XCTAssertEqual(defaults.double(forKey: PlaybackController.lyricOffsetKey), 0)
+  }
+
+  func testPlaySingleInsertsAfterCurrent() async {
+    let player = FakePlayer()
+    let controller = PlaybackController(player: player, sources: FakeSource())
+    controller.play(queue: [song("a"), song("b"), song("c")], startingAt: 1)
+    await waitUntil { player.played.count == 1 }
+
+    controller.playSingle(song("x"))
+    await waitUntil { player.played.count == 2 }
+
+    XCTAssertEqual(controller.queue.map(\.id), ["a", "b", "x", "c"])
+    XCTAssertEqual(controller.currentIndex, 2)
+    XCTAssertEqual(player.played.last?.0.id, "x")
+  }
+
+  func testPlaySingleReusesExistingQueueItem() async {
+    let player = FakePlayer()
+    let controller = PlaybackController(player: player, sources: FakeSource())
+    controller.play(queue: [song("a"), song("b"), song("c")], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+
+    controller.playSingle(song("c"))
+    await waitUntil { player.played.count == 2 }
+
+    XCTAssertEqual(controller.queue.map(\.id), ["a", "b", "c"])
+    XCTAssertEqual(controller.currentIndex, 2)
+    XCTAssertEqual(player.played.last?.0.id, "c")
+  }
+
+  func testPlaySingleStartsNewQueueWhenEmpty() async {
+    let player = FakePlayer()
+    let controller = PlaybackController(player: player, sources: FakeSource())
+
+    controller.playSingle(song("a"))
+    await waitUntil { player.played.count == 1 }
+
+    XCTAssertEqual(controller.queue.map(\.id), ["a"])
+    XCTAssertEqual(controller.currentIndex, 0)
+  }
+
+  func testStoredLyricOffsetIsClampedOnLoad() {
+    let suite = "PlaybackControllerTests.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.set(9.0, forKey: PlaybackController.lyricOffsetKey)
+
+    let controller = PlaybackController(
+      player: FakePlayer(),
+      sources: FakeSource(),
+      defaults: defaults
+    )
+    XCTAssertEqual(controller.lyricOffset, 5)
   }
 }

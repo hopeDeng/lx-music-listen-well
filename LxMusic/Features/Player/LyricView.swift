@@ -3,6 +3,8 @@ import SwiftUI
 struct LyricView: View {
   let lyric: Lyric?
   let currentTime: Double
+  var offset: TimeInterval = 0
+  var fontScale: CGFloat = 1
   let onSeek: (TimeInterval) -> Void
 
   var body: some View {
@@ -14,16 +16,16 @@ struct LyricView: View {
               ForEach(Array(lyric.lines.enumerated()), id: \.offset) { index, line in
                 lineView(line, isActive: index == activeIndex)
                   .id(index)
-                  .onTapGesture { onSeek(line.time) }
+                  .onTapGesture { onSeek(max(0, line.time - offset)) }
               }
             } else if let plainText = lyric?.plainText, !plainText.isEmpty {
               Text(plainText)
-                .font(.system(size: 17))
+                .font(.system(size: 17 * fontScale))
                 .foregroundColor(.white.opacity(0.85))
                 .multilineTextAlignment(.center)
             } else {
               Text("暂无歌词")
-                .font(.system(size: 17))
+                .font(.system(size: 17 * fontScale))
                 .foregroundColor(.white.opacity(0.5))
             }
           }
@@ -48,13 +50,16 @@ struct LyricView: View {
   private func lineView(_ line: LyricLine, isActive: Bool) -> some View {
     VStack(spacing: 6) {
       Text(line.text)
-        .font(.system(size: isActive ? 20 : 17, weight: isActive ? .semibold : .regular))
+        .font(.system(
+          size: (isActive ? 20 : 17) * fontScale,
+          weight: isActive ? .semibold : .regular
+        ))
         .foregroundColor(isActive ? .white : .white.opacity(0.45))
         .multilineTextAlignment(.center)
         .scaleEffect(isActive ? 1 : 0.96)
       if let translation = line.translation, !translation.isEmpty {
         Text(translation)
-          .font(.system(size: isActive ? 15 : 13))
+          .font(.system(size: (isActive ? 15 : 13) * fontScale))
           .foregroundColor(isActive ? .white.opacity(0.8) : .white.opacity(0.3))
           .multilineTextAlignment(.center)
       }
@@ -66,6 +71,6 @@ struct LyricView: View {
 
   private var activeIndex: Int? {
     guard let lyric, !lyric.lines.isEmpty else { return nil }
-    return lyric.lines.lastIndex { $0.time <= currentTime + 0.15 }
+    return lyric.lines.lastIndex { $0.time <= currentTime + offset + 0.15 }
   }
 }

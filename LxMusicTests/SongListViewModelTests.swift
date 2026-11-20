@@ -2,7 +2,7 @@ import XCTest
 @testable import LxMusic
 
 private final class FakeSongListService: OnlineSongListProviding {
-  var detailHandler: (String, String, Int) async throws -> OnlineSearchResult
+  var detailHandler: (String, String, Int) async throws -> OnlineSongListDetail
   var tagsHandler: (String) async throws -> [OnlineTag]
   var byTagHandler: (String, String, Int) async throws -> OnlineSongListResult
   private(set) var detailCalls: [(String, Int)] = []
@@ -10,7 +10,7 @@ private final class FakeSongListService: OnlineSongListProviding {
 
   init() {
     detailHandler = { source, id, page in
-      OnlineSearchResult(
+      OnlineSongListDetail(
         list: [OnlineSong(raw: [
           "songmid": .string("\(id)-\(page)"),
           "name": .string("song"),
@@ -20,7 +20,12 @@ private final class FakeSongListService: OnlineSongListProviding {
         allPage: 2,
         total: 60,
         limit: 30,
-        source: source
+        source: source,
+        info: OnlineSongListInfo(raw: [
+          "name": .string("夜航歌单"),
+          "desc": .string("适合夜晚的歌"),
+          "img": .string("https://i/cover.jpg"),
+        ])
       )
     }
     tagsHandler = { source in
@@ -49,7 +54,7 @@ private final class FakeSongListService: OnlineSongListProviding {
     byTagCalls.append((tagId, sortId, page))
     return try await byTagHandler(source, tagId, page)
   }
-  func songListDetail(source: String, id: String, page: Int, limit: Int) async throws -> OnlineSearchResult {
+  func songListDetail(source: String, id: String, page: Int, limit: Int) async throws -> OnlineSongListDetail {
     detailCalls.append((id, page))
     return try await detailHandler(source, id, page)
   }
@@ -64,6 +69,9 @@ final class SongListViewModelTests: XCTestCase {
     await viewModel.load()
     XCTAssertEqual(viewModel.songs.map(\.id), ["l1-1"])
     XCTAssertEqual(viewModel.allPage, 2)
+    XCTAssertEqual(viewModel.total, 60)
+    XCTAssertEqual(viewModel.info?.name, "夜航歌单")
+    XCTAssertEqual(viewModel.info?.desc, "适合夜晚的歌")
 
     await viewModel.loadMore()
     XCTAssertEqual(viewModel.songs.map(\.id), ["l1-1", "l1-2"])

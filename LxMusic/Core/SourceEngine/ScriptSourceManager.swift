@@ -2,12 +2,21 @@ import Foundation
 
 @MainActor
 final class ScriptSourceManager: ObservableObject {
+  private struct LoadedSource {
+    let meta: ScriptMeta
+    let runtime: SourceRuntime
+    let info: InitInfo
+  }
+
   @Published private(set) var scriptName = "未加载"
   @Published private(set) var scriptError: String?
   @Published private(set) var initInfo: InitInfo?
+  @Published private(set) var loadedSourceNames: [String] = []
+  @Published private(set) var failedSourceNames: [String] = []
 
   static let apiURLKey = "source.apiURL"
   static let apiKeyKey = "source.apiKey"
+  static let qualityKey = "playback.quality"
   static let bundledScriptID = "bundled-default"
 
   private let scriptStore: ScriptStore
@@ -15,7 +24,8 @@ final class ScriptSourceManager: ObservableObject {
   private let preloadScript: String
   private let bundledScript: String?
   private let defaults: UserDefaults
-  private var runtime: SourceRuntime?
+  private var loadedSources: [LoadedSource] = []
+  private var loadGeneration = 0
 
   init(
     scriptStore: ScriptStore,
@@ -37,6 +47,18 @@ final class ScriptSourceManager: ObservableObject {
 
   var apiKey: String {
     defaults.string(forKey: Self.apiKeyKey) ?? ""
+  }
+
+  var preferredQuality: String {
+    defaults.string(forKey: Self.qualityKey) ?? "auto"
+  }
+
+  func updateQuality(_ value: String) {
+    if value == "auto" {
+      defaults.removeObject(forKey: Self.qualityKey)
+    } else {
+      defaults.set(value, forKey: Self.qualityKey)
+    }
   }
 
   func updateServerOverride(apiURL: String, apiKey: String) {
@@ -79,100 +101,194 @@ final class ScriptSourceManager: ObservableObject {
     return result
   }
 
-  var isLoaded: Bool { initInfo != nil }
+  var isLoaded: Bool { !loadedSources.isEmpty }
 
   func loadScript() async {
-    do {
-      let loaded: (meta: ScriptMeta, script: String)
-      if let current = try scriptStore.loadCurrentScript() {
-        loaded = current
-      } else if let bundled = bundledScript {
-        let meta = try scriptStore.installBundledDefault(bundled, name: "内置音源")
-        loaded = (meta, bundled)
-      } else {
-        throw SourceRuntimeError.preloadMissing
-      }
+    loadGeneration += 1
+    let generation = loadGeneration
 
-      var script = loaded.script
-      if loaded.meta.id == Self.bundledScriptID {
+    let items: [(meta: ScriptMeta, script: String)]
+    do {
+      items = try scriptStore.loadScripts()
+    } catch {
+      applyFailure(error.localizedDescription, generation: generation)
+      return
+    }
+
+    var candidates = items
+    if candidates.isEmpty, let bundled = bundledScript {
+      do {
+        let meta = try scriptStore.installBundledDefault(bundled, name: "内置音源")
+        candidates = [(meta, bundled)]
+      } catch {
+        applyFailure(error.localizedDescription, generation: generation)
+        return
+      }
+    }
+
+    guard !candidates.isEmpty else {
+      applyFailure(SourceRuntimeError.preloadMissing.localizedDescription, generation: generation)
+      return
+    }
+
+    var loaded: [LoadedSource] = []
+    var failed: [(name: String, message: String)] = []
+    for item in candidates {
+      var script = item.script
+      if item.meta.id == Self.bundledScriptID {
         script = Self.applyServerOverride(script, apiURL: apiURL, apiKey: apiKey)
       }
+      do {
+        let runtime = SourceRuntime(http: httpClient)
+        let info = try await runtime.load(
+          script: script,
+          meta: item.meta,
+          preload: preloadScript
+        )
+        loaded.append(LoadedSource(meta: item.meta, runtime: runtime, info: info))
+      } catch {
+        failed.append((item.meta.name, error.localizedDescription))
+      }
+    }
 
-      let runtime = SourceRuntime(http: httpClient)
-      let info = try await runtime.load(
-        script: script,
-        meta: loaded.meta,
-        preload: preloadScript
-      )
-      self.runtime = runtime
-      self.initInfo = info
-      self.scriptName = loaded.meta.name
-      self.scriptError = nil
-    } catch {
-      runtime = nil
+    guard generation == loadGeneration else { return }
+    loadedSources = loaded
+    loadedSourceNames = loaded.map(\.meta.name)
+    failedSourceNames = failed.map(\.name)
+    if let first = loaded.first {
+      initInfo = first.info
+      scriptName = first.meta.name
+      scriptError = nil
+    } else {
       initInfo = nil
       scriptName = "加载失败"
-      scriptError = error.localizedDescription
+      scriptError = failed.map { "\($0.name)：\($0.message)" }.joined(separator: "\n")
     }
+  }
+
+  private func applyFailure(_ message: String, generation: Int) {
+    guard generation == loadGeneration else { return }
+    loadedSources = []
+    loadedSourceNames = []
+    failedSourceNames = []
+    initInfo = nil
+    scriptName = "加载失败"
+    scriptError = message
   }
 
   func supports(_ source: String) -> Bool {
-    initInfo?.sources[source] != nil
+    loadedSources.contains { $0.info.sources[source] != nil }
   }
 
   func quality(for source: String) -> String? {
-    guard let qualities = initInfo?.sources[source]?.qualitys else { return nil }
-    return Self.selectQuality(supported: qualities, available: nil)
+    for loaded in loadedSources {
+      guard let qualities = loaded.info.sources[source]?.qualitys else { continue }
+      if let quality = Self.selectQuality(
+        supported: qualities,
+        available: nil,
+        preferred: preferredQuality
+      ) {
+        return quality
+      }
+    }
+    return nil
   }
 
   func quality(for song: MusicInfo) -> String? {
-    guard let qualities = initInfo?.sources[song.source]?.qualitys else { return nil }
     let available = song.meta["_qualitys"]?.objectValue
       ?? song.meta["_types"]?.objectValue
-    return Self.selectQuality(supported: qualities, available: available)
+    for loaded in loadedSources {
+      guard let qualities = loaded.info.sources[song.source]?.qualitys else { continue }
+      if let quality = Self.selectQuality(
+        supported: qualities,
+        available: available,
+        preferred: preferredQuality
+      ) {
+        return quality
+      }
+    }
+    return nil
   }
+
+  static let qualityOrder = ["320k", "flac", "flac24bit", "128k"]
 
   static func selectQuality(
     supported: [String],
-    available: [String: JSONValue]?
+    available: [String: JSONValue]?,
+    preferred: String = "auto"
   ) -> String? {
     guard !supported.isEmpty else { return nil }
-    let preference = ["128k", "320k", "flac", "flac24bit"]
-    guard let available else {
-      return preference.first { supported.contains($0) } ?? supported[0]
+    let usable: [String]
+    if let available {
+      usable = supported.filter { available[$0] != nil }
+    } else {
+      usable = supported
     }
-    let usable = supported.filter { available[$0] != nil }
     guard !usable.isEmpty else { return nil }
-    return preference.first { usable.contains($0) } ?? usable[0]
+    if preferred != "auto", usable.contains(preferred) {
+      return preferred
+    }
+    return qualityOrder.first { usable.contains($0) } ?? usable[0]
   }
 
   func rawLyric(for song: MusicInfo) async throws -> LyricPayload {
-    guard let runtime, let info = initInfo else {
+    guard !loadedSources.isEmpty else {
       throw SourceRuntimeError.initFailed("音源尚未加载")
     }
-    guard let source = info.sources[song.source] else {
-      throw SourceRuntimeError.sourceUnsupported(song.source)
+    var sourceKnown = false
+    var attempted = false
+    var lastError: Error?
+    for loaded in loadedSources {
+      guard let source = loaded.info.sources[song.source] else { continue }
+      sourceKnown = true
+      guard source.actions.contains("lyric") else { continue }
+      attempted = true
+      do {
+        return try await loaded.runtime.lyric(source: song.source, musicInfo: song)
+      } catch {
+        lastError = error
+      }
     }
-    guard source.actions.contains("lyric") else {
-      throw SourceRuntimeError.actionUnsupported("lyric")
-    }
-    return try await runtime.lyric(source: song.source, musicInfo: song)
+    if let lastError { throw lastError }
+    if !sourceKnown { throw SourceRuntimeError.sourceUnsupported(song.source) }
+    if !attempted { throw SourceRuntimeError.actionUnsupported("lyric") }
+    throw SourceRuntimeError.actionUnsupported("lyric")
   }
 
   func musicURL(for song: MusicInfo) async throws -> URL {
-    guard let runtime, let info = initInfo else {
+    guard !loadedSources.isEmpty else {
       throw SourceRuntimeError.initFailed("音源尚未加载")
     }
-    guard info.sources[song.source] != nil else {
-      throw SourceRuntimeError.sourceUnsupported(song.source)
+    let available = song.meta["_qualitys"]?.objectValue
+      ?? song.meta["_types"]?.objectValue
+    var sourceKnown = false
+    var attempted = false
+    var lastError: Error?
+    for loaded in loadedSources {
+      guard let source = loaded.info.sources[song.source] else { continue }
+      sourceKnown = true
+      guard source.actions.contains("musicUrl") else { continue }
+      guard let quality = Self.selectQuality(
+        supported: source.qualitys,
+        available: available,
+        preferred: preferredQuality
+      ) else {
+        continue
+      }
+      attempted = true
+      do {
+        return try await loaded.runtime.musicURL(
+          source: song.source,
+          musicInfo: song,
+          quality: quality
+        )
+      } catch {
+        lastError = error
+      }
     }
-    guard let quality = quality(for: song) else {
-      throw SourceRuntimeError.qualityUnavailable
-    }
-    return try await runtime.musicURL(
-      source: song.source,
-      musicInfo: song,
-      quality: quality
-    )
+    if let lastError { throw lastError }
+    if !sourceKnown { throw SourceRuntimeError.sourceUnsupported(song.source) }
+    if !attempted { throw SourceRuntimeError.qualityUnavailable }
+    throw SourceRuntimeError.qualityUnavailable
   }
 }

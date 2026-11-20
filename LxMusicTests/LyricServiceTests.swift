@@ -79,15 +79,17 @@ final class LyricServiceTests: XCTestCase {
 
 @MainActor
 final class BuiltInLyricProviderTests: XCTestCase {
-  private struct StubSDK: MusicSDKCalling {
-    var response: String
+  private final class StubSDK: MusicSDKCalling {
+    private let handler: (String, String, String, [Any]) throws -> String
+    private(set) var calls: [(source: String, module: String, method: String)] = []
+
+    init(handler: @escaping (String, String, String, [Any]) throws -> String) {
+      self.handler = handler
+    }
 
     func call(source: String, module: String, method: String, arguments: [Any]) async throws -> String {
-      XCTAssertEqual(source, "kw")
-      XCTAssertEqual(module, "root")
-      XCTAssertEqual(method, "getLyric")
-      XCTAssertEqual(arguments.count, 2)
-      return response
+      calls.append((source, module, method))
+      return try handler(source, module, method, arguments)
     }
   }
 
@@ -103,24 +105,63 @@ final class BuiltInLyricProviderTests: XCTestCase {
     let json = """
     {"ok":true,"result":{"lyric":"[00:01.00]hello","tlyric":"[00:01.00]你好","rlyric":"","lxlyric":null}}
     """
-    let provider = BuiltInLyricProvider(sdk: StubSDK(response: json))
+    let sdk = StubSDK { source, module, method, arguments in
+      XCTAssertEqual(source, "kw")
+      XCTAssertEqual(module, "root")
+      XCTAssertEqual(method, "getLyric")
+      XCTAssertEqual(arguments.count, 2)
+      return json
+    }
+    let provider = BuiltInLyricProvider(sdk: sdk)
     let payload = try await provider.rawLyric(for: song)
     XCTAssertEqual(payload.lyric, "[00:01.00]hello")
     XCTAssertEqual(payload.translation, "[00:01.00]你好")
   }
 
-  func testThrowsOnEnvelopeError() async {
-    let provider = BuiltInLyricProvider(sdk: StubSDK(response: #"{"ok":false,"error":"Get lyric failed"}"#))
+  func testFallsBackToAnotherSource() async throws {
+    let sdk = StubSDK { source, module, method, arguments in
+      if source == "kw" {
+        return #"{"ok":false,"error":"incorrect header check"}"#
+      }
+      XCTAssertEqual(source, "kg")
+      if module == "musicSearch" {
+        XCTAssertEqual(method, "search")
+        XCTAssertEqual(arguments[0] as? String, "song artist")
+        return #"{"ok":true,"result":{"list":[{"id":"kg_9","songmid":"kgm9","name":"song","singer":"artist"}]}}"#
+      }
+      XCTAssertEqual(module, "root")
+      XCTAssertEqual(method, "getLyric")
+      return #"{"ok":true,"result":{"lyric":"[00:01.00]fallback","tlyric":"[00:01.00]备用"}}"#
+    }
+    let provider = BuiltInLyricProvider(sdk: sdk, fallbackSources: ["kg"])
+    let payload = try await provider.rawLyric(for: song)
+    XCTAssertEqual(payload.lyric, "[00:01.00]fallback")
+    XCTAssertEqual(payload.translation, "[00:01.00]备用")
+    XCTAssertEqual(sdk.calls.map(\.source), ["kw", "kg", "kg"])
+    XCTAssertEqual(sdk.calls.map(\.module), ["root", "musicSearch", "root"])
+  }
+
+  func testThrowsWhenPrimaryAndFallbackFail() async {
+    let sdk = StubSDK { _, _, _, _ in
+      #"{"ok":false,"error":"Get lyric failed"}"#
+    }
+    let provider = BuiltInLyricProvider(sdk: sdk, fallbackSources: ["kg"])
     do {
       _ = try await provider.rawLyric(for: song)
       XCTFail("expected failure")
     } catch {
       XCTAssertEqual(error as? OnlineSourceError, .javascript("Get lyric failed"))
     }
+    XCTAssertEqual(sdk.calls.map(\.source), ["kw", "kg"])
   }
 
   func testThrowsOnEmptyResult() async {
-    let provider = BuiltInLyricProvider(sdk: StubSDK(response: #"{"ok":true,"result":null}"#))
+    let sdk = StubSDK { _, module, _, _ in
+      module == "musicSearch"
+        ? #"{"ok":true,"result":{"list":[]}}"#
+        : #"{"ok":true,"result":null}"#
+    }
+    let provider = BuiltInLyricProvider(sdk: sdk, fallbackSources: ["kg"])
     do {
       _ = try await provider.rawLyric(for: song)
       XCTFail("expected failure")

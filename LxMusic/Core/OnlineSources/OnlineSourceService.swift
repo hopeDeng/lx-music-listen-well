@@ -180,15 +180,57 @@ final class OnlineSourceService {
     )
   }
 
-  func songListDetail(source: String, id: String, page: Int, limit: Int = 1000) async throws -> OnlineSearchResult {
+  func comments(
+    source: String,
+    song: MusicInfo,
+    page: Int,
+    limit: Int = 20,
+    hot: Bool
+  ) async throws -> OnlineCommentPage {
     let value = try await invoke(
-      cacheKey: "songlist-detail|\(source)|\(id)|\(page)",
+      cacheKey: nil,
+      source: source,
+      module: "comment",
+      method: hot ? "getHotComment" : "getComment",
+      arguments: [song.legacyObject, page, limit]
+    )
+    let object = try objectValue(value)
+    let comments = (object["comments"]?.arrayValue ?? []).compactMap {
+      OnlineComment(raw: $0.objectValue ?? [:])
+    }
+    let total = object["total"]?.intValue ?? comments.count
+    let currentPage = object["page"]?.intValue ?? page
+    let maxPage = object["maxPage"]?.intValue ?? 1
+    return OnlineCommentPage(
+      comments: comments,
+      total: total,
+      page: currentPage,
+      hasMore: currentPage < maxPage
+    )
+  }
+
+  func songListDetail(source: String, id: String, page: Int, limit: Int = 1000) async throws -> OnlineSongListDetail {
+    let value = try await invoke(
+      cacheKey: "songListDetail|\(source)|\(id)|\(page)|\(limit)",
       source: source,
       module: "songList",
       method: "getListDetail",
       arguments: [id, page]
     )
-    return try searchResult(from: value, source: source, fallbackLimit: limit)
+    let object = try objectValue(value)
+    let songs = songs(from: object["list"], source: source)
+    let total = object["total"]?.intValue ?? songs.count
+    let responseLimit = object["limit"]?.intValue ?? limit
+    let allPage = object["allPage"]?.intValue
+      ?? max(1, Int(ceil(Double(total) / Double(max(responseLimit, 1)))))
+    return OnlineSongListDetail(
+      list: songs,
+      allPage: allPage,
+      total: total,
+      limit: responseLimit,
+      source: object["source"]?.stringValue ?? source,
+      info: object["info"]?.objectValue.map(OnlineSongListInfo.init(raw:))
+    )
   }
 
   private func searchResult(from value: JSONValue, source: String, fallbackLimit: Int) throws -> OnlineSearchResult {
@@ -219,14 +261,14 @@ final class OnlineSourceService {
   }
 
   private func invoke(
-    cacheKey: String,
+    cacheKey: String?,
     source: String,
     module: String,
     method: String,
     arguments: [Any]
   ) async throws -> JSONValue {
     let json: String
-    if let cached = cache.value(for: cacheKey) {
+    if let cacheKey = cacheKey, let cached = cache.value(for: cacheKey) {
       json = cached
     } else {
       json = try await runtime.call(
@@ -235,7 +277,9 @@ final class OnlineSourceService {
         method: method,
         arguments: arguments
       )
-      cache.set(json, for: cacheKey)
+      if let cacheKey = cacheKey {
+        cache.set(json, for: cacheKey)
+      }
     }
 
     let envelope = try JSONDecoder().decode(Envelope.self, from: Data(json.utf8))
@@ -258,13 +302,23 @@ protocol OnlineBoardProviding {
   func boardSongs(source: String, bangid: String, page: Int, limit: Int) async throws -> OnlineSearchResult
 }
 
+protocol OnlineCommentProviding {
+  func comments(
+    source: String,
+    song: MusicInfo,
+    page: Int,
+    limit: Int,
+    hot: Bool
+  ) async throws -> OnlineCommentPage
+}
+
 protocol OnlineSongListProviding {
   func songListSearch(source: String, text: String, page: Int, limit: Int) async throws -> OnlineSongListResult
   func songListTags(source: String) async throws -> [OnlineTag]
   func songListByTag(
     source: String, sortId: String, tagId: String, page: Int, limit: Int
   ) async throws -> OnlineSongListResult
-  func songListDetail(source: String, id: String, page: Int, limit: Int) async throws -> OnlineSearchResult
+  func songListDetail(source: String, id: String, page: Int, limit: Int) async throws -> OnlineSongListDetail
 }
 
-extension OnlineSourceService: OnlineSearching, OnlineBoardProviding, OnlineSongListProviding {}
+extension OnlineSourceService: OnlineSearching, OnlineBoardProviding, OnlineSongListProviding, OnlineCommentProviding {}

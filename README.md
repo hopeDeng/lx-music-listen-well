@@ -1,4 +1,4 @@
-# LxMusic (iOS)
+# 动听音悦 (iOS)
 
 原生 iOS 版音乐播放器。已完成：示例歌单 → JavaScriptCore 音源脚本 → AVPlayer 播放 → 后台/锁屏控制；五平台在线搜索、联想/热搜/历史、歌单搜索与分类、五平台排行榜。
 
@@ -29,10 +29,25 @@ xcodebuild test -project LxMusic.xcodeproj -scheme LxMusic \
   -destination 'platform=iOS Simulator,name=iPhone 16'
 ```
 
+打包 TrollStore 安装包（未签名 arm64 IPA）：
+
+```bash
+xcodebuild -project LxMusic.xcodeproj -scheme LxMusic -configuration Release \
+  -sdk iphoneos -destination 'generic/platform=iOS' \
+  -derivedDataPath build/release \
+  CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO build
+mkdir -p build/ipa/Payload
+cp -R build/release/Build/Products/Release-iphoneos/LxMusic.app build/ipa/Payload/
+cd build/ipa && zip -qry ../../DongTingYinYue-unsigned.ipa Payload
+```
+
+产物为 `DongTingYinYue-unsigned.ipa`，可直接导入 TrollStore 安装（显示名为「动听音悦」）。
+
 ## 音源脚本
 
 - 首次启动会安装 `LxMusic/Resources/default-source.js`。
-- 设置页可从「文件」导入其他 `.js` 音源脚本。
+- 设置页可从「文件」导入多个 `.js` 音源脚本（也可在这里管理音源）。
+- 音源可勾选启用、拖动排序；播放地址与歌词按勾选顺序尝试，首选失败时依次回退到后面的音源。
 - 脚本在 JavaScriptCore 中运行，宿主提供 HTTP、定时器、Base64、MD5、AES、RSA。
 
 ## 在线音源（musicSdk）
@@ -62,18 +77,29 @@ node Tools/music-sdk/smoke.mjs
 
 ## 界面
 
-- 浏览层使用底部四个 Tab（音乐库/搜索/排行榜/设置），MiniPlayer 固定在 TabBar 上方。
-- 搜索页：胶囊搜索框、平台 chips、历史/热搜空态、联想、单曲/歌单分段、歌单双列网格。
-- 歌单与榜单详情：红色渐变头图 + 播放全部 + 统一歌曲行。
-- 点击 MiniPlayer 打开沉浸式播放页：黑胶封面/歌词切换、进度拖动、循环模式、播放队列。
-- 歌词优先取自定义音源，失败回退内置 musicSdk；设计系统位于 `LxMusic/DesignSystem/`。
-- 开发节奏见 `docs/superpowers/plans/2026-11-16-agile-backlog.md`。
+- 渐变主题（动听音悦风格），无底部 Tab：首页搜索框直达搜索，头像进入我的；MiniPlayer 常驻底部，子页面均支持返回。
+- 外观支持跟随系统/亮色/暗色三种模式，设置页即时切换并持久化，播放页同样跟随主题。
+- 发现页：快捷入口（每日推荐/私人漫游/排行榜/歌单广场）、为你精选横向歌单、排行榜实时预览、猜你喜欢双列网格。
+- 搜索页：胶囊搜索框、平台 chips、历史/热搜、联想、单曲/歌单分段、歌单广场分类。
+- 歌单与榜单详情：封面/标题/简介三行头部，收藏歌单与「播放全部 N 首」并列；歌曲行封面左上角显示序号。
+- 点击单曲即加入当前队列并立即播放，不替换已有播放列表；点击 MiniPlayer 打开全屏播放页。
+- 歌曲长按「歌曲详情」：封面、来源/专辑/时长、歌词预览，以及播放/收藏/下一首/下载/加入歌单/评论/分享。
+- 播放页右上角可打开歌词详情：点击歌词跳转、字号缩放、±0.5s 偏移（持久化）与重置、一键复制。
+- 「我的」页：收藏、自建歌单、收藏歌单、最近播放，本地 JSON 持久化；底部提供设置与关于入口。
+- 本地音乐：从系统「文件」导入 mp3/flac/m4a 等音频，直接以文件 URL 播放，不依赖音源脚本。
+- 在线歌曲可长按「下载到本地」，进度与结果以顶部提示反馈；歌曲与播放页支持系统分享。
+- 设置中可选音质（自动/128k/320k/FLAC/Hi-Res），不可用时自动回退；播放队列支持长按移除。
+- 设置「音源」可导入多个脚本，勾选启用并拖动排序；按顺序回退，首个可用的音源负责播放地址与歌词。
+- 设置中可配置 WebDAV：上传收藏/自建歌单/最近播放备份，或下载远端备份并合并去重；密码仅保存在本机。
+- 歌词优先取自定义音源，失败回退内置 musicSdk，仍失败时跨源按歌名+歌手匹配歌词；设计系统位于 `LxMusic/DesignSystem/`。
 
 ## 已知限制
 
 - 播放 URL 依赖用户导入的自定义音源脚本；musicSdk 内置 `api-source` 为空，无法直接取播放地址。
 - wy 的歌曲搜索/歌单、kw 的榜单详情受上游 eapi `AES/ECB/NoPadding` 对齐限制，与 Android 版表现一致。
+- 播放页与歌曲详情可查看真实评论：热门/最新切换、分页加载、回复预览与点赞数。
+- WebDAV 同步要求远端目录已存在（不会自动创建目录）；上传采用 PUT 覆盖，下载采用合并去重。
 
 ## 未完成
 
-歌单持久化、下载、同步、主题、本地音乐导入、更多菜单（下一首播放/收藏）、最近播放分组。
+暂无。

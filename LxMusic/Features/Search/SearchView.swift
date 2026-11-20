@@ -5,15 +5,21 @@ struct SearchView: View {
   @ObservedObject var playback: PlaybackController
   let songListService: OnlineSongListProviding
 
+  @Environment(\.presentationMode) private var presentationMode
   @FocusState private var isSearchFocused: Bool
 
   var body: some View {
     VStack(spacing: 0) {
-      searchBar
-        .padding(.horizontal, LxTheme.pagePadding)
-        .padding(.top, 8)
+      HStack(spacing: 10) {
+        NavBackButton()
+        searchBar
+      }
+      .padding(.horizontal, LxTheme.pagePadding)
+      .padding(.top, 8)
+      .padding(.bottom, 10)
+
       platformChips
-        .padding(.vertical, 10)
+        .padding(.bottom, 8)
 
       if viewModel.didSearch && viewModel.suggestions.isEmpty {
         modePicker
@@ -23,8 +29,7 @@ struct SearchView: View {
 
       content
     }
-    .background(LxTheme.groupedBackground.ignoresSafeArea())
-    .navigationBarHidden(true)
+    .background(LxTheme.glow.ignoresSafeArea())
     .task {
       await viewModel.loadInitial()
     }
@@ -40,22 +45,33 @@ struct SearchView: View {
 
   private var searchBar: some View {
     HStack(spacing: 10) {
-      HStack(spacing: 6) {
+      HStack(spacing: 8) {
         Image(systemName: "magnifyingglass")
-          .font(.system(size: 14))
-          .foregroundColor(.secondary)
-        TextField("搜索歌曲、歌手、歌单", text: $viewModel.keyword)
-          .font(.system(size: 15))
-          .textInputAutocapitalization(.never)
-          .submitLabel(.search)
-          .focused($isSearchFocused)
-          .onChange(of: viewModel.keyword) { _ in
-            viewModel.requestSuggestions()
+          .font(.system(size: 14, weight: .medium))
+          .foregroundColor(LxTheme.faint)
+
+        ZStack(alignment: .leading) {
+          if viewModel.keyword.isEmpty {
+            Text("搜索歌曲、歌手、歌单")
+              .font(.system(size: 15))
+              .foregroundColor(LxTheme.faint)
           }
-          .onSubmit {
-            isSearchFocused = false
-            Task { await viewModel.search() }
-          }
+          TextField("", text: $viewModel.keyword)
+            .font(.system(size: 15))
+            .foregroundColor(LxTheme.text)
+            .textInputAutocapitalization(.never)
+            .autocorrectionDisabled()
+            .submitLabel(.search)
+            .focused($isSearchFocused)
+            .onChange(of: viewModel.keyword) { _ in
+              viewModel.requestSuggestions()
+            }
+            .onSubmit {
+              isSearchFocused = false
+              Task { await viewModel.search() }
+            }
+        }
+
         if !viewModel.keyword.isEmpty {
           Button {
             viewModel.keyword = ""
@@ -63,23 +79,25 @@ struct SearchView: View {
           } label: {
             Image(systemName: "xmark.circle.fill")
               .font(.system(size: 14))
-              .foregroundColor(.secondary)
+              .foregroundColor(LxTheme.faint)
           }
           .buttonStyle(.plain)
         }
       }
-      .padding(.horizontal, 12)
-      .padding(.vertical, 9)
-      .background(LxTheme.secondaryBackground)
+      .padding(.horizontal, 14)
+      .padding(.vertical, 11)
+      .background(Color.white.opacity(0.06))
       .clipShape(Capsule())
+      .overlay(Capsule().stroke(LxTheme.line, lineWidth: 1))
 
       if isSearchFocused || !viewModel.keyword.isEmpty {
         Button("取消") {
           isSearchFocused = false
           viewModel.reset()
+          presentationMode.wrappedValue.dismiss()
         }
-        .font(.system(size: 15))
-        .foregroundColor(.primary)
+        .font(.system(size: 14))
+        .foregroundColor(LxTheme.dim)
       }
     }
   }
@@ -109,12 +127,12 @@ struct SearchView: View {
         Button {
           Task { await viewModel.selectMode(mode) }
         } label: {
-          VStack(spacing: 4) {
+          VStack(spacing: 5) {
             Text(mode.rawValue)
-              .font(.system(size: 15, weight: viewModel.mode == mode ? .semibold : .regular))
-              .foregroundColor(viewModel.mode == mode ? .primary : .secondary)
+              .font(.system(size: 14, weight: viewModel.mode == mode ? .semibold : .regular))
+              .foregroundColor(viewModel.mode == mode ? LxTheme.text : LxTheme.faint)
             Capsule()
-              .fill(viewModel.mode == mode ? LxTheme.red : .clear)
+              .fill(viewModel.mode == mode ? AnyShapeStyle(LxTheme.gradient) : AnyShapeStyle(Color.clear))
               .frame(width: 20, height: 2)
           }
         }
@@ -146,17 +164,17 @@ struct SearchView: View {
             HStack(spacing: 10) {
               Image(systemName: "magnifyingglass")
                 .font(.system(size: 13))
-                .foregroundColor(.secondary)
+                .foregroundColor(LxTheme.faint)
               Text(item)
-                .font(.system(size: 15))
-                .foregroundColor(.primary)
+                .font(.system(size: 14.5))
+                .foregroundColor(LxTheme.text)
               Spacer()
             }
             .padding(.vertical, 12)
             .contentShape(Rectangle())
           }
           .buttonStyle(.plain)
-          Divider()
+          Divider().background(LxTheme.line)
         }
       }
       .padding(.horizontal, LxTheme.pagePadding)
@@ -164,12 +182,22 @@ struct SearchView: View {
   }
 
   private var discoverView: some View {
-    ScrollView {
-      VStack(alignment: .leading, spacing: 26) {
+    ScrollView(showsIndicators: false) {
+      VStack(alignment: .leading, spacing: 22) {
+        if viewModel.mode == .songList {
+          songListPlazaCard
+        }
+
         if !viewModel.history.isEmpty {
           VStack(alignment: .leading, spacing: 10) {
-            SectionHeader(title: "搜索历史", actionTitle: "清空") {
-              viewModel.clearHistory()
+            HStack {
+              Text("搜索历史")
+                .font(.system(size: 15, weight: .semibold))
+                .foregroundColor(LxTheme.text)
+              Spacer()
+              Button("清空") { viewModel.clearHistory() }
+                .font(.system(size: 12))
+                .foregroundColor(LxTheme.faint)
             }
             LazyVGrid(
               columns: [GridItem(.adaptive(minimum: 88), spacing: 8, alignment: .leading)],
@@ -189,23 +217,30 @@ struct SearchView: View {
         }
 
         if !viewModel.hotKeywords.isEmpty {
-          VStack(alignment: .leading, spacing: 6) {
-            SectionHeader(title: "热搜")
+          VStack(alignment: .leading, spacing: 4) {
+            Text("热搜")
+              .font(.system(size: 15, weight: .semibold))
+              .foregroundColor(LxTheme.text)
+              .padding(.bottom, 4)
             ForEach(Array(viewModel.hotKeywords.prefix(20).enumerated()), id: \.offset) { index, item in
               Button {
                 Task { await viewModel.selectKeyword(item) }
               } label: {
                 HStack(spacing: 12) {
                   Text("\(index + 1)")
-                    .font(.system(size: 15, weight: .semibold))
-                    .foregroundColor(index < 3 ? LxTheme.red : .secondary)
+                    .font(.system(size: 14, weight: .bold))
+                    .foregroundColor(rankColor(index))
                     .frame(width: 22, alignment: .leading)
                   Text(item)
-                    .font(.system(size: 15))
-                    .foregroundColor(.primary)
+                    .font(.system(size: 14))
+                    .foregroundColor(LxTheme.text)
+                    .lineLimit(1)
                   Spacer()
+                  Image(systemName: "arrow.up.right")
+                    .font(.system(size: 11))
+                    .foregroundColor(LxTheme.faint)
                 }
-                .padding(.vertical, 7)
+                .padding(.vertical, 8)
                 .contentShape(Rectangle())
               }
               .buttonStyle(.plain)
@@ -213,7 +248,7 @@ struct SearchView: View {
           }
         }
 
-        if viewModel.history.isEmpty && viewModel.hotKeywords.isEmpty {
+        if viewModel.history.isEmpty && viewModel.hotKeywords.isEmpty && viewModel.mode != .songList {
           EmptyStateView(
             systemImage: "magnifyingglass",
             title: "搜索歌曲、歌手或歌单",
@@ -221,12 +256,52 @@ struct SearchView: View {
           )
         }
       }
-      .padding(LxTheme.pagePadding)
+      .padding(.horizontal, LxTheme.pagePadding)
+      .padding(.bottom, 24)
     }
   }
 
+  private var songListPlazaCard: some View {
+    NavigationLink {
+      SongListCategoryView(
+        service: songListService,
+        source: viewModel.source == "all" ? "kw" : viewModel.source,
+        playback: playback
+      )
+    } label: {
+      HStack(spacing: 13) {
+        Image(systemName: "square.grid.2x2.fill")
+          .font(.system(size: 20, weight: .semibold))
+          .foregroundColor(.white)
+          .frame(width: 46, height: 46)
+          .background(
+            LinearGradient(
+              colors: [Color(hex: 0x10B981), LxTheme.cyan],
+              startPoint: .topLeading,
+              endPoint: .bottomTrailing
+            )
+          )
+          .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
+        VStack(alignment: .leading, spacing: 4) {
+          Text("歌单广场")
+            .font(.system(size: 15, weight: .semibold))
+            .foregroundColor(LxTheme.text)
+          Text("按分类浏览热门歌单")
+            .font(.system(size: 11.5))
+            .foregroundColor(LxTheme.faint)
+        }
+        Spacer()
+        Image(systemName: "chevron.right")
+          .font(.system(size: 12, weight: .semibold))
+          .foregroundColor(LxTheme.faint)
+      }
+      .lxCard()
+    }
+    .buttonStyle(.plain)
+  }
+
   private var resultsView: some View {
-    ScrollView {
+    ScrollView(showsIndicators: false) {
       LazyVStack(spacing: 0) {
         if viewModel.mode == .song {
           songResults
@@ -247,7 +322,7 @@ struct SearchView: View {
   private var songResults: some View {
     ForEach(Array(viewModel.songs.enumerated()), id: \.offset) { index, song in
       Button {
-        play(viewModel.songs, at: index)
+        playback.playSingle(MusicInfo(onlineSong: song))
       } label: {
         SongRowView(
           song: song,
@@ -257,7 +332,11 @@ struct SearchView: View {
         )
       }
       .buttonStyle(.plain)
-      Divider().padding(.leading, 84)
+      .songContextMenu(song: song, playback: playback)
+
+      if index < viewModel.songs.count - 1 {
+        Divider().background(LxTheme.line).padding(.leading, 58)
+      }
     }
 
     if viewModel.didSearch, !viewModel.isLoading, viewModel.songs.isEmpty {
@@ -271,15 +350,15 @@ struct SearchView: View {
         HStack {
           Spacer()
           if viewModel.isLoadingMore {
-            ProgressView()
+            ProgressView().tint(LxTheme.dim)
           } else {
             Text("加载更多")
-              .font(.subheadline)
-              .foregroundColor(.secondary)
+              .font(.system(size: 13))
+              .foregroundColor(LxTheme.dim)
           }
           Spacer()
         }
-        .padding(.vertical, 14)
+        .padding(.vertical, 16)
       }
       .buttonStyle(.plain)
     }
@@ -296,24 +375,24 @@ struct SearchView: View {
     } label: {
       HStack(spacing: 10) {
         Image(systemName: "square.grid.2x2")
-          .foregroundColor(LxTheme.red)
+          .foregroundColor(LxTheme.cyan)
         Text("分类浏览")
-          .font(.system(size: 15))
-          .foregroundColor(.primary)
+          .font(.system(size: 14.5))
+          .foregroundColor(LxTheme.text)
         Spacer()
         Image(systemName: "chevron.right")
           .font(.system(size: 12))
-          .foregroundColor(.secondary)
+          .foregroundColor(LxTheme.faint)
       }
-      .padding(.vertical, 12)
+      .padding(.vertical, 14)
       .contentShape(Rectangle())
     }
     .buttonStyle(.plain)
 
-    Divider()
+    Divider().background(LxTheme.line)
 
     LazyVGrid(
-      columns: [GridItem(.flexible(), spacing: 14), GridItem(.flexible(), spacing: 14)],
+      columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
       alignment: .leading,
       spacing: 18
     ) {
@@ -324,6 +403,7 @@ struct SearchView: View {
             source: list.source,
             id: list.id,
             title: list.name,
+            cover: list.img,
             playback: playback
           )
         } label: {
@@ -339,10 +419,12 @@ struct SearchView: View {
     }
   }
 
-  private func play(_ songs: [OnlineSong], at index: Int) {
-    playback.play(
-      queue: songs.map(MusicInfo.init(onlineSong:)),
-      startingAt: index
-    )
+  private func rankColor(_ index: Int) -> Color {
+    switch index {
+    case 0: return LxTheme.pink
+    case 1: return LxTheme.orange
+    case 2: return LxTheme.cyan
+    default: return LxTheme.faint
+    }
   }
 }

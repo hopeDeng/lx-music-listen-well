@@ -5,12 +5,26 @@ struct LeaderboardView: View {
   @ObservedObject var playback: PlaybackController
 
   var body: some View {
-    ScrollView {
+    ScrollView(showsIndicators: false) {
       VStack(spacing: 0) {
-        platformChips
-          .padding(.vertical, 10)
+        HStack(spacing: 12) {
+          NavBackButton()
+          Text("排行榜")
+            .font(.system(size: 23, weight: .bold))
+            .foregroundColor(LxTheme.text)
+          Spacer()
+          RoundIconButton(systemImage: "arrow.clockwise") {
+            Task { await viewModel.load() }
+          }
+        }
+        .padding(.horizontal, LxTheme.pagePadding)
+        .padding(.top, 6)
+        .padding(.bottom, 12)
 
-        LazyVStack(spacing: 0) {
+        platformChips
+          .padding(.bottom, 14)
+
+        LazyVStack(spacing: 12) {
           ForEach(viewModel.boards) { board in
             NavigationLink {
               BoardDetailView(
@@ -21,10 +35,9 @@ struct LeaderboardView: View {
                 playback: playback
               )
             } label: {
-              boardRow(board)
+              boardCard(board)
             }
             .buttonStyle(.plain)
-            Divider().padding(.leading, 84)
           }
         }
         .padding(.horizontal, LxTheme.pagePadding)
@@ -37,11 +50,9 @@ struct LeaderboardView: View {
           EmptyStateView(systemImage: "chart.bar", title: "暂无榜单数据")
         }
       }
-      .padding(.bottom, 16)
+      .padding(.bottom, 24)
     }
-    .background(LxTheme.groupedBackground.ignoresSafeArea())
-    .navigationTitle("排行榜")
-    .navigationBarTitleDisplayMode(.inline)
+    .background(LxTheme.glow.ignoresSafeArea())
     .task {
       if viewModel.boards.isEmpty { await viewModel.load() }
     }
@@ -74,33 +85,39 @@ struct LeaderboardView: View {
     }
   }
 
-  private func boardRow(_ board: OnlineBoard) -> some View {
-    HStack(spacing: 12) {
-      RoundedRectangle(cornerRadius: 10, style: .continuous)
-        .fill(
-          LinearGradient(
-            colors: [LxTheme.red.opacity(0.85), LxTheme.red.opacity(0.35)],
-            startPoint: .topLeading,
-            endPoint: .bottomTrailing
-          )
+  private func boardCard(_ board: OnlineBoard) -> some View {
+    HStack(spacing: 13) {
+      ZStack {
+        LxTheme.placeholderGradient(for: board.id)
+        LinearGradient(
+          colors: [Color.white.opacity(0.3), .clear],
+          startPoint: .topLeading,
+          endPoint: .center
         )
-        .frame(width: 56, height: 56)
-        .overlay(
-          Image(systemName: "chart.bar.fill")
-            .font(.system(size: 22))
-            .foregroundColor(.white)
-        )
-      Text(board.name)
-        .font(.system(size: 16))
-        .foregroundColor(.primary)
-        .lineLimit(2)
+        Image(systemName: "chart.bar.fill")
+          .font(.system(size: 18, weight: .semibold))
+          .foregroundColor(.white.opacity(0.9))
+      }
+      .frame(width: 48, height: 48)
+      .clipShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+
+      VStack(alignment: .leading, spacing: 4) {
+        Text(board.name)
+          .font(.system(size: 14.5, weight: .semibold))
+          .foregroundColor(LxTheme.text)
+          .lineLimit(1)
+        Text("实时榜单 · \(sourceName(board.source))")
+          .font(.system(size: 11))
+          .foregroundColor(LxTheme.faint)
+      }
+
       Spacer(minLength: 0)
+
       Image(systemName: "chevron.right")
-        .font(.system(size: 12))
-        .foregroundColor(.secondary)
+        .font(.system(size: 12, weight: .semibold))
+        .foregroundColor(LxTheme.faint)
     }
-    .padding(.vertical, 8)
-    .contentShape(Rectangle())
+    .lxCard()
   }
 
   private func sourceName(_ id: String) -> String {

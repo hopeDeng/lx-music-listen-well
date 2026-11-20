@@ -1,13 +1,51 @@
+import Combine
 import Foundation
 
-struct ScriptMeta: Codable, Equatable {
+struct ScriptMeta: Codable, Equatable, Identifiable {
   let id: String
-  let name: String
+  var name: String
   let description: String
   let version: String
   let author: String
   let homepage: String
   let fileName: String
+  var enabled: Bool
+
+  init(
+    id: String,
+    name: String,
+    description: String,
+    version: String,
+    author: String,
+    homepage: String,
+    fileName: String,
+    enabled: Bool = true
+  ) {
+    self.id = id
+    self.name = name
+    self.description = description
+    self.version = version
+    self.author = author
+    self.homepage = homepage
+    self.fileName = fileName
+    self.enabled = enabled
+  }
+
+  private enum CodingKeys: String, CodingKey {
+    case id, name, description, version, author, homepage, fileName, enabled
+  }
+
+  init(from decoder: Decoder) throws {
+    let container = try decoder.container(keyedBy: CodingKeys.self)
+    id = try container.decode(String.self, forKey: .id)
+    name = try container.decode(String.self, forKey: .name)
+    description = try container.decodeIfPresent(String.self, forKey: .description) ?? ""
+    version = try container.decodeIfPresent(String.self, forKey: .version) ?? ""
+    author = try container.decodeIfPresent(String.self, forKey: .author) ?? ""
+    homepage = try container.decodeIfPresent(String.self, forKey: .homepage) ?? ""
+    fileName = try container.decode(String.self, forKey: .fileName)
+    enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+  }
 }
 
 enum ScriptStoreError: LocalizedError {
@@ -21,9 +59,11 @@ enum ScriptStoreError: LocalizedError {
   }
 }
 
-final class ScriptStore {
+final class ScriptStore: ObservableObject {
   private let fileManager = FileManager.default
   private let directory: URL
+
+  @Published private(set) var scripts: [ScriptMeta] = []
 
   init(directory: URL? = nil) {
     let base = directory ?? fileManager
@@ -31,20 +71,27 @@ final class ScriptStore {
       .appendingPathComponent("LxMusic/Sources", isDirectory: true)
     self.directory = base
     try? fileManager.createDirectory(at: base, withIntermediateDirectories: true)
+    load()
   }
 
   var currentMeta: ScriptMeta? {
-    guard let data = try? Data(contentsOf: metaURL),
-          let meta = try? JSONDecoder().decode(ScriptMeta.self, from: data) else {
-      return nil
-    }
-    return meta
+    scripts.first(where: \.enabled) ?? scripts.first
+  }
+
+  var enabledScripts: [ScriptMeta] {
+    scripts.filter(\.enabled)
   }
 
   func loadCurrentScript() throws -> (meta: ScriptMeta, script: String)? {
     guard let meta = currentMeta else { return nil }
-    let script = try String(contentsOf: scriptURL(meta), encoding: .utf8)
-    return (meta, script)
+    return (meta, try script(for: meta))
+  }
+
+  func loadScripts() throws -> [(meta: ScriptMeta, script: String)] {
+    scripts.filter(\.enabled).compactMap { meta in
+      guard let text = try? script(for: meta) else { return nil }
+      return (meta, text)
+    }
   }
 
   @discardableResult
@@ -68,15 +115,28 @@ final class ScriptStore {
       version: parsed.version,
       author: parsed.author,
       homepage: parsed.homepage,
-      fileName: fileName
+      fileName: fileName,
+      enabled: true
     )
-    try JSONEncoder().encode(meta).write(to: metaURL, options: .atomic)
+    scripts.append(meta)
+    persist()
     return meta
   }
 
   @discardableResult
   func installBundledDefault(_ script: String, name: String) throws -> ScriptMeta {
     let id = "bundled-default"
+    if let index = scripts.firstIndex(where: { $0.id == id }) {
+      let existing = scripts[index]
+      try script.write(
+        to: directory.appendingPathComponent(existing.fileName),
+        atomically: true,
+        encoding: .utf8
+      )
+      scripts[index].name = name
+      persist()
+      return scripts[index]
+    }
     let fileName = "\(id).js"
     try script.write(to: directory.appendingPathComponent(fileName), atomically: true, encoding: .utf8)
     let meta = ScriptMeta(
@@ -86,18 +146,83 @@ final class ScriptStore {
       version: "",
       author: "",
       homepage: "",
-      fileName: fileName
+      fileName: fileName,
+      enabled: true
     )
-    try JSONEncoder().encode(meta).write(to: metaURL, options: .atomic)
+    scripts.append(meta)
+    persist()
     return meta
   }
 
-  private var metaURL: URL {
+  func setEnabled(_ id: String, enabled: Bool) {
+    guard let index = scripts.firstIndex(where: { $0.id == id }),
+          scripts[index].enabled != enabled else {
+      return
+    }
+    scripts[index].enabled = enabled
+    persist()
+  }
+
+  func move(fromOffsets source: IndexSet, toOffset destination: Int) {
+    let moving = source.map { scripts[$0] }
+    var remaining = scripts
+    for index in source.sorted(by: >) {
+      remaining.remove(at: index)
+    }
+    let adjusted = destination - source.filter { $0 < destination }.count
+    remaining.insert(contentsOf: moving, at: max(0, min(adjusted, remaining.count)))
+    scripts = remaining
+    persist()
+  }
+
+  func remove(atOffsets offsets: IndexSet) {
+    for index in offsets.sorted(by: >) {
+      let meta = scripts.remove(at: index)
+      try? fileManager.removeItem(at: scriptURL(meta))
+    }
+    persist()
+  }
+
+  func remove(id: String) {
+    guard let index = scripts.firstIndex(where: { $0.id == id }) else { return }
+    remove(atOffsets: IndexSet(integer: index))
+  }
+
+  func script(for meta: ScriptMeta) throws -> String {
+    try String(contentsOf: scriptURL(meta), encoding: .utf8)
+  }
+
+  private var catalogURL: URL {
+    directory.appendingPathComponent("catalog.json")
+  }
+
+  private var legacyMetaURL: URL {
     directory.appendingPathComponent("current.json")
   }
 
   private func scriptURL(_ meta: ScriptMeta) -> URL {
     directory.appendingPathComponent(meta.fileName)
+  }
+
+  private func load() {
+    if let data = try? Data(contentsOf: catalogURL),
+       let decoded = try? JSONDecoder().decode([ScriptMeta].self, from: data) {
+      scripts = decoded
+      return
+    }
+    guard let data = try? Data(contentsOf: legacyMetaURL),
+          var meta = try? JSONDecoder().decode(ScriptMeta.self, from: data) else {
+      return
+    }
+    meta.enabled = true
+    scripts = [meta]
+    persist()
+    try? fileManager.removeItem(at: legacyMetaURL)
+  }
+
+  private func persist() {
+    guard let data = try? JSONEncoder().encode(scripts) else { return }
+    try? data.write(to: catalogURL, options: .atomic)
   }
 
   private static func parseMeta(

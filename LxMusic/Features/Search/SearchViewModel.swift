@@ -166,6 +166,19 @@ final class SearchViewModel: ObservableObject {
     errorMessage = nil
   }
 
+  func prepare(query: String) {
+    reset()
+    source = "all"
+    mode = .song
+    keyword = query
+  }
+
+  func prepareSongList() {
+    reset()
+    source = "all"
+    mode = .songList
+  }
+
   func clearHistory() {
     historyStore.clear()
     history = []

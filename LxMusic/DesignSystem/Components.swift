@@ -1,13 +1,16 @@
 import SwiftUI
 
+// MARK: - Artwork
+
 struct CoverImage: View {
   let url: String?
   var size: CGFloat?
   var radius: CGFloat = LxTheme.coverRadius
+  var seed: String = ""
 
   var body: some View {
     Group {
-      if let url, let parsed = URL(string: url) {
+      if let url, let parsed = URL(string: url), !url.isEmpty {
         AsyncImage(url: parsed) { phase in
           switch phase {
           case .success(let image):
@@ -26,17 +29,185 @@ struct CoverImage: View {
 
   private var placeholder: some View {
     ZStack {
+      LxTheme.placeholderGradient(for: seed.isEmpty ? (url ?? "lx") : seed)
       LinearGradient(
-        colors: [LxTheme.red.opacity(0.35), LxTheme.red.opacity(0.08)],
+        colors: [Color.white.opacity(0.28), .clear],
         startPoint: .topLeading,
-        endPoint: .bottomTrailing
+        endPoint: .center
       )
       Image(systemName: "music.note")
-        .font(.system(size: (size ?? 40) * 0.32, weight: .semibold))
-        .foregroundColor(.white.opacity(0.8))
+        .font(.system(size: (size ?? 40) * 0.3, weight: .semibold))
+        .foregroundColor(.white.opacity(0.85))
     }
   }
 }
+
+struct CoverArt: View {
+  let url: String?
+  let seed: String
+  var radius: CGFloat = LxTheme.coverRadius
+
+  var body: some View {
+    GeometryReader { geometry in
+      ZStack {
+        if let url, let parsed = URL(string: url), !url.isEmpty {
+          AsyncImage(url: parsed) { phase in
+            switch phase {
+            case .success(let image):
+              image.resizable().scaledToFill()
+            default:
+              fallback
+            }
+          }
+        } else {
+          fallback
+        }
+      }
+      .frame(width: geometry.size.width, height: geometry.size.height)
+      .clipped()
+    }
+    .aspectRatio(1, contentMode: .fit)
+    .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+    .overlay(
+      RoundedRectangle(cornerRadius: radius, style: .continuous)
+        .stroke(Color.white.opacity(0.06), lineWidth: 1)
+    )
+  }
+
+  private var fallback: some View {
+    ZStack {
+      LxTheme.placeholderGradient(for: seed)
+      LinearGradient(
+        colors: [Color.white.opacity(0.3), .clear],
+        startPoint: .topLeading,
+        endPoint: .center
+      )
+      Image(systemName: "music.note")
+        .font(.system(size: 22, weight: .semibold))
+        .foregroundColor(.white.opacity(0.9))
+    }
+  }
+}
+
+// MARK: - Bars & Headers
+
+struct AppBar<Trailing: View>: View {
+  let title: String
+  @ViewBuilder var trailing: () -> Trailing
+
+  var body: some View {
+    HStack(spacing: 12) {
+      Text(title)
+        .font(.system(size: 23, weight: .bold))
+        .foregroundColor(LxTheme.text)
+        .frame(maxWidth: .infinity, alignment: .leading)
+      trailing()
+    }
+    .padding(.horizontal, LxTheme.pagePadding)
+    .padding(.top, 6)
+    .padding(.bottom, 12)
+  }
+}
+
+struct NavBackButton: View {
+  @Environment(\.presentationMode) private var presentationMode
+  var bordered = true
+
+  var body: some View {
+    Button {
+      presentationMode.wrappedValue.dismiss()
+    } label: {
+      Image(systemName: "chevron.left")
+        .font(.system(size: 17, weight: .semibold))
+        .foregroundColor(LxTheme.text)
+        .frame(width: 36, height: 36)
+        .background(Group {
+          if bordered {
+            Circle().fill(LxTheme.fill)
+          }
+        })
+    }
+    .buttonStyle(.plain)
+  }
+}
+
+struct RoundIconButton: View {
+  let systemImage: String
+  var action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      Image(systemName: systemImage)
+        .font(.system(size: 16, weight: .semibold))
+        .foregroundColor(LxTheme.text)
+        .frame(width: 36, height: 36)
+        .background(LxTheme.fill)
+        .clipShape(Circle())
+    }
+    .buttonStyle(.plain)
+  }
+}
+
+struct AvatarBadge: View {
+  var text: String = "动"
+  var action: (() -> Void)?
+
+  var body: some View {
+    Button {
+      action?()
+    } label: {
+      Text(text)
+        .font(.system(size: 13, weight: .bold))
+        .foregroundColor(.white)
+        .frame(width: 36, height: 36)
+        .background(
+          LinearGradient(
+            colors: [Color(hex: 0xF472B6), LxTheme.violet],
+            startPoint: .topLeading,
+            endPoint: .bottomTrailing
+          )
+        )
+        .clipShape(Circle())
+        .overlay(Circle().stroke(Color.white.opacity(0.14), lineWidth: 2))
+    }
+    .buttonStyle(.plain)
+    .disabled(action == nil)
+  }
+}
+
+struct SectionTitleView: View {
+  let title: String
+  var actionTitle: String?
+  var action: (() -> Void)?
+
+  var body: some View {
+    HStack {
+      Text(title)
+        .font(.system(size: 16.5, weight: .semibold))
+        .foregroundColor(LxTheme.text)
+      Spacer()
+      if let actionTitle {
+        Button {
+          action?()
+        } label: {
+          HStack(spacing: 2) {
+            Text(actionTitle)
+              .font(.system(size: 12))
+            Image(systemName: "chevron.right")
+              .font(.system(size: 10, weight: .semibold))
+          }
+          .foregroundColor(LxTheme.faint)
+        }
+        .buttonStyle(.plain)
+      }
+    }
+    .padding(.horizontal, LxTheme.pagePadding)
+    .padding(.top, 22)
+    .padding(.bottom, 12)
+  }
+}
+
+// MARK: - Buttons
 
 struct Chip: View {
   let title: String
@@ -44,13 +215,23 @@ struct Chip: View {
 
   var body: some View {
     Text(title)
-      .font(.subheadline)
-      .fontWeight(selected ? .semibold : .regular)
-      .foregroundColor(selected ? .white : .primary)
+      .font(.system(size: 13, weight: selected ? .semibold : .regular))
+      .foregroundColor(selected ? .white : LxTheme.dim)
       .padding(.horizontal, 14)
       .padding(.vertical, 7)
-      .background(selected ? LxTheme.red : LxTheme.secondaryBackground)
+      .background(
+        Group {
+          if selected {
+            LxTheme.gradient
+          } else {
+            LxTheme.fill
+          }
+        }
+      )
       .clipShape(Capsule())
+      .overlay(
+        Capsule().stroke(selected ? Color.clear : LxTheme.line, lineWidth: 1)
+      )
   }
 }
 
@@ -61,36 +242,43 @@ struct PrimaryButton: View {
 
   var body: some View {
     Button(action: action) {
-      Label(title, systemImage: systemImage)
-        .font(.headline)
-        .foregroundColor(.white)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
-        .background(LxTheme.red)
-        .clipShape(Capsule())
+      HStack(spacing: 8) {
+        Image(systemName: systemImage)
+          .font(.system(size: 15, weight: .bold))
+        Text(title)
+          .font(.system(size: 15, weight: .semibold))
+      }
+      .foregroundColor(.white)
+      .frame(maxWidth: .infinity)
+      .padding(.vertical, 13)
+      .background(LxTheme.gradient)
+      .clipShape(Capsule())
+      .shadow(color: LxTheme.violet.opacity(0.35), radius: 14, x: 0, y: 6)
     }
     .buttonStyle(.plain)
   }
 }
 
-struct SectionHeader: View {
-  let title: String
-  var actionTitle: String?
-  var action: (() -> Void)?
+struct CircleIconButton: View {
+  let systemImage: String
+  var size: CGFloat = 44
+  var filled = false
+  var action: () -> Void
 
   var body: some View {
-    HStack {
-      Text(title)
-        .font(.headline)
-      Spacer()
-      if let actionTitle, let action {
-        Button(actionTitle, action: action)
-          .font(.subheadline)
-          .foregroundColor(.secondary)
-      }
+    Button(action: action) {
+      Image(systemName: systemImage)
+        .font(.system(size: size * 0.42, weight: .medium))
+        .foregroundColor(filled ? LxTheme.bg : LxTheme.text)
+        .frame(width: size, height: size)
+        .background(filled ? AnyView(LxTheme.text) : AnyView(Color.clear))
+        .clipShape(Circle())
     }
+    .buttonStyle(.plain)
   }
 }
+
+// MARK: - State views
 
 struct EmptyStateView: View {
   let systemImage: String
@@ -98,22 +286,22 @@ struct EmptyStateView: View {
   var message: String?
 
   var body: some View {
-    VStack(spacing: 8) {
+    VStack(spacing: 10) {
       Image(systemName: systemImage)
-        .font(.system(size: 36))
-        .foregroundColor(.secondary)
+        .font(.system(size: 34))
+        .foregroundColor(LxTheme.faint)
       Text(title)
-        .font(.subheadline)
-        .foregroundColor(.secondary)
+        .font(.system(size: 14))
+        .foregroundColor(LxTheme.dim)
       if let message {
         Text(message)
-          .font(.caption)
-          .foregroundColor(.secondary)
+          .font(.system(size: 12))
+          .foregroundColor(LxTheme.faint)
           .multilineTextAlignment(.center)
       }
     }
     .frame(maxWidth: .infinity)
-    .padding(.vertical, 32)
+    .padding(.vertical, 34)
   }
 }
 
@@ -121,10 +309,10 @@ struct LoadingRow: View {
   var body: some View {
     HStack {
       Spacer()
-      ProgressView()
+      ProgressView().tint(LxTheme.dim)
       Spacer()
     }
-    .padding(.vertical, 8)
+    .padding(.vertical, 10)
   }
 }
 
@@ -133,13 +321,13 @@ struct SourceBadge: View {
 
   var body: some View {
     Text(label)
-      .font(.system(size: 10, weight: .medium))
-      .foregroundColor(LxTheme.red)
+      .font(.system(size: 9.5, weight: .semibold))
+      .foregroundColor(LxTheme.dim)
       .padding(.horizontal, 5)
       .padding(.vertical, 1)
       .overlay(
-        RoundedRectangle(cornerRadius: 3)
-          .stroke(LxTheme.red.opacity(0.5), lineWidth: 0.5)
+        RoundedRectangle(cornerRadius: 4)
+          .stroke(LxTheme.line, lineWidth: 0.8)
       )
   }
 
@@ -150,10 +338,125 @@ struct SourceBadge: View {
     case "tx": return "QQ"
     case "wy": return "网易"
     case "mg": return "咪咕"
+    case "local": return "本地"
     default: return source.uppercased()
     }
   }
 }
+
+// MARK: - Detail header
+
+struct DetailHeaderView: View {
+  let title: String
+  let subtitle: String
+  let songCount: Int
+  var coverURL: String?
+  var coverSeed: String = ""
+  var coverIcon: String?
+  var coverColors: [Color] = [LxTheme.violet, LxTheme.blue]
+  var isFavorite: Bool?
+  var onToggleFavorite: (() -> Void)?
+  let onPlayAll: () -> Void
+
+  var body: some View {
+    HStack(alignment: .top, spacing: 16) {
+      cover
+
+      VStack(alignment: .leading, spacing: 0) {
+        Text(title)
+          .font(.system(size: 16, weight: .bold))
+          .foregroundColor(LxTheme.text)
+          .lineLimit(2)
+          .fixedSize(horizontal: false, vertical: true)
+
+        Text(subtitle)
+          .font(.system(size: 12))
+          .foregroundColor(LxTheme.dim)
+          .lineLimit(2)
+          .fixedSize(horizontal: false, vertical: true)
+          .padding(.top, 5)
+
+        Spacer(minLength: 6)
+
+        HStack(spacing: 6) {
+          if let isFavorite, let onToggleFavorite {
+            Button(action: onToggleFavorite) {
+              HStack(spacing: 4) {
+                Image(systemName: isFavorite ? "heart.fill" : "heart")
+                  .font(.system(size: 10, weight: .bold))
+                Text(isFavorite ? "已收藏" : "收藏歌单")
+                  .font(.system(size: 11, weight: .semibold))
+                  .lineLimit(1)
+              }
+              .foregroundColor(isFavorite ? LxTheme.cyan : LxTheme.text)
+              .padding(.horizontal, 10)
+              .frame(height: 30)
+              .background(LxTheme.fill)
+              .clipShape(Capsule())
+              .overlay(
+                Capsule().stroke(
+                  isFavorite ? LxTheme.cyan.opacity(0.45) : LxTheme.line,
+                  lineWidth: 1
+                )
+              )
+            }
+            .buttonStyle(.plain)
+          }
+
+          Button(action: onPlayAll) {
+            HStack(spacing: 4) {
+              Image(systemName: "play.fill")
+                .font(.system(size: 10, weight: .bold))
+              Text("播放全部 \(songCount) 首")
+                .font(.system(size: 11, weight: .semibold))
+                .lineLimit(1)
+            }
+            .foregroundColor(.white)
+            .padding(.horizontal, 10)
+            .frame(height: 30)
+            .background(LxTheme.gradient)
+            .clipShape(Capsule())
+            .shadow(color: LxTheme.violet.opacity(0.3), radius: 6, x: 0, y: 3)
+          }
+          .buttonStyle(.plain)
+          .disabled(songCount == 0)
+          .opacity(songCount == 0 ? 0.5 : 1)
+        }
+      }
+      .frame(maxWidth: .infinity, alignment: .leading)
+      .frame(height: 124, alignment: .topLeading)
+    }
+    .padding(.horizontal, LxTheme.pagePadding)
+    .padding(.top, 10)
+    .padding(.bottom, 10)
+  }
+
+  private var cover: some View {
+    Group {
+      if let coverIcon {
+        ZStack {
+          RoundedRectangle(cornerRadius: 20, style: .continuous)
+            .fill(
+              LinearGradient(
+                colors: coverColors,
+                startPoint: .topLeading,
+                endPoint: .bottomTrailing
+              )
+            )
+          Image(systemName: coverIcon)
+            .font(.system(size: 42, weight: .semibold))
+            .foregroundColor(.white)
+        }
+        .frame(width: 124, height: 124)
+      } else {
+        CoverImage(url: coverURL, size: 124, radius: 20, seed: coverSeed)
+      }
+    }
+    .shadow(color: LxTheme.shadow, radius: 18, x: 0, y: 10)
+  }
+}
+
+// MARK: - Song rows
 
 struct SongRowView: View {
   let song: OnlineSong
@@ -163,25 +466,32 @@ struct SongRowView: View {
 
   var body: some View {
     HStack(spacing: 12) {
-      if let index {
-        Text("\(index)")
-          .font(.system(size: 13, weight: .medium))
-          .foregroundColor(isCurrent ? LxTheme.red : .secondary)
-          .frame(width: 24, alignment: .trailing)
+      ZStack(alignment: .topLeading) {
+        CoverImage(url: song.picUrl, size: 46, radius: 10, seed: song.id)
+
+        if let index {
+          Text("\(index)")
+            .font(.system(size: 9, weight: .bold))
+            .foregroundColor(isCurrent ? Color.black.opacity(0.8) : .white)
+            .frame(minWidth: 14)
+            .padding(.horizontal, 3)
+            .padding(.vertical, 1.5)
+            .background(isCurrent ? LxTheme.cyan : Color.black.opacity(0.55))
+            .clipShape(RoundedRectangle(cornerRadius: 4.5, style: .continuous))
+            .padding(3)
+        }
       }
 
-      CoverImage(url: song.picUrl, size: 48, radius: 8)
-
-      VStack(alignment: .leading, spacing: 3) {
+      VStack(alignment: .leading, spacing: 4) {
         Text(song.name)
-          .font(.system(size: 16))
-          .foregroundColor(isCurrent ? LxTheme.red : .primary)
+          .font(.system(size: 14.5, weight: isCurrent ? .semibold : .regular))
+          .foregroundColor(isCurrent ? LxTheme.cyan : LxTheme.text)
           .lineLimit(1)
         HStack(spacing: 6) {
           SourceBadge(source: song.source)
           Text(song.singer)
-            .font(.system(size: 13))
-            .foregroundColor(.secondary)
+            .font(.system(size: 11.5))
+            .foregroundColor(LxTheme.faint)
             .lineLimit(1)
         }
       }
@@ -189,11 +499,11 @@ struct SongRowView: View {
       Spacer(minLength: 4)
 
       if isLoading {
-        ProgressView()
+        ProgressView().tint(LxTheme.dim)
       } else {
         Image(systemName: "ellipsis")
           .font(.system(size: 14))
-          .foregroundColor(.secondary.opacity(0.6))
+          .foregroundColor(LxTheme.faint)
       }
     }
     .padding(.vertical, 7)
@@ -201,31 +511,32 @@ struct SongRowView: View {
   }
 }
 
+// MARK: - Song list cards
+
 struct SongListCard: View {
   let list: OnlineSongList
 
   var body: some View {
-    VStack(alignment: .leading, spacing: 6) {
-      CoverImage(url: list.img, size: 156, radius: 10)
-        .frame(maxWidth: .infinity, alignment: .leading)
+    VStack(alignment: .leading, spacing: 8) {
+      CoverArt(url: list.img, seed: list.id)
       Text(list.name)
-        .font(.subheadline)
+        .font(.system(size: 12.5, weight: .medium))
+        .foregroundColor(LxTheme.text)
         .lineLimit(2)
         .multilineTextAlignment(.leading)
-      if let meta = metaText {
-        Text(meta)
-          .font(.caption2)
-          .foregroundColor(.secondary)
-          .lineLimit(1)
-      }
+        .frame(maxWidth: .infinity, alignment: .leading)
+      Text(metaText)
+        .font(.system(size: 10.5))
+        .foregroundColor(LxTheme.faint)
+        .lineLimit(1)
     }
   }
 
-  private var metaText: String? {
+  private var metaText: String {
     var parts: [String] = []
-    if let playCount = list.playCount { parts.append(playCount) }
-    if let total = list.total { parts.append("\(total) 首") }
-    return parts.isEmpty ? nil : parts.joined(separator: " · ")
+    if let author = list.author, !author.isEmpty { parts.append(author) }
+    if let playCount = list.playCount, !playCount.isEmpty { parts.append("▶ \(playCount)") }
+    return parts.isEmpty ? "精选歌单" : parts.joined(separator: " · ")
   }
 }
 
@@ -234,23 +545,135 @@ struct SongListRowView: View {
 
   var body: some View {
     HStack(spacing: 12) {
-      CoverImage(url: list.img, size: 56, radius: 8)
-      VStack(alignment: .leading, spacing: 3) {
+      CoverImage(url: list.img, size: 54, radius: 10, seed: list.id)
+      VStack(alignment: .leading, spacing: 4) {
         Text(list.name)
-          .font(.system(size: 15))
+          .font(.system(size: 14.5))
+          .foregroundColor(LxTheme.text)
           .lineLimit(2)
         HStack(spacing: 6) {
           SourceBadge(source: list.source)
           if let author = list.author {
             Text(author)
-              .font(.caption)
-              .foregroundColor(.secondary)
+              .font(.system(size: 11.5))
+              .foregroundColor(LxTheme.faint)
               .lineLimit(1)
           }
         }
       }
       Spacer(minLength: 0)
     }
-    .padding(.vertical, 4)
+    .padding(.vertical, 5)
+  }
+}
+
+// MARK: - Discovery widgets
+
+struct QuickEntryButton: View {
+  let title: String
+  let systemImage: String
+  let colors: [Color]
+  let action: () -> Void
+
+  var body: some View {
+    Button(action: action) {
+      VStack(spacing: 7) {
+        Image(systemName: systemImage)
+          .font(.system(size: 19, weight: .semibold))
+          .foregroundColor(.white)
+          .frame(width: 46, height: 46)
+          .background(
+            LinearGradient(colors: colors, startPoint: .topLeading, endPoint: .bottomTrailing)
+          )
+          .clipShape(Circle())
+          .shadow(color: colors.first?.opacity(0.4) ?? .clear, radius: 10, x: 0, y: 4)
+        Text(title)
+          .font(.system(size: 11))
+          .foregroundColor(LxTheme.dim)
+      }
+      .frame(maxWidth: .infinity)
+      .padding(.vertical, 4)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+  }
+}
+
+struct ChartPreviewCard: View {
+  let board: OnlineBoard
+  let songs: [OnlineSong]
+  let isCurrent: (OnlineSong) -> Bool
+  let onPlay: (Int) -> Void
+  let onOpen: () -> Void
+
+  var body: some View {
+    VStack(alignment: .leading, spacing: 10) {
+      Button(action: onOpen) {
+        HStack(spacing: 11) {
+          CoverImage(url: songs.first?.picUrl, size: 44, radius: 11, seed: board.id)
+          VStack(alignment: .leading, spacing: 3) {
+            Text(board.name)
+              .font(.system(size: 14, weight: .semibold))
+              .foregroundColor(LxTheme.text)
+              .lineLimit(1)
+            Text("实时更新")
+              .font(.system(size: 10.5))
+              .foregroundColor(LxTheme.faint)
+          }
+          Spacer(minLength: 0)
+          Image(systemName: "chevron.right")
+            .font(.system(size: 11, weight: .semibold))
+            .foregroundColor(LxTheme.faint)
+        }
+      }
+      .buttonStyle(.plain)
+
+      if songs.isEmpty {
+        Text("正在加载…")
+          .font(.system(size: 12))
+          .foregroundColor(LxTheme.faint)
+          .padding(.vertical, 6)
+      } else {
+        VStack(spacing: 0) {
+          ForEach(Array(songs.prefix(3).enumerated()), id: \.offset) { index, song in
+            Button {
+              onPlay(index)
+            } label: {
+              HStack(spacing: 9) {
+                Text("\(index + 1)")
+                  .font(.system(size: 11.5, weight: .bold))
+                  .foregroundColor(rankColor(index))
+                  .frame(width: 14, alignment: .leading)
+                Text(song.name)
+                  .font(.system(size: 12.5, weight: isCurrent(song) ? .semibold : .regular))
+                  .foregroundColor(isCurrent(song) ? LxTheme.cyan : LxTheme.text)
+                  .lineLimit(1)
+                Spacer(minLength: 0)
+                Text(song.singer)
+                  .font(.system(size: 10.5))
+                  .foregroundColor(LxTheme.faint)
+                  .lineLimit(1)
+                  .frame(maxWidth: 82, alignment: .trailing)
+              }
+              .padding(.vertical, 6)
+              .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+          }
+        }
+      }
+    }
+    .lxCard()
+    .padding(.horizontal, LxTheme.pagePadding)
+    .padding(.bottom, 12)
+  }
+
+  private func rankColor(_ index: Int) -> Color {
+    switch index {
+    case 0: return LxTheme.pink
+    case 1: return LxTheme.orange
+    case 2: return LxTheme.cyan
+    default: return LxTheme.faint
+    }
   }
 }

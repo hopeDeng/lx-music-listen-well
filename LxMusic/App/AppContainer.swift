@@ -8,6 +8,12 @@ final class AppContainer: ObservableObject {
   let sourceManager: ScriptSourceManager
   let onlineService: OnlineSourceService
   let lyricService: LyricService
+  let library = UserLibraryStore()
+  let favorites = FavoriteSongListStore()
+  let localMusic = LocalMusicStore()
+  let appearance = AppearanceSettings()
+  let account = AccountStore()
+  let sleepTimer = SleepTimer()
 
   init() {
     let sourceManager = ScriptSourceManager(
@@ -32,13 +38,28 @@ final class AppContainer: ObservableObject {
       sourceManager,
       BuiltInLyricProvider(sdk: runtime),
     ])
+    sleepTimer.onFire = { [weak self] in self?.player.pause() }
   }
 
-  lazy var playback = PlaybackController(
-    player: player,
+  lazy var downloads = DownloadService(
     sources: sourceManager,
-    lyrics: lyricService
+    local: localMusic,
+    downloader: URLSessionFileDownloader()
   )
+
+  lazy var sync = SyncService(library: library)
+
+  lazy var playback: PlaybackController = {
+    let controller = PlaybackController(
+      player: player,
+      sources: LocalAwareSourceProvider(remote: sourceManager, local: localMusic),
+      lyrics: lyricService
+    )
+    controller.onSongPlayed = { [weak self] song in
+      self?.library.recordRecent(song)
+    }
+    return controller
+  }()
 
   func loadSongs() -> [MusicInfo] {
     guard let url = Bundle.main.url(forResource: "sample_songs", withExtension: "json"),

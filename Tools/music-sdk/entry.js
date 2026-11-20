@@ -75,7 +75,12 @@ globalThis.__lx_msdk_call__ = async function (callID, source, module, method, ar
       throw new Error(`unsupported method: ${source}.${module}.${method}`)
     }
     const args = argsJSON ? JSON.parse(argsJSON) : []
-    const result = await target[method](...args)
+    let result = await target[method](...args)
+    if (result && typeof result.then === "function") {
+      result = await result
+    } else if (result && result.promise && typeof result.promise.then === "function") {
+      result = await result.promise
+    }
     payload = { ok: true, result: result === undefined ? null : result }
   } catch (error) {
     payload = { ok: false, error: String((error && error.message) || error) }

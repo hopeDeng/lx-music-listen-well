@@ -2,17 +2,21 @@ import SwiftUI
 
 struct SongListDetailView: View {
   @ObservedObject var playback: PlaybackController
+  @EnvironmentObject private var favorites: FavoriteSongListStore
   @StateObject private var viewModel: SongListDetailViewModel
   private let title: String
+  private let cover: String?
 
   init(
     service: OnlineSongListProviding,
     source: String,
     id: String,
     title: String,
+    cover: String? = nil,
     playback: PlaybackController
   ) {
     self.title = title
+    self.cover = cover
     self.playback = playback
     _viewModel = StateObject(
       wrappedValue: SongListDetailViewModel(service: service, source: source, id: id)
@@ -20,21 +24,22 @@ struct SongListDetailView: View {
   }
 
   var body: some View {
-    ScrollView {
+    ScrollView(showsIndicators: false) {
       LazyVStack(spacing: 0) {
-        header
-
-        PrimaryButton(title: "播放全部") {
-          play(at: 0)
-        }
-        .disabled(viewModel.songs.isEmpty)
-        .padding(.horizontal, LxTheme.pagePadding)
-        .padding(.top, 14)
-        .padding(.bottom, 8)
+        DetailHeaderView(
+          title: displayTitle,
+          subtitle: displaySubtitle,
+          songCount: songCount,
+          coverURL: displayCover,
+          coverSeed: displayTitle,
+          isFavorite: isFavorite,
+          onToggleFavorite: toggleFavorite,
+          onPlayAll: playAll
+        )
 
         ForEach(Array(viewModel.songs.enumerated()), id: \.offset) { index, song in
           Button {
-            play(at: index)
+            playback.playSingle(MusicInfo(onlineSong: song))
           } label: {
             SongRowView(
               song: song,
@@ -45,7 +50,11 @@ struct SongListDetailView: View {
             .padding(.horizontal, LxTheme.pagePadding)
           }
           .buttonStyle(.plain)
-          Divider().padding(.leading, 84)
+          .songContextMenu(song: song, playback: playback)
+
+          if index < viewModel.songs.count - 1 {
+            Divider().background(LxTheme.line).padding(.leading, LxTheme.pagePadding + 58)
+          }
         }
 
         if viewModel.isLoading {
@@ -55,10 +64,10 @@ struct SongListDetailView: View {
             Task { await viewModel.loadMore() }
           } label: {
             Text("加载更多")
-              .font(.subheadline)
-              .foregroundColor(.secondary)
+              .font(.system(size: 13))
+              .foregroundColor(LxTheme.dim)
               .frame(maxWidth: .infinity)
-              .padding(.vertical, 14)
+              .padding(.vertical, 16)
           }
           .buttonStyle(.plain)
         }
@@ -67,11 +76,11 @@ struct SongListDetailView: View {
           EmptyStateView(systemImage: "music.note.list", title: "暂无歌曲")
         }
       }
-      .padding(.bottom, 16)
+      .padding(.bottom, 20)
     }
-    .background(LxTheme.groupedBackground.ignoresSafeArea())
-    .navigationTitle("")
+    .background(LxTheme.glow.ignoresSafeArea())
     .navigationBarTitleDisplayMode(.inline)
+    .navigationBarHidden(false)
     .task {
       if viewModel.songs.isEmpty { await viewModel.load() }
     }
@@ -85,36 +94,45 @@ struct SongListDetailView: View {
     }
   }
 
-  private var header: some View {
-    HStack(alignment: .bottom, spacing: 14) {
-      CoverImage(url: viewModel.songs.first?.picUrl, size: 108, radius: 10)
-      VStack(alignment: .leading, spacing: 6) {
-        Text(title)
-          .font(.title3)
-          .fontWeight(.bold)
-          .lineLimit(2)
-        Text("\(viewModel.songs.count) 首歌曲")
-          .font(.caption)
-          .foregroundColor(.secondary)
-      }
-      Spacer(minLength: 0)
+  private var displayCover: String? {
+    viewModel.info?.img ?? cover ?? viewModel.songs.first?.picUrl
+  }
+
+  private var displayTitle: String {
+    viewModel.info?.name ?? title
+  }
+
+  private var displaySubtitle: String {
+    guard let desc = viewModel.info?.desc, !desc.isEmpty else {
+      return "精选歌单 · 每日更新"
     }
-    .padding(LxTheme.pagePadding)
-    .frame(maxWidth: .infinity, alignment: .leading)
-    .background(
-      LinearGradient(
-        colors: [LxTheme.red.opacity(0.26), LxTheme.groupedBackground],
-        startPoint: .top,
-        endPoint: .bottom
-      )
+    return desc
+  }
+
+  private var songCount: Int {
+    viewModel.total > 0 ? viewModel.total : viewModel.songs.count
+  }
+
+  private var isFavorite: Bool {
+    favorites.contains(source: viewModel.source, listID: viewModel.id, kind: .songList)
+  }
+
+  private func toggleFavorite() {
+    favorites.toggle(
+      source: viewModel.source,
+      listID: viewModel.id,
+      name: displayTitle,
+      cover: displayCover,
+      subtitle: displaySubtitle,
+      kind: .songList
     )
   }
 
-  private func play(at index: Int) {
+  private func playAll() {
     guard !viewModel.songs.isEmpty else { return }
     playback.play(
       queue: viewModel.songs.map(MusicInfo.init(onlineSong:)),
-      startingAt: index
+      startingAt: 0
     )
   }
 }

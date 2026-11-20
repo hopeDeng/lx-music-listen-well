@@ -69,6 +69,56 @@ struct OnlineSearchResult: Equatable {
   let source: String
 }
 
+struct OnlineSongListInfo: Equatable {
+  let name: String?
+  let img: String?
+  let desc: String?
+  let author: String?
+  let playCount: String?
+
+  init(raw: [String: JSONValue]?) {
+    name = Self.text(raw?["name"])
+    img = Self.text(raw?["img"])
+    desc = Self.text(raw?["desc"])
+    author = Self.text(raw?["author"])
+    playCount = Self.text(raw?["play_count"] ?? raw?["playCount"])
+  }
+
+  private static func text(_ value: JSONValue?) -> String? {
+    guard let text = value?.stringValue else { return nil }
+    let cleaned = clean(text).trimmingCharacters(in: .whitespacesAndNewlines)
+    return cleaned.isEmpty ? nil : cleaned
+  }
+
+  private static func clean(_ text: String) -> String {
+    var value = text
+    for tag in ["<br>", "<br/>", "<br />", "</p>", "</div>"] {
+      value = value.replacingOccurrences(of: tag, with: "\n", options: .caseInsensitive)
+    }
+    value = value.replacingOccurrences(of: "<[^>]+>", with: "", options: .regularExpression)
+    let entities = [
+      "&nbsp;": " ", "&amp;": "&", "&lt;": "<", "&gt;": ">",
+      "&quot;": "\"", "&#39;": "'", "&apos;": "'",
+    ]
+    for (entity, replacement) in entities {
+      value = value.replacingOccurrences(of: entity, with: replacement, options: .caseInsensitive)
+    }
+    let lines = value.components(separatedBy: .newlines)
+      .map { $0.trimmingCharacters(in: .whitespaces) }
+      .filter { !$0.isEmpty }
+    return lines.joined(separator: "\n")
+  }
+}
+
+struct OnlineSongListDetail: Equatable {
+  let list: [OnlineSong]
+  let allPage: Int
+  let total: Int
+  let limit: Int
+  let source: String
+  let info: OnlineSongListInfo?
+}
+
 struct OnlineBoardListResult: Equatable {
   let list: [OnlineBoard]
   let source: String

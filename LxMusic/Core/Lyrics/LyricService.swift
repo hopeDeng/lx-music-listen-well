@@ -38,19 +38,37 @@ final class BuiltInLyricProvider: RawLyricProviding {
   }
 
   private let sdk: MusicSDKCalling
+  private let fallbackSources: [String]
 
-  init(sdk: MusicSDKCalling) {
+  init(sdk: MusicSDKCalling, fallbackSources: [String] = ["kg", "tx", "wy", "mg"]) {
     self.sdk = sdk
+    self.fallbackSources = fallbackSources
   }
 
   func rawLyric(for song: MusicInfo) async throws -> LyricPayload {
+    do {
+      return try await payload(source: song.source, song: song)
+    } catch {
+      let primaryError = error
+      for source in fallbackSources where source != song.source {
+        guard let candidate = try? await searchSong(source: source, for: song),
+              let fallback = try? await payload(source: source, song: candidate) else {
+          continue
+        }
+        return fallback
+      }
+      throw primaryError
+    }
+  }
+
+  private func payload(source: String, song: MusicInfo) async throws -> LyricPayload {
     let json = try await sdk.call(
-      source: song.source,
+      source: source,
       module: "root",
       method: "getLyric",
       arguments: [song.legacyObject, true]
     )
-    let envelope = try JSONDecoder().decode(Envelope.self, from: Data(json.utf8))
+    let envelope = try decode(json)
     guard envelope.ok else {
       throw OnlineSourceError.javascript(envelope.error ?? "unknown")
     }
@@ -64,5 +82,50 @@ final class BuiltInLyricProvider: RawLyricProviding {
       lyric: lyric,
       translation: translation?.isEmpty == false ? translation : nil
     )
+  }
+
+  private func searchSong(source: String, for song: MusicInfo) async throws -> MusicInfo? {
+    let keyword = [song.name, song.singer]
+      .filter { !$0.trimmingCharacters(in: .whitespaces).isEmpty }
+      .joined(separator: " ")
+    guard !keyword.isEmpty else { return nil }
+
+    let json = try await sdk.call(
+      source: source,
+      module: "musicSearch",
+      method: "search",
+      arguments: [keyword, 1, 10]
+    )
+    let envelope = try decode(json)
+    guard envelope.ok,
+          let list = envelope.result?.objectValue?["list"]?.arrayValue else {
+      return nil
+    }
+
+    let candidates = list
+      .compactMap(\.objectValue)
+      .map { OnlineSong(raw: $0, fallbackSource: source) }
+    let targetName = Self.normalized(song.name)
+    let targetSinger = Self.normalized(song.singer)
+    let matched = candidates.first { candidate in
+      guard Self.normalized(candidate.name) == targetName else { return false }
+      let singer = Self.normalized(candidate.singer)
+      return targetSinger.isEmpty
+        || singer.contains(targetSinger)
+        || targetSinger.contains(singer)
+    } ?? candidates.first { Self.normalized($0.name) == targetName }
+
+    return matched.map(MusicInfo.init(onlineSong:))
+  }
+
+  private func decode(_ json: String) throws -> Envelope {
+    try JSONDecoder().decode(Envelope.self, from: Data(json.utf8))
+  }
+
+  private static func normalized(_ value: String) -> String {
+    value
+      .lowercased()
+      .replacingOccurrences(of: " ", with: "")
+      .replacingOccurrences(of: "　", with: "")
   }
 }
