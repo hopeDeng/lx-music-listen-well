@@ -25,6 +25,12 @@ final class SearchHistoryStore {
     defaults.set(items, forKey: key)
   }
 
+  func remove(_ keyword: String) {
+    var items = load()
+    items.removeAll { $0 == keyword }
+    defaults.set(items, forKey: key)
+  }
+
   func clear() {
     defaults.removeObject(forKey: key)
   }

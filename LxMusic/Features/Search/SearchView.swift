@@ -1,38 +1,41 @@
 import SwiftUI
 
+/// 搜索页，复刻 Android `screens/Home/Views/Search`：
+/// - HeaderBar：左音源文字按钮（Menu 下拉，源名受 common.sourceNameType alias/real）
+///   + 右搜索输入框（放大镜 + clear + placeholder），底部分隔线 c-border-background
+/// - 类型 tab「歌曲/歌单」：激活 c-primary-font-active + 下划线 c-primary-background-active
+/// - 联想浮层 TipSearchOverlay（debounce 500ms，失焦/提交隐藏）
+/// - 空态 SearchBlankView（热搜/历史胶囊）
+/// - 结果：单曲 → OnlineListView（all 聚合 showSource=true，分页）；
+///   歌单 → 自适应网格卡片（正方形封面圆角 4 + 右上源标签 + 名字 12 号 2 行），点击进详情。
 struct SearchView: View {
   @ObservedObject var viewModel: SearchViewModel
   @ObservedObject var playback: PlaybackController
   let songListService: OnlineSongListProviding
 
-  @Environment(\.presentationMode) private var presentationMode
+  @EnvironmentObject private var themeManager: LxThemeManager
+  @EnvironmentObject private var i18n: LxI18n
+  @EnvironmentObject private var settings: LxSettings
+
   @FocusState private var isSearchFocused: Bool
+  @State private var isMultiSelect = false
+
+  private var trimmedKeyword: String {
+    viewModel.keyword.trimmingCharacters(in: .whitespacesAndNewlines)
+  }
 
   var body: some View {
     VStack(spacing: 0) {
-      HStack(spacing: 10) {
-        NavBackButton()
-        searchBar
-      }
-      .padding(.horizontal, LxTheme.pagePadding)
-      .padding(.top, 8)
-      .padding(.bottom, 10)
-
-      platformChips
-        .padding(.bottom, 8)
-
-      if viewModel.didSearch && viewModel.suggestions.isEmpty {
-        modePicker
-          .padding(.horizontal, LxTheme.pagePadding)
-          .padding(.bottom, 8)
-      }
-
+      headerBar
+      typeSelector
       content
     }
-    .background(LxTheme.glow.ignoresSafeArea())
+    .background(themeManager.color("c-app-background").ignoresSafeArea())
     .task {
       await viewModel.loadInitial()
     }
+    .onChange(of: viewModel.source) { _ in isMultiSelect = false }
+    .onChange(of: viewModel.mode) { _ in isMultiSelect = false }
     .alert("出错了", isPresented: Binding(
       get: { viewModel.errorMessage != nil },
       set: { if !$0 { viewModel.errorMessage = nil } }
@@ -43,388 +46,281 @@ struct SearchView: View {
     }
   }
 
-  private var searchBar: some View {
-    HStack(spacing: 10) {
-      HStack(spacing: 8) {
-        Image(systemName: "magnifyingglass")
-          .font(.system(size: 14, weight: .medium))
-          .foregroundColor(LxTheme.faint)
+  // MARK: - 顶栏（对照 Search/HeaderBar：高 38 + 底部分隔线）
 
-        ZStack(alignment: .leading) {
-          if viewModel.keyword.isEmpty {
-            Text("搜索歌曲、歌手、歌单")
-              .font(.system(size: 15))
-              .foregroundColor(LxTheme.faint)
-          }
-          TextField("", text: $viewModel.keyword)
-            .font(.system(size: 15))
-            .foregroundColor(LxTheme.text)
-            .textInputAutocapitalization(.never)
-            .autocorrectionDisabled()
-            .submitLabel(.search)
-            .focused($isSearchFocused)
-            .onChange(of: viewModel.keyword) { _ in
-              viewModel.requestSuggestions()
-            }
-            .onSubmit {
-              isSearchFocused = false
-              Task { await viewModel.search() }
-            }
-        }
+  private var headerBar: some View {
+    HStack(spacing: 0) {
+      sourceSelector
+      searchInput
+    }
+    .frame(height: 38)
+    .padding(.trailing, 10)
+    .overlay(alignment: .bottom) {
+      Rectangle()
+        .fill(themeManager.color("c-border-background"))
+        .frame(height: 1)
+    }
+  }
 
-        if !viewModel.keyword.isEmpty {
-          Button {
-            viewModel.keyword = ""
-            viewModel.requestSuggestions()
-          } label: {
-            Image(systemName: "xmark.circle.fill")
-              .font(.system(size: 14))
-              .foregroundColor(LxTheme.faint)
+  /// 音源选择器（对照 components/SourceSelector：文字按钮 + 下拉菜单）
+  private var sourceSelector: some View {
+    Menu {
+      ForEach(viewModel.availableSources, id: \.self) { id in
+        Button {
+          Task { await viewModel.selectSource(id) }
+        } label: {
+          if id == viewModel.source {
+            Label(sourceName(id), systemImage: "checkmark")
+          } else {
+            Text(sourceName(id))
           }
-          .buttonStyle(.plain)
         }
       }
-      .padding(.horizontal, 14)
-      .padding(.vertical, 11)
-      .background(Color.white.opacity(0.06))
-      .clipShape(Capsule())
-      .overlay(Capsule().stroke(LxTheme.line, lineWidth: 1))
+    } label: {
+      Text(sourceName(viewModel.source))
+        .font(.system(size: 15))
+        .foregroundColor(themeManager.color("c-font"))
+        .lineLimit(1)
+        .padding(.horizontal, 15)
+        .frame(height: 38)
+        .contentShape(Rectangle())
+    }
+  }
 
-      if isSearchFocused || !viewModel.keyword.isEmpty {
-        Button("取消") {
-          isSearchFocused = false
-          viewModel.reset()
-          presentationMode.wrappedValue.dismiss()
-        }
+  /// 搜索输入框（对照 HeaderBar/SearchInput + common/Input：高 32 字号 14 + clear）
+  private var searchInput: some View {
+    HStack(spacing: 6) {
+      Image(systemName: "magnifyingglass")
         .font(.system(size: 14))
-        .foregroundColor(LxTheme.dim)
-      }
-    }
-  }
+        .foregroundColor(themeManager.color("c-font-label"))
 
-  private var platformChips: some View {
-    ScrollView(.horizontal, showsIndicators: false) {
-      HStack(spacing: 8) {
-        ForEach(SearchViewModel.platforms) { platform in
-          Button {
-            Task { await viewModel.selectSource(platform.id) }
-          } label: {
-            Chip(
-              title: platform.name,
-              selected: viewModel.source == platform.id
-            )
-          }
-          .buttonStyle(.plain)
+      ZStack(alignment: .leading) {
+        if viewModel.keyword.isEmpty {
+          Text("Search for something...")
+            .font(.system(size: 14))
+            .foregroundColor(themeManager.color("c-primary-dark-100-alpha-600", fallback: themeManager.color("c-font-label")))
         }
+        TextField("", text: $viewModel.keyword)
+          .font(.system(size: 14))
+          .foregroundColor(themeManager.color("c-font"))
+          .textInputAutocapitalization(.never)
+          .autocorrectionDisabled()
+          .submitLabel(.search)
+          .focused($isSearchFocused)
+          .onChange(of: viewModel.keyword) { _ in
+            viewModel.requestSuggestions()
+          }
+          .onSubmit { submitSearch() }
       }
-      .padding(.horizontal, LxTheme.pagePadding)
+
+      if !viewModel.keyword.isEmpty {
+        Button {
+          viewModel.keyword = ""
+          viewModel.hideSuggestions()
+        } label: {
+          Image(systemName: "xmark.circle.fill")
+            .font(.system(size: 14))
+            .foregroundColor(themeManager.color("c-font-label"))
+            .padding(.horizontal, 5)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+      }
     }
+    .frame(height: 32)
   }
 
-  private var modePicker: some View {
-    HStack(spacing: 24) {
+  // MARK: - 类型 tab（对照 SearchTypeSelector：激活文字 + 底部下划线）
+
+  private var typeSelector: some View {
+    HStack(spacing: 0) {
       ForEach(SearchViewModel.Mode.allCases) { mode in
         Button {
           Task { await viewModel.selectMode(mode) }
         } label: {
-          VStack(spacing: 5) {
-            Text(mode.rawValue)
-              .font(.system(size: 14, weight: viewModel.mode == mode ? .semibold : .regular))
-              .foregroundColor(viewModel.mode == mode ? LxTheme.text : LxTheme.faint)
-            Capsule()
-              .fill(viewModel.mode == mode ? AnyShapeStyle(LxTheme.gradient) : AnyShapeStyle(Color.clear))
-              .frame(width: 20, height: 2)
+          VStack(spacing: 0) {
+            Text(i18n.t(mode == .song ? "search_type_music" : "search_type_songlist"))
+              .font(.system(size: 15))
+              .foregroundColor(
+                viewModel.mode == mode
+                  ? themeManager.color("c-primary-font-active")
+                  : themeManager.color("c-font")
+              )
+              .padding(.horizontal, 2)
+              .padding(.vertical, 3)
+            Rectangle()
+              .fill(
+                viewModel.mode == mode
+                  ? themeManager.color("c-primary-background-active")
+                  : Color.clear
+              )
+              .frame(height: 1.5)
           }
         }
         .buttonStyle(.plain)
+        .padding(.horizontal, 8)
       }
       Spacer()
     }
+    .padding(.leading, 7)
   }
 
-  @ViewBuilder
+  // MARK: - 内容区（空态 / 结果 + 联想浮层）
+
   private var content: some View {
-    if !viewModel.suggestions.isEmpty {
-      suggestionList
-    } else if viewModel.didSearch {
-      resultsView
-    } else {
-      discoverView
-    }
-  }
-
-  private var suggestionList: some View {
-    ScrollView {
-      LazyVStack(alignment: .leading, spacing: 0) {
-        ForEach(viewModel.suggestions, id: \.self) { item in
-          Button {
+    ZStack(alignment: .top) {
+      if trimmedKeyword.isEmpty {
+        SearchBlankView(
+          hotKeywords: viewModel.hotKeywords,
+          history: viewModel.history,
+          onSearch: { keyword in
             isSearchFocused = false
-            Task { await viewModel.selectKeyword(item) }
-          } label: {
-            HStack(spacing: 10) {
-              Image(systemName: "magnifyingglass")
-                .font(.system(size: 13))
-                .foregroundColor(LxTheme.faint)
-              Text(item)
-                .font(.system(size: 14.5))
-                .foregroundColor(LxTheme.text)
-              Spacer()
-            }
-            .padding(.vertical, 12)
-            .contentShape(Rectangle())
-          }
-          .buttonStyle(.plain)
-          Divider().background(LxTheme.line)
-        }
+            Task { await viewModel.selectKeyword(keyword) }
+          },
+          onClearHistory: { viewModel.clearHistory() },
+          onRemoveHistory: { viewModel.removeHistory($0) }
+        )
+      } else if viewModel.didSearch {
+        resultsView
+      } else {
+        Color.clear
       }
-      .padding(.horizontal, LxTheme.pagePadding)
-    }
-  }
 
-  private var discoverView: some View {
-    ScrollView(showsIndicators: false) {
-      VStack(alignment: .leading, spacing: 22) {
-        if viewModel.mode == .songList {
-          songListPlazaCard
-        }
-
-        if !viewModel.history.isEmpty {
-          VStack(alignment: .leading, spacing: 10) {
-            HStack {
-              Text("搜索历史")
-                .font(.system(size: 15, weight: .semibold))
-                .foregroundColor(LxTheme.text)
-              Spacer()
-              Button("清空") { viewModel.clearHistory() }
-                .font(.system(size: 12))
-                .foregroundColor(LxTheme.faint)
-            }
-            LazyVGrid(
-              columns: [GridItem(.adaptive(minimum: 88), spacing: 8, alignment: .leading)],
-              alignment: .leading,
-              spacing: 8
-            ) {
-              ForEach(viewModel.history, id: \.self) { item in
-                Button {
-                  Task { await viewModel.selectKeyword(item) }
-                } label: {
-                  Chip(title: item)
-                }
-                .buttonStyle(.plain)
-              }
-            }
-          }
-        }
-
-        if !viewModel.hotKeywords.isEmpty {
-          VStack(alignment: .leading, spacing: 4) {
-            Text("热搜")
-              .font(.system(size: 15, weight: .semibold))
-              .foregroundColor(LxTheme.text)
-              .padding(.bottom, 4)
-            ForEach(Array(viewModel.hotKeywords.prefix(20).enumerated()), id: \.offset) { index, item in
-              Button {
-                Task { await viewModel.selectKeyword(item) }
-              } label: {
-                HStack(spacing: 12) {
-                  Text("\(index + 1)")
-                    .font(.system(size: 14, weight: .bold))
-                    .foregroundColor(rankColor(index))
-                    .frame(width: 22, alignment: .leading)
-                  Text(item)
-                    .font(.system(size: 14))
-                    .foregroundColor(LxTheme.text)
-                    .lineLimit(1)
-                  Spacer()
-                  Image(systemName: "arrow.up.right")
-                    .font(.system(size: 11))
-                    .foregroundColor(LxTheme.faint)
-                }
-                .padding(.vertical, 8)
-                .contentShape(Rectangle())
-              }
-              .buttonStyle(.plain)
-            }
-          }
-        }
-
-        if viewModel.history.isEmpty && viewModel.hotKeywords.isEmpty && viewModel.mode != .songList {
-          EmptyStateView(
-            systemImage: "magnifyingglass",
-            title: "搜索歌曲、歌手或歌单",
-            message: "支持酷我、酷狗、QQ、网易、咪咕"
-          )
-        }
-      }
-      .padding(.horizontal, LxTheme.pagePadding)
-      .padding(.bottom, 24)
-    }
-  }
-
-  private var songListPlazaCard: some View {
-    NavigationLink {
-      SongListCategoryView(
-        service: songListService,
-        source: viewModel.source == "all" ? "kw" : viewModel.source,
-        playback: playback
-      )
-    } label: {
-      HStack(spacing: 13) {
-        Image(systemName: "square.grid.2x2.fill")
-          .font(.system(size: 20, weight: .semibold))
-          .foregroundColor(.white)
-          .frame(width: 46, height: 46)
-          .background(
-            LinearGradient(
-              colors: [Color(hex: 0x10B981), LxTheme.cyan],
-              startPoint: .topLeading,
-              endPoint: .bottomTrailing
-            )
-          )
-          .clipShape(RoundedRectangle(cornerRadius: 13, style: .continuous))
-        VStack(alignment: .leading, spacing: 4) {
-          Text("歌单广场")
-            .font(.system(size: 15, weight: .semibold))
-            .foregroundColor(LxTheme.text)
-          Text("按分类浏览热门歌单")
-            .font(.system(size: 11.5))
-            .foregroundColor(LxTheme.faint)
-        }
-        Spacer()
-        Image(systemName: "chevron.right")
-          .font(.system(size: 12, weight: .semibold))
-          .foregroundColor(LxTheme.faint)
-      }
-      .lxCard()
-    }
-    .buttonStyle(.plain)
-  }
-
-  private var resultsView: some View {
-    ScrollView(showsIndicators: false) {
-      LazyVStack(spacing: 0) {
-        if viewModel.mode == .song {
-          songResults
-        } else {
-          songListResults
-        }
-
-        if viewModel.isLoading {
-          LoadingRow()
-        }
-      }
-      .padding(.horizontal, LxTheme.pagePadding)
-      .padding(.bottom, 16)
-    }
-  }
-
-  @ViewBuilder
-  private var songResults: some View {
-    ForEach(Array(viewModel.songs.enumerated()), id: \.offset) { index, song in
-      Button {
-        playback.playSingle(MusicInfo(onlineSong: song))
-      } label: {
-        SongRowView(
-          song: song,
-          index: index + 1,
-          isCurrent: playback.current?.id == song.id,
-          isLoading: playback.loadingSongID == song.id
+      if isSearchFocused && !viewModel.suggestions.isEmpty {
+        TipSearchOverlay(
+          tips: viewModel.suggestions,
+          onSelect: { keyword in
+            isSearchFocused = false
+            Task { await viewModel.selectKeyword(keyword) }
+          },
+          onDismiss: { viewModel.hideSuggestions() }
         )
       }
-      .buttonStyle(.plain)
-      .songContextMenu(song: song, playback: playback)
-
-      if index < viewModel.songs.count - 1 {
-        Divider().background(LxTheme.line).padding(.leading, 58)
-      }
     }
+    .frame(maxWidth: .infinity, maxHeight: .infinity)
+  }
 
-    if viewModel.didSearch, !viewModel.isLoading, viewModel.songs.isEmpty {
-      EmptyStateView(systemImage: "music.note.list", title: "没有找到相关歌曲")
+  @ViewBuilder
+  private var resultsView: some View {
+    if viewModel.mode == .song {
+      OnlineListView(
+        songs: viewModel.songs,
+        status: viewModel.listStatus,
+        showSource: viewModel.source == "all" ? true : nil,
+        isMultiSelect: $isMultiSelect,
+        playback: playback,
+        onLoadMore: { Task { await viewModel.loadMore() } },
+        onRefresh: { Task { await viewModel.search() } }
+      )
+    } else {
+      songListResults
     }
+  }
 
-    if viewModel.source != "all" && viewModel.page < viewModel.allPage {
-      Button {
-        Task { await viewModel.loadMore() }
-      } label: {
-        HStack {
-          Spacer()
-          if viewModel.isLoadingMore {
-            ProgressView().tint(LxTheme.dim)
-          } else {
-            Text("加载更多")
-              .font(.system(size: 13))
-              .foregroundColor(LxTheme.dim)
+  // MARK: - 歌单结果网格（对照 SonglistList：自适应列数最少 2）
+
+  private var songListResults: some View {
+    ScrollView(showsIndicators: false) {
+      LazyVGrid(
+        columns: [GridItem(.adaptive(minimum: 150, maximum: 240), spacing: 10, alignment: .top)],
+        alignment: .leading,
+        spacing: 12
+      ) {
+        ForEach(Array(viewModel.songLists.enumerated()), id: \.element.id) { index, list in
+          NavigationLink {
+            SongListDetailView(
+              service: songListService,
+              source: list.source,
+              id: list.id,
+              title: list.name,
+              cover: list.img,
+              playback: playback
+            )
+          } label: {
+            songListCard(list)
           }
-          Spacer()
+          .buttonStyle(.plain)
+          .onAppear {
+            if index == viewModel.songLists.count - 1, viewModel.songListStatus == .idle {
+              Task { await viewModel.loadMoreSongLists() }
+            }
+          }
         }
-        .padding(.vertical, 16)
       }
-      .buttonStyle(.plain)
+      .padding(15)
+
+      songListFooter
+        .padding(.bottom, 15)
+    }
+  }
+
+  private func songListCard(_ list: OnlineSongList) -> some View {
+    VStack(alignment: .leading, spacing: 5) {
+      CoverArt(url: list.img, seed: list.id, radius: 4)
+        .overlay(alignment: .topTrailing) {
+          Text(sourceName(list.source))
+            .font(.system(size: 9))
+            .foregroundColor(.white)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 2)
+            .background(Color.black.opacity(0.3))
+            .clipShape(RoundedRectangle(cornerRadius: 2, style: .continuous))
+            .padding(3)
+        }
+      Text(list.name)
+        .font(.system(size: 12))
+        .foregroundColor(themeManager.color("c-font"))
+        .lineLimit(2)
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
   }
 
   @ViewBuilder
-  private var songListResults: some View {
-    NavigationLink {
-      SongListCategoryView(
-        service: songListService,
-        source: viewModel.source == "all" ? "kw" : viewModel.source,
-        playback: playback
-      )
-    } label: {
-      HStack(spacing: 10) {
-        Image(systemName: "square.grid.2x2")
-          .foregroundColor(LxTheme.cyan)
-        Text("分类浏览")
-          .font(.system(size: 14.5))
-          .foregroundColor(LxTheme.text)
-        Spacer()
-        Image(systemName: "chevron.right")
+  private var songListFooter: some View {
+    switch viewModel.songListStatus {
+    case .idle:
+      EmptyView()
+    case .loading:
+      HStack(spacing: 6) {
+        ProgressView()
+        Text(i18n.t("list_loading"))
           .font(.system(size: 12))
-          .foregroundColor(LxTheme.faint)
+          .foregroundColor(themeManager.color("c-font-label"))
       }
-      .padding(.vertical, 14)
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-
-    Divider().background(LxTheme.line)
-
-    LazyVGrid(
-      columns: [GridItem(.flexible(), spacing: 12), GridItem(.flexible(), spacing: 12)],
-      alignment: .leading,
-      spacing: 18
-    ) {
-      ForEach(viewModel.songLists) { list in
-        NavigationLink {
-          SongListDetailView(
-            service: songListService,
-            source: list.source,
-            id: list.id,
-            title: list.name,
-            cover: list.img,
-            playback: playback
-          )
-        } label: {
-          SongListCard(list: list)
-        }
-        .buttonStyle(.plain)
+      .frame(maxWidth: .infinity)
+      .padding(10)
+    case .end:
+      Text(i18n.t("list_end"))
+        .font(.system(size: 12))
+        .foregroundColor(themeManager.color("c-font-label"))
+        .frame(maxWidth: .infinity)
+        .padding(10)
+    case .error:
+      Button {
+        Task { await viewModel.loadMoreSongLists() }
+      } label: {
+        Text(i18n.t("list_error"))
+          .font(.system(size: 12))
+          .foregroundColor(themeManager.color("c-font-label"))
+          .frame(maxWidth: .infinity)
+          .padding(10)
+          .contentShape(Rectangle())
       }
-    }
-    .padding(.top, 12)
-
-    if viewModel.didSearch, !viewModel.isLoading, viewModel.songLists.isEmpty {
-      EmptyStateView(systemImage: "square.stack", title: "没有找到相关歌单")
+      .buttonStyle(.plain)
     }
   }
 
-  private func rankColor(_ index: Int) -> Color {
-    switch index {
-    case 0: return LxTheme.pink
-    case 1: return LxTheme.orange
-    case 2: return LxTheme.cyan
-    default: return LxTheme.faint
-    }
+  // MARK: - Helpers
+
+  private func submitSearch() {
+    isSearchFocused = false
+    Task { await viewModel.search() }
+  }
+
+  /// 源名受 common.sourceNameType（alias 别名 / real 原名），对照 useSourceListI18n
+  private func sourceName(_ id: String) -> String {
+    let type = settings.string("common.sourceNameType")
+    return i18n.t("source_\(type)_\(id)")
   }
 }
