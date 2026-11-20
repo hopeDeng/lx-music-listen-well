@@ -129,3 +129,30 @@
 - 应用显示名「动听音悦」→「洛雪音乐」（对齐 Android 品牌）。
 - 横屏双布局（Android 有 Vertical/Horizontal 两套）。
 - 抽屉头部品牌图标/文案对齐 Android。
+
+## 复刻 Sprint 2（搜索+OnlineList，已完成）
+
+计划：`2026-11-20-sprint2-search-onlinelist.md`。
+
+- [x] T1 徽章判定+多选区间 TDD：`LxSongBadge`（24bit/SQ/HQ 判定）、`MultiSelectModel`（闭区间/全选反选），7 单测。
+- [x] T2 OnlineList 通用组件：`OnlineListView/OnlineSongRow/SongMenuSheet/MultipleModeBar`（行高54无封面、序号38宽、纯文字徽章9号、多选底栏40、⋮菜单7项、分页 footer）。
+- [x] T3 搜索页重建：音源下拉 Menu（alias/real 源名）、歌曲/歌单 tab 下划线、联想浮层 debounce500 行高36、空态热搜/历史胶囊（长按单删+橡皮擦清全部）、单曲 OnlineListView/歌单网格卡片。
+- [x] T4 接入导航壳：DrawerTabShell 搜索 Tab 装配与 T3 新 init 一致（viewModel/playback/songListService），零改动通过编译；模拟器端到端验证+全量测试+IPA。
+- 全量 223 测试通过；unsigned IPA 2.4M（DongTingYinYue-unsigned.ipa）。
+- 截图（iPhone 16 Pro 模拟器）：/tmp/s2-blank.png（热搜/历史胶囊，真实 kw 热搜；欢迎语版 s2-blank-welcome.png）、s2-tip.png（真实 kw 联想）、s2-results.png（真实 kw 结果：序号/源徽章/歌手/时长）、s2-menu.png（7 项菜单，清理缓存/不喜欢置灰）、s2-source.png（6 源下拉+勾选）、s2-songlist.png（歌单网格真实封面+源标签）、s2-all.png（聚合结果）。
+- 提交：e8ccad8、3d29df7、30e4ceb、T4 壳接入+验证（本提交）。
+
+### 回顾
+- 壳装配与 T3 init 签名天然匹配，T4 无需改壳代码；验证重心在端到端与缺陷发现。
+- 真实数据验证：空态胶囊/联想/单曲结果/歌单网格/音源下拉/菜单均真实网络数据；环境网络仅 kw 稳定，kg/tx/wy/mg 搜索超时，聚合结果仅 kw 返回（多源徽章混排未能真实验证）。
+- 发现缺陷（范围纪律本次不修，记入 Backlog）：
+  1. `OnlineSongRow` ⋮ 用了无效 SF Symbol 名 `ellipsis.vertical`（系统目录不存在），字形不渲染；命中区与菜单功能正常。应改 Text("⋮") 或 ellipsis 旋转 90°。
+  2. 音质徽章真实数据不显示：musicSdk 返回 `_types`，Android 在 `utils/index.ts:48` 转 `meta._qualitys`，iOS `OnlineSourceService` 直传 raw 未转换，`LxQualityBadge` 只读 `_qualitys`。需服务层补映射或徽章回退 `_types`。
+  3. `OnlineListView` 行长按不进多选（落穿 onTap 触发播放）；同手势组合在空态历史胶囊正常，疑 ScrollView.refreshable/LazyVStack 与 onLongPressGesture 冲突。多选底栏仅 UI 结构验证（代码+7 单测），/tmp/s2-multi.png 为长按未生效证据，无真实多选截图。
+
+### Backlog
+- 清理缓存/不喜欢菜单项 S6/S7 补全（S2 置灰）。
+- 歌单详情页 S3（搜索歌单网格点击暂推旧 SongListDetailView）。
+- 联想仅 kw 源支持（对齐 Android TipList，非缺陷）。
+- 歌单 all 聚合仅首页（loadMoreSongLists 对 all 不分页，对齐 Android 待复核）。
+- 修复上述缺陷 1/2/3（建议 S3 复用 OnlineList 前先修，含多选真实交互截图补验）。
