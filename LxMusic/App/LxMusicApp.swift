@@ -19,6 +19,9 @@ struct LxMusicApp: App {
         .environmentObject(container.appearance)
         .environmentObject(container.account)
         .environmentObject(container.sleepTimer)
+        .environmentObject(container.settings)
+        .environmentObject(container.i18n)
+        .environmentObject(container.themeManager)
     }
   }
 

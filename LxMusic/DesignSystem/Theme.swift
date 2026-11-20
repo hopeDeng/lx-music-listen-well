@@ -1,25 +1,41 @@
 import SwiftUI
 
 enum LxTheme {
-  static let bg = dynamic(dark: 0x08080D, light: 0xF5F5FA)
-  static let surface = dynamic(dark: 0x16161F, light: 0xFFFFFF)
-  static let surface2 = dynamic(dark: 0x1D1D29, light: 0xECECF4)
+  // 语义色由活动主题（LxThemeManager.current）驱动；token 缺失或主题未装配时
+  // 回退到原静态配色，保证旧视图始终可用。
+  static var bg: Color {
+    LxThemeManager.current.color("c-app-background") ?? dynamic(dark: 0x08080D, light: 0xF5F5FA)
+  }
+  static var surface: Color {
+    LxThemeManager.current.color("c-content-background") ?? dynamic(dark: 0x16161F, light: 0xFFFFFF)
+  }
+  static var surface2: Color {
+    LxThemeManager.current.color("c-main-background") ?? dynamic(dark: 0x1D1D29, light: 0xECECF4)
+  }
   static let tabBar = dynamic(dark: 0x09090E, light: 0xFFFFFF)
   static let line = dynamicAlpha(dark: 0xFFFFFF, darkAlpha: 0.07, light: 0x000000, lightAlpha: 0.09)
   static let fill = dynamicAlpha(dark: 0xFFFFFF, darkAlpha: 0.07, light: 0x000000, lightAlpha: 0.05)
 
-  static let text = dynamic(dark: 0xECEEF5, light: 0x14151F)
-  static let dim = dynamic(dark: 0x8E91A6, light: 0x5D6076)
-  static let faint = dynamic(dark: 0x5C5F72, light: 0x9AA0B4)
+  static var text: Color {
+    LxThemeManager.current.color("c-font") ?? dynamic(dark: 0xECEEF5, light: 0x14151F)
+  }
+  static var dim: Color {
+    LxThemeManager.current.color("c-font-label") ?? dynamic(dark: 0x8E91A6, light: 0x5D6076)
+  }
+  static var faint: Color {
+    LxThemeManager.current.color("c-font-placeholder") ?? dynamic(dark: 0x5C5F72, light: 0x9AA0B4)
+  }
 
-  static let violet = dynamic(dark: 0x8B5CF6, light: 0x7C4AF0)
+  static var violet: Color {
+    LxThemeManager.current.color("c-primary") ?? dynamic(dark: 0x8B5CF6, light: 0x7C4AF0)
+  }
   static let blue = dynamic(dark: 0x5B8CFF, light: 0x3E6BF0)
   static let cyan = dynamic(dark: 0x2EE6C8, light: 0x0FAE9B)
   static let pink = dynamic(dark: 0xFF5C7C, light: 0xE6456A)
   static let orange = dynamic(dark: 0xFF9F45, light: 0xE07E22)
 
   // Kept as the legacy accent name used across feature views.
-  static let red = violet
+  static var red: Color { violet }
 
   static let shadow = dynamicAlpha(dark: 0x000000, darkAlpha: 0.5, light: 0x000000, lightAlpha: 0.14)
   static let glowViolet = dynamicAlpha(dark: 0x8B5CF6, darkAlpha: 0.24, light: 0x7C4AF0, lightAlpha: 0.12)
@@ -30,14 +46,16 @@ enum LxTheme {
   static let pagePadding: CGFloat = 20
   static let rowSpacing: CGFloat = 12
 
-  static let secondaryBackground = surface
-  static let groupedBackground = bg
+  static var secondaryBackground: Color { surface }
+  static var groupedBackground: Color { bg }
 
-  static let gradient = LinearGradient(
-    colors: [violet, blue, cyan],
-    startPoint: .topLeading,
-    endPoint: .bottomTrailing
-  )
+  static var gradient: LinearGradient {
+    LinearGradient(
+      colors: [violet, blue, cyan],
+      startPoint: .topLeading,
+      endPoint: .bottomTrailing
+    )
+  }
 
   static var placeholderGradients: [LinearGradient] {
     [

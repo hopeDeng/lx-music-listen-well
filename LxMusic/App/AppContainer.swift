@@ -14,8 +14,14 @@ final class AppContainer: ObservableObject {
   let appearance = AppearanceSettings()
   let account = AccountStore()
   let sleepTimer = SleepTimer()
+  let settings = LxSettings()
+  let i18n: LxI18n
+  let themeManager: LxThemeManager
 
   init() {
+    self.i18n = LxI18n(langId: settings.string("common.langId"))
+    self.themeManager = LxThemeManager(settings: settings)
+
     let sourceManager = ScriptSourceManager(
       scriptStore: scriptStore,
       httpClient: httpClient,
