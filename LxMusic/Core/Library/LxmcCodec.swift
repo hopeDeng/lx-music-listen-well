@@ -79,7 +79,14 @@ enum LxGzip {
       } else {
         written = compression_encode_buffer(dst, capacity, src, data.count, nil, COMPRESSION_ZLIB)
       }
-      if written > 0 { return Data(bytes: dst, count: written) }
+      if written > 0 {
+        // 缓冲不足时 compression_decode_buffer 返回部分写入（写满缓冲）而非 0，需扩容重试
+        if decode, expectedSize > 0, written == capacity, written < Int(expectedSize) {
+          capacity *= 2
+          continue
+        }
+        return Data(bytes: dst, count: written)
+      }
       // written == 0：输出缓冲不足，或解压结果本身为空
       if decode, expectedSize == 0, expectedCRC == 0 { return Data() }
       capacity *= 2
