@@ -5,68 +5,21 @@ struct RootView: View {
   @ObservedObject var playback: PlaybackController
   @EnvironmentObject private var downloads: DownloadService
   @EnvironmentObject private var appearance: AppearanceSettings
-  @StateObject private var search: SearchViewModel
-  @StateObject private var leaderboard: LeaderboardViewModel
-  @StateObject private var home: HomeViewModel
 
-  @State private var route: Route?
   @State private var isPlayerPresented = false
   @State private var showQueue = false
-
-  private enum Route: Hashable {
-    case search
-    case leaderboard
-    case mine
-  }
 
   init(container: AppContainer) {
     self.container = container
     _playback = ObservedObject(wrappedValue: container.playback)
-    _search = StateObject(
-      wrappedValue: SearchViewModel(service: container.onlineService)
-    )
-    _leaderboard = StateObject(
-      wrappedValue: LeaderboardViewModel(service: container.onlineService)
-    )
-    _home = StateObject(
-      wrappedValue: HomeViewModel(
-        songListService: container.onlineService,
-        boardService: container.onlineService
-      )
-    )
   }
 
   var body: some View {
-    ZStack {
-      LxTheme.glow.ignoresSafeArea()
-
-      VStack(spacing: 0) {
-        NavigationView {
-          HomeView(
-            viewModel: home,
-            playback: playback,
-            songListService: container.onlineService,
-            boardService: container.onlineService,
-            onSearch: openSearch,
-            onLeaderboard: { route = .leaderboard },
-            onSongListPlaza: openSongListPlaza,
-            onProfile: { route = .mine }
-          )
-          .navigationBarHidden(true)
-          .background(routes)
-        }
-        .navigationViewStyle(.stack)
-
-        if container.player.current != nil {
-          MiniPlayerView(
-            player: container.player,
-            playback: playback,
-            onTap: { isPlayerPresented = true },
-            onQueue: { showQueue = true }
-          )
-        }
-      }
-    }
+    DrawerTabShell(
+      container: container,
+      onOpenPlayer: { isPlayerPresented = true },
+      onOpenQueue: { showQueue = true }
+    )
     .overlay(alignment: .top) {
       if let toast = downloads.toast {
         Text(toast)
@@ -102,52 +55,5 @@ struct RootView: View {
     .sheet(isPresented: $showQueue) {
       PlayerQueueSheet(playback: playback)
     }
-  }
-
-  @ViewBuilder
-  private var routes: some View {
-    NavigationLink(
-      destination: SearchView(
-        viewModel: search,
-        playback: playback,
-        songListService: container.onlineService
-      )
-      .navigationBarHidden(true),
-      tag: Route.search,
-      selection: $route
-    ) {
-      EmptyView()
-    }
-
-    NavigationLink(
-      destination: LeaderboardView(viewModel: leaderboard, playback: playback)
-        .navigationBarHidden(true),
-      tag: Route.leaderboard,
-      selection: $route
-    ) {
-      EmptyView()
-    }
-
-    NavigationLink(
-      destination: MineView(container: container, playback: playback)
-        .navigationBarHidden(true),
-      tag: Route.mine,
-      selection: $route
-    ) {
-      EmptyView()
-    }
-  }
-
-  private func openSearch(_ query: String) {
-    let text = query.trimmingCharacters(in: .whitespacesAndNewlines)
-    search.prepare(query: text)
-    route = .search
-    guard !text.isEmpty else { return }
-    Task { await search.search() }
-  }
-
-  private func openSongListPlaza() {
-    search.prepareSongList()
-    route = .search
   }
 }
