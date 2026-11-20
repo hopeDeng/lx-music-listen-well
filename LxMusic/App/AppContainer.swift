@@ -54,11 +54,14 @@ final class AppContainer: ObservableObject {
 
   lazy var sync = SyncService(library: library)
 
+  lazy var dislike = DislikeStore(settings: settings)
+
   lazy var playback: PlaybackController = {
     let controller = PlaybackController(
       player: player,
       sources: LocalAwareSourceProvider(remote: sourceManager, local: localMusic),
-      lyrics: lyricService
+      lyrics: lyricService,
+      dislike: { [dislike] in dislike.hasDislike($0) }
     )
     controller.onSongPlayed = { [weak self] song in
       self?.library.recordRecent(song)

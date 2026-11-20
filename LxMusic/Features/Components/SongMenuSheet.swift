@@ -3,13 +3,13 @@ import UIKit
 
 /// 歌曲 ⋮ 菜单。
 /// - 在线上下文（listID == nil）：复刻 Android `OnlineList/ListMenu.tsx` 的 7 项：
-///   播放 / 稍后播放 / 添加到... / 分享歌曲 / 歌曲详情页 / 清理缓存(置灰) / 不喜欢(置灰)；
+///   播放 / 稍后播放 / 添加到... / 分享歌曲 / 歌曲详情页 / 清理缓存(置灰) / 不喜欢；
 ///   多选 → 批量稍后播放 / 批量添加到...。
 /// - 我的列表上下文（listID != nil，S4-T4）：复刻 Android `Mylist/MusicList/ListMenu.tsx`：
-///   播放 / 下一曲播放 / 收藏到 / 移动到 / 调整位置 / 换源 / 复制歌名 / 源详情 / 从列表删除；
+///   播放 / 下一曲播放 / 收藏到 / 移动到 / 调整位置 / 换源 / 复制歌名 / 源详情 / 从列表删除 / 不喜欢；
 ///   多选 → 批量播放 / 批量收藏到 / 批量移动到 / 批量删除（确认弹窗含数量）。
 ///   temp 列表：删除走播放队列；移动到/调整位置不适用（队列非持久化列表，Backlog）。
-///   编辑元数据(local) / 清缓存 / 不喜欢不显示（Backlog S6/S7）。
+///   编辑元数据(local) / 清缓存不显示（Backlog S6）。
 struct SongMenuSheet: View {
   /// 点击 ⋮ 的歌曲
   let song: OnlineSong
@@ -24,6 +24,7 @@ struct SongMenuSheet: View {
   @EnvironmentObject private var themeManager: LxThemeManager
   @EnvironmentObject private var i18n: LxI18n
   @EnvironmentObject private var library: UserLibraryStore
+  @EnvironmentObject private var dislike: DislikeStore
   @Environment(\.dismiss) private var dismiss
 
   @State private var showAddPicker = false
@@ -34,6 +35,8 @@ struct SongMenuSheet: View {
   @State private var didToggleSource = false
   @State private var showRemoveConfirm = false
   @State private var pendingRemoval: [OnlineSong] = []
+  @State private var showDislikeConfirm = false
+  @State private var showDislikeAdded = false
 
   private var isBatch: Bool { !selectedSongs.isEmpty }
   private var targetSongs: [OnlineSong] { isBatch ? selectedSongs : [song] }
@@ -77,9 +80,11 @@ struct SongMenuSheet: View {
           }
           dismiss()
         }
-        // S2 置灰：清理缓存（Backlog S6）/ 不喜欢（Backlog S7）
+        // S2 置灰：清理缓存（Backlog S6）；不喜欢 S7 启用
         menuItem(title: i18n.t("list_remove_cache"), disabled: true) {}
-        menuItem(title: i18n.t("dislike"), disabled: true) {}
+        menuItem(title: i18n.t("dislike"), disabled: dislike.hasDislike(info)) {
+          showDislikeConfirm = true
+        }
       }
       Spacer(minLength: 0)
     }
@@ -129,6 +134,18 @@ struct SongMenuSheet: View {
         performRemove()
       }
       Button(i18n.t("cancel"), role: .cancel) {}
+    }
+    .alert(i18n.t("dislike"), isPresented: $showDislikeConfirm) {
+      Button(i18n.t("cancel"), role: .cancel) {}
+      Button(i18n.t("confirm"), role: .destructive) {
+        confirmDislike()
+      }
+    } message: {
+      Text(dislikeTip)
+    }
+    // toast 设施缺失：沿用 OtherSettingsGroup 的 alert 提示模式（Backlog toast）
+    .alert(i18n.t("lists_dislike_music_add_tip"), isPresented: $showDislikeAdded) {
+      Button(i18n.t("ok"), role: .cancel) { dismiss() }
     }
   }
 
@@ -193,16 +210,19 @@ struct SongMenuSheet: View {
         pendingRemoval = [song]
         showRemoveConfirm = true
       }
+      menuItem(title: i18n.t("dislike"), disabled: dislike.hasDislike(info)) {
+        showDislikeConfirm = true
+      }
     }
   }
 
   private var menuHeight: CGFloat {
-    guard let listID else { return isBatch ? 160 : 360 }
+    guard let listID else { return isBatch ? 160 : 404 }
     let count: Int
     if listID == UserLibraryStore.tempID {
-      count = isBatch ? 3 : 7
+      count = isBatch ? 3 : 8
     } else {
-      count = isBatch ? 4 : 9
+      count = isBatch ? 4 : 10
     }
     return CGFloat(count) * 44 + 24
   }
@@ -243,6 +263,25 @@ struct SongMenuSheet: View {
     }
     onFinished()
     dismiss()
+  }
+
+  // MARK: - 不喜欢（对照 OnlineList/ListMenu.tsx dislike：确认→add→当前曲则切歌）
+
+  private var dislikeTip: String {
+    if song.singer.isEmpty {
+      return i18n.t("lists_dislike_music_tip", ["name": song.name])
+    }
+    return i18n.t("lists_dislike_music_singer_tip", ["name": song.name, "singer": song.singer])
+  }
+
+  private func confirmDislike() {
+    let info = MusicInfo(onlineSong: song)
+    dislike.add(name: info.name, singer: info.singer)
+    if playback.current?.id == info.id {
+      playback.playNext(manual: true)
+    }
+    // 确认 alert 关闭后再弹「已添加」，避免同视图双 alert 竞争
+    DispatchQueue.main.async { showDislikeAdded = true }
   }
 
   private func menuItem(title: String, disabled: Bool = false, action: @escaping () -> Void) -> some View {

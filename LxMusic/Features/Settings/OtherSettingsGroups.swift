@@ -292,11 +292,13 @@ struct OtherSettingsGroup: View {
   @ObservedObject var container: AppContainer
   @EnvironmentObject private var i18n: LxI18n
   @EnvironmentObject private var themeManager: LxThemeManager
+  @EnvironmentObject private var dislike: DislikeStore
 
   @State private var cacheSizeText = ""
   @State private var showClearCacheConfirm = false
   @State private var otherMessage: String?
   @State private var metaCount = 0
+  @State private var showDislikeEdit = false
 
   var body: some View {
     LxSection(title: i18n.t("setting_other")) {
@@ -324,6 +326,11 @@ struct OtherSettingsGroup: View {
       Button(i18n.t("ok"), role: .cancel) { otherMessage = nil }
     } message: {
       Text(otherMessage ?? "")
+    }
+    .sheet(isPresented: $showDislikeEdit) {
+      DislikeEditSheet {
+        otherMessage = i18n.t("setting__other_dislike_list_saved_tip")
+      }
     }
   }
 
@@ -399,16 +406,21 @@ struct OtherSettingsGroup: View {
     }
   }
 
-  // MARK: 不喜欢的歌曲规则（DislikeList.tsx，S7 置灰）
+  // MARK: 不喜欢的歌曲规则（DislikeList.tsx，S7 启用）
+
+  private var dislikeRuleCount: Int {
+    dislike.rules.canonical.split(separator: "\n").count
+  }
 
   private var dislikeList: some View {
     LxSubTitle(title: i18n.t("setting__other_dislike_list")) {
       VStack(alignment: .leading, spacing: 6) {
-        actionButton(i18n.t("setting_other_dislike_list_show_btn")) {}
-          .disabled(true)
-        Text("S7 迭代开放")
-          .font(.system(size: 11))
-          .foregroundColor(themeManager.color("c-font-label"))
+        Text(i18n.t("setting__other_dislike_list_label", ["num": "\(dislikeRuleCount)"]))
+          .font(.system(size: 13))
+          .foregroundColor(themeManager.color("c-font"))
+        actionButton(i18n.t("setting_other_dislike_list_show_btn")) {
+          showDislikeEdit = true
+        }
       }
     }
   }

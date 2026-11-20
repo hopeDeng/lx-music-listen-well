@@ -108,6 +108,8 @@ final class PlaybackController: ObservableObject {
   private let defaults: UserDefaults
   private let autoNextDelay: TimeInterval
   private let saveInterval: TimeInterval
+  /// 不喜欢判定（DislikeStore.hasDislike），nil 时不跳过（对照 Android dislike 切歌）。
+  private let dislike: ((MusicInfo) -> Bool)?
   private var loadTask: Task<Void, Never>?
   private var lyricTask: Task<Void, Never>?
   private var saveTimer: Timer?
@@ -123,7 +125,8 @@ final class PlaybackController: ObservableObject {
     lyrics: LyricLoading? = nil,
     defaults: UserDefaults = .standard,
     autoNextDelay: TimeInterval = 5,
-    saveInterval: TimeInterval = 2
+    saveInterval: TimeInterval = 2,
+    dislike: ((MusicInfo) -> Bool)? = nil
   ) {
     self.player = player
     self.sources = sources
@@ -131,6 +134,7 @@ final class PlaybackController: ObservableObject {
     self.defaults = defaults
     self.autoNextDelay = autoNextDelay
     self.saveInterval = saveInterval
+    self.dislike = dislike
     let stored = defaults.double(forKey: Self.lyricOffsetKey)
     lyricOffset = min(max(stored, Self.lyricOffsetRange.lowerBound), Self.lyricOffsetRange.upperBound)
     let storedMode = defaults.string(forKey: Self.playModeKey) ?? PlayMode.listLoop.rawValue
@@ -225,13 +229,14 @@ final class PlaybackController: ObservableObject {
       player.pause()
       return
     }
-    guard let next = PlayNextPolicy.nextIndex(
+    guard let next = DislikeSkip.nextIndex(
       mode: playMode,
       count: queue.count,
       current: currentIndex,
       played: playedList,
       manual: manual,
-      randomPick: { Int.random(in: $0) }
+      randomPick: { Int.random(in: $0) },
+      isDisliked: { [queue, dislike] idx in dislike?(queue[idx]) ?? false }
     ) else {
       player.pause()
       return

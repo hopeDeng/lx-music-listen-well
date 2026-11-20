@@ -83,6 +83,8 @@ final class LxSettings: ObservableObject {
 
       "download.fileName": "歌名 - 歌手",
 
+      "dislike.list": "",
+
       "sync.enable": false,
 
       "theme.id": "green",
