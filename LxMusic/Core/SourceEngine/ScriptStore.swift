@@ -9,7 +9,10 @@ struct ScriptMeta: Codable, Equatable, Identifiable {
   let author: String
   let homepage: String
   let fileName: String
+  /// 旧多启用语义遗留字段：保留兼容，S6-T5 起不再参与激活/回退（apiSource 单选）。
   var enabled: Bool
+  /// 对照 Android UserApiInfo.allowShowUpdateAlert，默认 true。
+  var allowShowUpdateAlert: Bool
 
   init(
     id: String,
@@ -19,7 +22,8 @@ struct ScriptMeta: Codable, Equatable, Identifiable {
     author: String,
     homepage: String,
     fileName: String,
-    enabled: Bool = true
+    enabled: Bool = true,
+    allowShowUpdateAlert: Bool = true
   ) {
     self.id = id
     self.name = name
@@ -29,10 +33,11 @@ struct ScriptMeta: Codable, Equatable, Identifiable {
     self.homepage = homepage
     self.fileName = fileName
     self.enabled = enabled
+    self.allowShowUpdateAlert = allowShowUpdateAlert
   }
 
   private enum CodingKeys: String, CodingKey {
-    case id, name, description, version, author, homepage, fileName, enabled
+    case id, name, description, version, author, homepage, fileName, enabled, allowShowUpdateAlert
   }
 
   init(from decoder: Decoder) throws {
@@ -45,33 +50,58 @@ struct ScriptMeta: Codable, Equatable, Identifiable {
     homepage = try container.decodeIfPresent(String.self, forKey: .homepage) ?? ""
     fileName = try container.decode(String.self, forKey: .fileName)
     enabled = try container.decodeIfPresent(Bool.self, forKey: .enabled) ?? true
+    allowShowUpdateAlert = try container.decodeIfPresent(Bool.self, forKey: .allowShowUpdateAlert) ?? true
   }
 }
 
-enum ScriptStoreError: LocalizedError {
+enum ScriptStoreError: LocalizedError, Equatable {
+  case invalidURL
   case tooLarge
+  case limitReached
+  case invalidScript
 
   var errorDescription: String? {
     switch self {
+    case .invalidURL:
+      return "无效的脚本 URL（需 http/https）"
     case .tooLarge:
       return "脚本文件过大"
+    case .limitReached:
+      return "最多可导入 20 个自定义音源脚本"
+    case .invalidScript:
+      return "脚本内容不是有效的 UTF-8 文本"
     }
   }
 }
 
 final class ScriptStore: ObservableObject {
+  /// 单选激活键（与 LxSettings/Android common.apiSource 同键）。
+  static let apiSourceKey = "common.apiSource"
+  /// 对照 Android ImportBtn.tsx:36 用户脚本上限 20（不含内置）。
+  static let maxUserScripts = 20
+  /// 对照 Android ScriptImportOnline.tsx:101 在线脚本大小上限（iOS 裁定 9MB 字节）。
+  static let maxOnlineScriptBytes = 9 * 1024 * 1024
+
   private let fileManager = FileManager.default
   private let directory: URL
+  private let defaults: UserDefaults
 
   @Published private(set) var scripts: [ScriptMeta] = []
 
-  init(directory: URL? = nil) {
+  init(directory: URL? = nil, defaults: UserDefaults = .standard) {
     let base = directory ?? fileManager
       .urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
       .appendingPathComponent("LxMusic/Sources", isDirectory: true)
     self.directory = base
+    self.defaults = defaults
     try? fileManager.createDirectory(at: base, withIntermediateDirectories: true)
     load()
+  }
+
+  var directoryURL: URL { directory }
+
+  var userScriptCount: Int {
+    scripts.filter { $0.id != "bundled-default" }.count
   }
 
   var currentMeta: ScriptMeta? {
@@ -104,8 +134,45 @@ final class ScriptStore: ObservableObject {
     guard script.utf8.count <= 8 * 1024 * 1024 else {
       throw ScriptStoreError.tooLarge
     }
-    let parsed = Self.parseMeta(script, fallback: url.deletingPathExtension().lastPathComponent)
-    let id = UUID().uuidString
+    return try install(script: script, fallbackName: url.deletingPathExtension().lastPathComponent)
+  }
+
+  /// 在线导入（对照 Android ScriptImportOnline.tsx:88-107）：
+  /// /^https?:\/\// 校验 + 9MB 上限 + 元数据解析入库落盘。fetch 可注入测试。
+  @discardableResult
+  func importOnline(
+    url: String,
+    fetch: (URL) async throws -> Data = ScriptStore.defaultFetch
+  ) async throws -> ScriptMeta {
+    guard url.range(of: #"^https?://"#, options: .regularExpression) != nil,
+          let remoteURL = URL(string: url) else {
+      throw ScriptStoreError.invalidURL
+    }
+    guard userScriptCount < Self.maxUserScripts else {
+      throw ScriptStoreError.limitReached
+    }
+    let data = try await fetch(remoteURL)
+    guard data.count <= Self.maxOnlineScriptBytes else {
+      throw ScriptStoreError.tooLarge
+    }
+    guard let script = String(data: data, encoding: .utf8) else {
+      throw ScriptStoreError.invalidScript
+    }
+    return try install(script: script, fallbackName: remoteURL.deletingPathExtension().lastPathComponent)
+  }
+
+  static func defaultFetch(_ url: URL) async throws -> Data {
+    let (data, _) = try await URLSession.shared.data(from: url)
+    return data
+  }
+
+  /// 对照 Android utils/data.ts addUserApi：id=user_api_${random3}_${ts}，上限 20。
+  private func install(script: String, fallbackName: String) throws -> ScriptMeta {
+    guard userScriptCount < Self.maxUserScripts else {
+      throw ScriptStoreError.limitReached
+    }
+    let parsed = Self.parseMeta(script, fallback: fallbackName)
+    let id = Self.makeUserAPIID()
     let fileName = "\(id).js"
     try script.write(to: directory.appendingPathComponent(fileName), atomically: true, encoding: .utf8)
     let meta = ScriptMeta(
@@ -121,6 +188,12 @@ final class ScriptStore: ObservableObject {
     scripts.append(meta)
     persist()
     return meta
+  }
+
+  static func makeUserAPIID() -> String {
+    let random3 = String(format: "%03d", Int.random(in: 0..<1000))
+    let ts = Int(Date().timeIntervalSince1970 * 1000)
+    return "user_api_\(random3)_\(ts)"
   }
 
   @discardableResult
@@ -163,6 +236,41 @@ final class ScriptStore: ObservableObject {
     persist()
   }
 
+  func setAllowShowUpdateAlert(_ id: String, enabled: Bool) {
+    guard let index = scripts.firstIndex(where: { $0.id == id }),
+          scripts[index].allowShowUpdateAlert != enabled else {
+      return
+    }
+    scripts[index].allowShowUpdateAlert = enabled
+    persist()
+  }
+
+  /// 删除脚本（文件+meta）；若为当前激活源，common.apiSource 回退 "default"
+  /// （对照 Android List.tsx:83-96 删除当前源回退内置）。
+  func delete(id: String) {
+    guard let index = scripts.firstIndex(where: { $0.id == id }) else { return }
+    let meta = scripts.remove(at: index)
+    try? fileManager.removeItem(at: scriptURL(meta))
+    if defaults.string(forKey: Self.apiSourceKey) == id {
+      defaults.set("default", forKey: Self.apiSourceKey)
+    }
+    persist()
+  }
+
+  /// 一次性迁移（S6-T5）：旧多启用语义 → apiSource 取首个 enabled id；
+  /// 内置/无脚本 → "default"。键已存在则不覆盖。enabled 字段保留但不再用于回退。
+  func migrateActiveSource(settings: UserDefaults) {
+    guard settings.object(forKey: Self.apiSourceKey) == nil else { return }
+    let firstEnabled = scripts.first(where: \.enabled)?.id
+    let value: String
+    if let firstEnabled, firstEnabled != "bundled-default" {
+      value = firstEnabled
+    } else {
+      value = "default"
+    }
+    settings.set(value, forKey: Self.apiSourceKey)
+  }
+
   func move(fromOffsets source: IndexSet, toOffset destination: Int) {
     let moving = source.map { scripts[$0] }
     var remaining = scripts
@@ -177,15 +285,12 @@ final class ScriptStore: ObservableObject {
 
   func remove(atOffsets offsets: IndexSet) {
     for index in offsets.sorted(by: >) {
-      let meta = scripts.remove(at: index)
-      try? fileManager.removeItem(at: scriptURL(meta))
+      delete(id: scripts[index].id)
     }
-    persist()
   }
 
   func remove(id: String) {
-    guard let index = scripts.firstIndex(where: { $0.id == id }) else { return }
-    remove(atOffsets: IndexSet(integer: index))
+    delete(id: id)
   }
 
   func script(for meta: ScriptMeta) throws -> String {
@@ -225,6 +330,8 @@ final class ScriptStore: ObservableObject {
     try? data.write(to: catalogURL, options: .atomic)
   }
 
+  /// 元数据解析 + 截断（对照 Android utils/data.ts:526-573 matchInfo：
+  /// name24/description36/author56/homepage1024/version36，超长截断并追加 "..."）。
   private static func parseMeta(
     _ script: String,
     fallback: String
@@ -238,12 +345,15 @@ final class ScriptStore: ObservableObject {
       }
       return String(script[range]).trimmingCharacters(in: .whitespaces)
     }
+    func truncate(_ value: String, _ limit: Int) -> String {
+      value.count > limit ? String(value.prefix(limit)) + "..." : value
+    }
     return (
-      value("name") ?? fallback,
-      value("description") ?? "",
-      value("version") ?? "",
-      value("author") ?? "",
-      value("repository") ?? ""
+      truncate(value("name") ?? fallback, 24),
+      truncate(value("description") ?? "", 36),
+      truncate(value("version") ?? "", 36),
+      truncate(value("author") ?? "", 56),
+      truncate(value("homepage") ?? value("repository") ?? "", 1024)
     )
   }
 }

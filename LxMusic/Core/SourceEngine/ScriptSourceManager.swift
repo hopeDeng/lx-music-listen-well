@@ -118,67 +118,79 @@ final class ScriptSourceManager: ObservableObject {
     loadedSources.contains { $0.meta.id != Self.bundledScriptID }
   }
 
+  /// 单选激活（S6-T5，对照 Android common.apiSource）：
+  /// ""/"default"/"bundled-default" → 内置；user_api id → 该脚本。
+  var activeSourceID: String {
+    let raw = defaults.string(forKey: ScriptStore.apiSourceKey) ?? ""
+    if raw.isEmpty || raw == "default" || raw == Self.bundledScriptID {
+      return "default"
+    }
+    return raw
+  }
+
   func loadScript() async {
     loadGeneration += 1
     let generation = loadGeneration
 
-    let items: [(meta: ScriptMeta, script: String)]
-    do {
-      items = try scriptStore.loadScripts()
-    } catch {
-      applyFailure(error.localizedDescription, generation: generation)
-      return
-    }
+    // 旧多启用语义一次性迁移为 apiSource 单选。
+    scriptStore.migrateActiveSource(settings: defaults)
 
-    var candidates = items
-    if candidates.isEmpty, let bundled = bundledScript {
-      do {
-        let meta = try scriptStore.installBundledDefault(bundled, name: "内置音源")
-        candidates = [(meta, bundled)]
-      } catch {
-        applyFailure(error.localizedDescription, generation: generation)
-        return
-      }
+    // 解析唯一激活源；id 不存在时回退内置 default。
+    var meta: ScriptMeta?
+    if activeSourceID != "default" {
+      meta = scriptStore.scripts.first { $0.id == activeSourceID }
     }
-
-    guard !candidates.isEmpty else {
+    if meta == nil {
+      meta = resolveBundledMeta()
+    }
+    guard let activeMeta = meta else {
       applyFailure(SourceRuntimeError.preloadMissing.localizedDescription, generation: generation)
       return
     }
 
-    var loaded: [LoadedSource] = []
-    var failed: [(name: String, message: String)] = []
-    for item in candidates {
-      var script = item.script
-      if item.meta.id == Self.bundledScriptID {
-        script = Self.applyServerOverride(script, apiURL: apiURL, apiKey: apiKey)
-      }
-      do {
-        let runtime = SourceRuntime(http: httpClient)
-        let info = try await runtime.load(
-          script: script,
-          meta: item.meta,
-          preload: preloadScript
-        )
-        loaded.append(LoadedSource(meta: item.meta, runtime: runtime, info: info))
-      } catch {
-        failed.append((item.meta.name, error.localizedDescription))
-      }
+    var script: String
+    do {
+      script = try scriptStore.script(for: activeMeta)
+    } catch {
+      applyFailure(error.localizedDescription, generation: generation)
+      return
+    }
+    if activeMeta.id == Self.bundledScriptID {
+      script = Self.applyServerOverride(script, apiURL: apiURL, apiKey: apiKey)
     }
 
-    guard generation == loadGeneration else { return }
-    loadedSources = loaded
-    loadedSourceNames = loaded.map(\.meta.name)
-    failedSourceNames = failed.map(\.name)
-    if let first = loaded.first {
-      initInfo = first.info
-      scriptName = first.meta.name
+    do {
+      let runtime = SourceRuntime(http: httpClient)
+      let info = try await runtime.load(
+        script: script,
+        meta: activeMeta,
+        preload: preloadScript
+      )
+      guard generation == loadGeneration else { return }
+      loadedSources = [LoadedSource(meta: activeMeta, runtime: runtime, info: info)]
+      loadedSourceNames = [activeMeta.name]
+      failedSourceNames = []
+      initInfo = info
+      scriptName = activeMeta.name
       scriptError = nil
-    } else {
+    } catch {
+      // 加载失败暴露 errorMessage，不静默回退其它脚本。
+      guard generation == loadGeneration else { return }
+      loadedSources = []
+      loadedSourceNames = []
+      failedSourceNames = [activeMeta.name]
       initInfo = nil
       scriptName = "加载失败"
-      scriptError = failed.map { "\($0.name)：\($0.message)" }.joined(separator: "\n")
+      scriptError = "\(activeMeta.name)：\(error.localizedDescription)"
     }
+  }
+
+  private func resolveBundledMeta() -> ScriptMeta? {
+    if let existing = scriptStore.scripts.first(where: { $0.id == Self.bundledScriptID }) {
+      return existing
+    }
+    guard let bundled = bundledScript else { return nil }
+    return try? scriptStore.installBundledDefault(bundled, name: "内置音源")
   }
 
   private func applyFailure(_ message: String, generation: Int) {
@@ -196,20 +208,16 @@ final class ScriptSourceManager: ObservableObject {
   }
 
   func quality(for source: String) -> String? {
-    for loaded in loadedSources {
-      guard let qualities = loaded.info.sources[source]?.qualitys else { continue }
-      return QualityResolver.resolve(selected: selectedQuality, song: nil, source: qualities)
-    }
-    return nil
+    guard let loaded = loadedSources.first,
+          let qualities = loaded.info.sources[source]?.qualitys else { return nil }
+    return QualityResolver.resolve(selected: selectedQuality, song: nil, source: qualities)
   }
 
   func quality(for song: MusicInfo) -> String? {
     let available = Self.songQualities(song)
-    for loaded in loadedSources {
-      guard let qualities = loaded.info.sources[song.source]?.qualitys else { continue }
-      return QualityResolver.resolve(selected: selectedQuality, song: available, source: qualities)
-    }
-    return nil
+    guard let loaded = loadedSources.first,
+          let qualities = loaded.info.sources[song.source]?.qualitys else { return nil }
+    return QualityResolver.resolve(selected: selectedQuality, song: available, source: qualities)
   }
 
   /// 歌曲支持档：meta._qualitys 键即支持档；兼容旧 _types
@@ -234,74 +242,47 @@ final class ScriptSourceManager: ObservableObject {
   }
 
   func rawLyric(for song: MusicInfo) async throws -> LyricPayload {
-    guard !loadedSources.isEmpty else {
+    guard let loaded = loadedSources.first else {
       throw SourceRuntimeError.initFailed("音源尚未加载")
     }
-    var sourceKnown = false
-    var attempted = false
-    var lastError: Error?
-    for loaded in loadedSources {
-      guard let source = loaded.info.sources[song.source] else { continue }
-      sourceKnown = true
-      guard source.actions.contains("lyric") else { continue }
-      attempted = true
-      do {
-        return try await loaded.runtime.lyric(source: song.source, musicInfo: song)
-      } catch {
-        lastError = error
-      }
+    guard let source = loaded.info.sources[song.source] else {
+      throw SourceRuntimeError.sourceUnsupported(song.source)
     }
-    if let lastError { throw lastError }
-    if !sourceKnown { throw SourceRuntimeError.sourceUnsupported(song.source) }
-    if !attempted { throw SourceRuntimeError.actionUnsupported("lyric") }
-    throw SourceRuntimeError.actionUnsupported("lyric")
+    guard source.actions.contains("lyric") else {
+      throw SourceRuntimeError.actionUnsupported("lyric")
+    }
+    return try await loaded.runtime.lyric(source: song.source, musicInfo: song)
   }
 
   func musicURL(for song: MusicInfo) async throws -> URL {
-    guard !loadedSources.isEmpty else {
+    guard let loaded = loadedSources.first else {
       throw SourceRuntimeError.initFailed("音源尚未加载")
     }
-    let available = Self.songQualities(song)
-    var sourceKnown = false
-    var attempted = false
-    var lastError: Error?
-    for loaded in loadedSources {
-      guard let source = loaded.info.sources[song.source] else { continue }
-      sourceKnown = true
-      guard source.actions.contains("musicUrl") else { continue }
-      let quality = QualityResolver.resolve(
-        selected: selectedQuality,
-        song: available,
-        source: source.qualitys
-      )
-      attempted = true
-      do {
-        return try await loaded.runtime.musicURL(
-          source: song.source,
-          musicInfo: song,
-          quality: quality
-        )
-      } catch {
-        lastError = error
-      }
+    guard let source = loaded.info.sources[song.source] else {
+      throw SourceRuntimeError.sourceUnsupported(song.source)
     }
-    if let lastError { throw lastError }
-    if !sourceKnown { throw SourceRuntimeError.sourceUnsupported(song.source) }
-    if !attempted { throw SourceRuntimeError.qualityUnavailable }
-    throw SourceRuntimeError.qualityUnavailable
+    guard source.actions.contains("musicUrl") else {
+      throw SourceRuntimeError.qualityUnavailable
+    }
+    let quality = QualityResolver.resolve(
+      selected: selectedQuality,
+      song: Self.songQualities(song),
+      source: source.qualitys
+    )
+    return try await loaded.runtime.musicURL(
+      source: song.source,
+      musicInfo: song,
+      quality: quality
+    )
   }
 
   /// pic action provider（对照 Android userApi/index.ts:143-170 + preload:260-267）。
   /// 不 throw：无 pic action / 校验失败 / 超时均返回 nil，调用方回退 song.picUrl。
-  /// 沿用现有多源回退遍历（单选激活为 S6-T5）；内置源无 pic action 时快速 nil。
+  /// S6-T5 单选激活：仅当前激活脚本；内置源无 pic action 时快速 nil。
   func picURL(for song: MusicInfo) async -> URL? {
-    for loaded in loadedSources {
-      guard let source = loaded.info.sources[song.source],
-            source.actions.contains("pic") else { continue }
-      if let url = try? await loaded.runtime.picURL(source: song.source, musicInfo: song) {
-        return url
-      }
-    }
-    return nil
+    guard let loaded = loadedSources.first,
+          let source = loaded.info.sources[song.source],
+          source.actions.contains("pic") else { return nil }
+    return try? await loaded.runtime.picURL(source: song.source, musicInfo: song)
   }
 }

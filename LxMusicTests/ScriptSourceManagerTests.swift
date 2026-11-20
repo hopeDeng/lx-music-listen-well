@@ -232,7 +232,8 @@ final class ScriptSourceManagerTests: XCTestCase {
     }
   }
 
-  func testFallsBackToNextSourceWhenFirstFails() async throws {
+  /// S6-T5 单选激活：激活源请求失败不再回退其它脚本。
+  func testActiveSourceFailureDoesNotFallBack() async throws {
     let fixture = try makeStoreWithScripts([
       ("失败音源", sourceScript(name: "失败音源", url: nil, fails: true)),
       ("成功音源", sourceScript(name: "成功音源", url: "https://cdn.example.com/second.mp3", fails: false)),
@@ -240,10 +241,14 @@ final class ScriptSourceManagerTests: XCTestCase {
     let manager = makeManager(store: fixture.store)
     await manager.loadScript()
 
-    XCTAssertNil(manager.scriptError)
-    XCTAssertEqual(manager.loadedSourceNames, ["失败音源", "成功音源"])
-    let url = try await manager.musicURL(for: song())
-    XCTAssertEqual(url.absoluteString, "https://cdn.example.com/second.mp3")
+    // 迁移取首个 enabled（失败音源）为激活源；加载成功但请求失败不回退。
+    XCTAssertEqual(manager.loadedSourceNames, ["失败音源"])
+    do {
+      _ = try await manager.musicURL(for: song())
+      XCTFail("expected failure")
+    } catch {
+      XCTAssertNotNil(error as? SourceRuntimeError)
+    }
   }
 
   func testSkipsDisabledSource() async throws {
@@ -260,7 +265,8 @@ final class ScriptSourceManagerTests: XCTestCase {
     XCTAssertEqual(url.absoluteString, "https://cdn.example.com/second.mp3")
   }
 
-  func testEnabledOrderDeterminesFirstChoice() async throws {
+  /// S6-T5 单选激活：列表排序不再影响激活源（apiSource 键决定）。
+  func testReorderDoesNotChangeActiveSource() async throws {
     let fixture = try makeStoreWithScripts([
       ("音源A", sourceScript(name: "音源A", url: "https://cdn.example.com/a.mp3", fails: false)),
       ("音源B", sourceScript(name: "音源B", url: "https://cdn.example.com/b.mp3", fails: false)),
@@ -273,9 +279,10 @@ final class ScriptSourceManagerTests: XCTestCase {
     fixture.store.move(fromOffsets: IndexSet(integer: 1), toOffset: 0)
     await manager.loadScript()
     url = try await manager.musicURL(for: song())
-    XCTAssertEqual(url.absoluteString, "https://cdn.example.com/b.mp3")
+    XCTAssertEqual(url.absoluteString, "https://cdn.example.com/a.mp3")
   }
 
+  /// S6-T5：激活源加载失败时暴露 errorMessage，不静默回退其它脚本。
   func testLoadReportsFailedSourceNames() async throws {
     let fixture = try makeStoreWithScripts([
       ("坏音源", "// @name 坏音源\nthrow new Error('broken script')"),
@@ -284,8 +291,8 @@ final class ScriptSourceManagerTests: XCTestCase {
     let manager = makeManager(store: fixture.store)
     await manager.loadScript()
 
-    XCTAssertNil(manager.scriptError)
-    XCTAssertEqual(manager.loadedSourceNames, ["好音源"])
+    XCTAssertNotNil(manager.scriptError)
+    XCTAssertEqual(manager.loadedSourceNames, [])
     XCTAssertEqual(manager.failedSourceNames, ["坏音源"])
   }
 

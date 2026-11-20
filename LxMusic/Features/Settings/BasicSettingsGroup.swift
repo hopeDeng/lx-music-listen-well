@@ -130,17 +130,19 @@ struct BasicSettingsGroup: View {
   private var apiSource: some View {
     let current = settings.string("common.apiSource")
     var options = [LxRadioOption(id: "default", label: "默认音源")]
-    options += container.scriptStore.scripts.map {
-      LxRadioOption(id: $0.id, label: $0.name)
-    }
+    // 内置 bundled-default 由「默认音源」代表，不重复列出。
+    options += container.scriptStore.scripts
+      .filter { $0.id != "bundled-default" }
+      .map { LxRadioOption(id: $0.id, label: $0.name) }
     return LxSubTitle(title: i18n.t("setting_basic_source")) {
-      // 写键即可；单选激活逻辑 T5 接 ScriptSourceManager。
+      // S6-T5：写键 + 即时重载激活（ScriptSourceManager 单选）。
       LxRadioGroup(
         options: options,
         selected: current.isEmpty ? "default" : current,
         vertical: true
       ) { id in
         settings.set("common.apiSource", id)
+        Task { await sourceManager.loadScript() }
       }
       Button {
         showSourceManager = true

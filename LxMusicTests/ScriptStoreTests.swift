@@ -121,6 +121,195 @@ final class ScriptStoreTests: XCTestCase {
     )
   }
 
+  // MARK: - S6-T5 在线导入 / 上限 / 删除回退 / 元数据截断 / 迁移
+
+  private func makeDefaults() -> UserDefaults {
+    UserDefaults(suiteName: "ScriptStoreTests.\(UUID().uuidString)")!
+  }
+
+  private func makeStore(defaults: UserDefaults? = nil) -> ScriptStore {
+    ScriptStore(
+      directory: directory.appendingPathComponent("store-\(UUID().uuidString)", isDirectory: true),
+      defaults: defaults ?? makeDefaults()
+    )
+  }
+
+  private func writeFixture(_ content: String) throws -> URL {
+    let url = directory.appendingPathComponent("\(UUID().uuidString).js")
+    try content.write(to: url, atomically: true, encoding: .utf8)
+    return url
+  }
+
+  private var onlineScript: String {
+    """
+    /**
+     * @name 在线音源
+     * @description online desc
+     * @version 2.0.0
+     * @author net
+     */
+    console.log('online')
+    """
+  }
+
+  func testImportOnlineRejectsNonHTTPURL() async throws {
+    let store = makeStore()
+    do {
+      _ = try await store.importOnline(url: "ftp://example.com/a.js") { _ in Data(self.onlineScript.utf8) }
+      XCTFail("expected invalidURL")
+    } catch {
+      XCTAssertEqual(error as? ScriptStoreError, .invalidURL)
+    }
+    XCTAssertTrue(store.scripts.isEmpty)
+  }
+
+  func testImportOnlineRejectsOversizedScript() async throws {
+    let store = makeStore()
+    let oversized = Data(repeating: 0x61, count: 9 * 1024 * 1024 + 1)
+    do {
+      _ = try await store.importOnline(url: "https://example.com/a.js") { _ in oversized }
+      XCTFail("expected tooLarge")
+    } catch {
+      XCTAssertEqual(error as? ScriptStoreError, .tooLarge)
+    }
+    XCTAssertTrue(store.scripts.isEmpty)
+  }
+
+  func testImportOnlineSavesMetaAndScriptFile() async throws {
+    let store = makeStore()
+    let meta = try await store.importOnline(url: "https://example.com/online.js") { _ in
+      Data(self.onlineScript.utf8)
+    }
+    XCTAssertEqual(meta.name, "在线音源")
+    XCTAssertEqual(meta.version, "2.0.0")
+    XCTAssertTrue(meta.id.range(of: #"^user_api_\d{3}_\d+$"#, options: .regularExpression) != nil)
+    XCTAssertEqual(store.scripts.map(\.id), [meta.id])
+    let file = store.directoryURL.appendingPathComponent(meta.fileName)
+    XCTAssertEqual(try String(contentsOf: file, encoding: .utf8), onlineScript)
+    XCTAssertTrue(meta.allowShowUpdateAlert)
+  }
+
+  func testImportLimitTwentyUserScripts() throws {
+    let store = makeStore()
+    try store.installBundledDefault("// bundled\n", name: "内置")
+    for index in 0..<20 {
+      let url = try writeFixture("// @name 音源\(index)\n")
+      _ = try store.importScript(from: url)
+    }
+    let url = try writeFixture("// @name 第21个\n")
+    XCTAssertThrowsError(try store.importScript(from: url)) { error in
+      XCTAssertEqual(error as? ScriptStoreError, .limitReached)
+    }
+    XCTAssertEqual(store.scripts.count, 21) // 20 用户 + 1 内置
+  }
+
+  func testImportOnlineLimitTwentyUserScripts() async throws {
+    let store = makeStore()
+    for index in 0..<20 {
+      let url = try writeFixture("// @name 音源\(index)\n")
+      _ = try store.importScript(from: url)
+    }
+    do {
+      _ = try await store.importOnline(url: "https://example.com/a.js") { _ in Data(self.onlineScript.utf8) }
+      XCTFail("expected limitReached")
+    } catch {
+      XCTAssertEqual(error as? ScriptStoreError, .limitReached)
+    }
+  }
+
+  func testImportedLocalIDUsesUserAPIFormat() throws {
+    let store = makeStore()
+    let url = try writeFixture("// @name 本地\n")
+    let meta = try store.importScript(from: url)
+    XCTAssertTrue(meta.id.range(of: #"^user_api_\d{3}_\d+$"#, options: .regularExpression) != nil)
+  }
+
+  func testDeleteActiveScriptResetsApiSourceToDefault() throws {
+    let defaults = makeDefaults()
+    let store = makeStore(defaults: defaults)
+    let url = try writeFixture("// @name 激活\n")
+    let meta = try store.importScript(from: url)
+    defaults.set(meta.id, forKey: "common.apiSource")
+
+    store.delete(id: meta.id)
+    XCTAssertTrue(store.scripts.isEmpty)
+    XCTAssertEqual(defaults.string(forKey: "common.apiSource"), "default")
+    XCTAssertFalse(
+      FileManager.default.fileExists(atPath: store.directoryURL.appendingPathComponent(meta.fileName).path)
+    )
+  }
+
+  func testDeleteInactiveScriptKeepsApiSource() throws {
+    let defaults = makeDefaults()
+    let store = makeStore(defaults: defaults)
+    let first = try store.importScript(from: writeFixture("// @name A\n"))
+    let second = try store.importScript(from: writeFixture("// @name B\n"))
+    defaults.set(first.id, forKey: "common.apiSource")
+
+    store.delete(id: second.id)
+    XCTAssertEqual(defaults.string(forKey: "common.apiSource"), first.id)
+    XCTAssertEqual(store.scripts.map(\.id), [first.id])
+  }
+
+  func testParseMetaTruncatesLongFields() throws {
+    let store = makeStore()
+    let name = String(repeating: "名", count: 25)
+    let desc = String(repeating: "d", count: 40)
+    let author = String(repeating: "a", count: 60)
+    let version = String(repeating: "1", count: 40)
+    let homepage = "https://example.com/" + String(repeating: "h", count: 1100)
+    let content = """
+    /**
+     * @name \(name)
+     * @description \(desc)
+     * @author \(author)
+     * @version \(version)
+     * @homepage \(homepage)
+     */
+    """
+    let meta = try store.importScript(from: writeFixture(content))
+    XCTAssertEqual(meta.name, String(name.prefix(24)) + "...")
+    XCTAssertEqual(meta.description, String(desc.prefix(36)) + "...")
+    XCTAssertEqual(meta.author, String(author.prefix(56)) + "...")
+    XCTAssertEqual(meta.version, String(version.prefix(36)) + "...")
+    XCTAssertEqual(meta.homepage, String(homepage.prefix(1024)) + "...")
+  }
+
+  func testAllowShowUpdateAlertPersists() throws {
+    let defaults = makeDefaults()
+    let store = makeStore(defaults: defaults)
+    let meta = try store.importScript(from: writeFixture("// @name A\n"))
+    XCTAssertTrue(meta.allowShowUpdateAlert)
+    store.setAllowShowUpdateAlert(meta.id, enabled: false)
+
+    let reloaded = ScriptStore(directory: store.directoryURL, defaults: defaults)
+    XCTAssertEqual(reloaded.scripts.first?.allowShowUpdateAlert, false)
+  }
+
+  func testMigrateActiveSourcePicksFirstEnabledOnce() throws {
+    let defaults = makeDefaults()
+    let store = makeStore(defaults: defaults)
+    let first = try store.importScript(from: writeFixture("// @name A\n"))
+    let second = try store.importScript(from: writeFixture("// @name B\n"))
+    store.setEnabled(first.id, enabled: false)
+
+    store.migrateActiveSource(settings: defaults)
+    XCTAssertEqual(defaults.string(forKey: "common.apiSource"), second.id)
+
+    // 一次迁移：已有键不再覆盖
+    defaults.set("manual", forKey: "common.apiSource")
+    store.migrateActiveSource(settings: defaults)
+    XCTAssertEqual(defaults.string(forKey: "common.apiSource"), "manual")
+  }
+
+  func testMigrateActiveSourceBundledOnlyMapsToDefault() throws {
+    let defaults = makeDefaults()
+    let store = makeStore(defaults: defaults)
+    try store.installBundledDefault("// bundled\n", name: "内置")
+    store.migrateActiveSource(settings: defaults)
+    XCTAssertEqual(defaults.string(forKey: "common.apiSource"), "default")
+  }
+
   private func makeImportedStore(
     _ names: [String]
   ) throws -> (store: ScriptStore, metas: [ScriptMeta], directory: URL, storeDirectory: URL) {
