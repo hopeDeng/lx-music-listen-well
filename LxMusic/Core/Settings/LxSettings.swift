@@ -1,0 +1,97 @@
+import Foundation
+
+/// Full-parity settings model ported from Android lx-music-mobile
+/// `src/config/defaultSetting.ts`. Keys are identical to Android so backups
+/// remain interoperable. `desktopLyric.*` keys are trimmed (no desktop lyric
+/// on iOS). Values persist in UserDefaults; reads fall back to defaultsMap.
+@MainActor
+final class LxSettings: ObservableObject {
+  private let defaults: UserDefaults
+  private let defaultsMap: [String: Any]
+  @Published private(set) var revision = 0
+
+  init(defaults: UserDefaults = .standard) {
+    self.defaults = defaults
+    var m: [String: Any] = [
+      "version": "2.1",
+      "common.isAutoTheme": false,
+      "common.langId": NSNull(),
+      "common.apiSource": "",
+      "common.sourceNameType": "alias",
+      "common.shareType": "system",
+      "common.isAgreePact": false,
+      "common.autoHidePlayBar": true,
+      "common.drawerLayoutPosition": "left",
+      "common.homePageScroll": true,
+      "common.allowProgressBarSeek": true,
+      "common.showBackBtn": false,
+      "common.showExitBtn": true,
+      "common.useSystemFileSelector": true,
+      "common.alwaysKeepStatusbarHeight": false,
+
+      "player.startupAutoPlay": false,
+      "player.startupPushPlayDetailScreen": false,
+      "player.togglePlayMethod": "listLoop",
+      "player.playQuality": "128k",
+      "player.isSavePlayTime": false,
+      "player.volume": 1.0,
+      "player.playbackRate": 1.0,
+      "player.cacheSize": "1024",
+      "player.timeoutExit": "",
+      "player.timeoutExitPlayed": true,
+      "player.isAutoCleanPlayedList": false,
+      "player.isHandleAudioFocus": true,
+      "player.isEnableAudioOffload": false,
+      "player.isShowLyricTranslation": false,
+      "player.isShowLyricRoma": false,
+      "player.isShowNotificationImage": true,
+      "player.isS2t": false,
+      "player.isShowBluetoothLyric": false,
+      "player.isShowBluetoothFullLyric": false,
+
+      "playDetail.style.align": "left",
+      "playDetail.vertical.style.lrcFontSize": 210,
+      "playDetail.horizontal.style.lrcFontSize": 220,
+      "playDetail.isShowLyricProgressSetting": false,
+
+      "search.isShowHotSearch": false,
+      "search.isShowHistorySearch": false,
+
+      "list.isClickPlayList": false,
+      "list.isShowSource": true,
+      "list.isShowAlbumName": false,
+      "list.isShowInterval": true,
+      "list.isSaveScrollLocation": true,
+      "list.addMusicLocationType": "top",
+
+      "download.fileName": "歌名 - 歌手",
+
+      "sync.enable": false,
+
+      "theme.id": "green",
+      "theme.lightId": "green",
+      "theme.darkId": "black",
+      "theme.hideBgDark": false,
+      "theme.dynamicBg": false,
+      "theme.fontShadow": false,
+    ]
+    // 使用新年皮肤（对照 defaultSetting.ts 尾部：1–2 月）
+    if Calendar.current.component(.month, from: Date()) < 3 {
+      m["theme.id"] = "happy_new_year"
+    }
+    defaultsMap = m
+  }
+
+  func value(_ key: String) -> Any? { defaults.object(forKey: key) ?? defaultsMap[key] }
+  func string(_ key: String) -> String { (value(key) as? String) ?? (defaultsMap[key] as? String) ?? "" }
+  func bool(_ key: String) -> Bool { (value(key) as? Bool) ?? (defaultsMap[key] as? Bool) ?? false }
+  func double(_ key: String) -> Double {
+    if let d = value(key) as? Double { return d }
+    if let i = value(key) as? Int { return Double(i) }
+    return (defaultsMap[key] as? Double) ?? 0
+  }
+  func set(_ key: String, _ val: Any) {
+    defaults.set(val, forKey: key)
+    revision += 1
+  }
+}
