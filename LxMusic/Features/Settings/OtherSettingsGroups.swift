@@ -193,7 +193,7 @@ struct BackupSettingsGroup: View {
         if let list = importConflict { LxmcImporter.overwrite(list, in: library) }
         importConflict = nil
       }
-      Button("新建副本") { // i18n 缺键，暂用中文（与 ListManageMenu 一致）
+      Button(i18n.t("list_import_part_button_copy")) {
         if let list = importConflict { LxmcImporter.copy(list, into: library) }
         importConflict = nil
       }
@@ -466,7 +466,7 @@ struct VersionSettingsGroup: View {
         Button {
           showLatestAlert = true
         } label: {
-          Text("检查更新") // i18n 缺键，暂用中文
+          Text(i18n.t("setting_version_show_ver_modal"))
             .font(.system(size: 14, weight: .medium))
             .foregroundColor(themeManager.color("c-primary"))
             .padding(.horizontal, 14)
@@ -478,7 +478,7 @@ struct VersionSettingsGroup: View {
         .buttonStyle(.plain)
       }
     }
-    .alert("已是最新版本", isPresented: $showLatestAlert) {
+    .alert(i18n.t("version_title_latest"), isPresented: $showLatestAlert) {
       Button(i18n.t("ok"), role: .cancel) {}
     } message: {
       Text(i18n.t("version_tip_latest"))

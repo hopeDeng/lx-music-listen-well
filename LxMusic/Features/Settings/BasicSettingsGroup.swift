@@ -10,7 +10,7 @@ struct BasicSettingsGroup: View {
   @EnvironmentObject private var i18n: LxI18n
   @EnvironmentObject private var themeManager: LxThemeManager
 
-  @State private var showSourceManager = false
+  @Binding var showSourceManager: Bool
 
   var body: some View {
     LxSection(title: i18n.t("setting_basic")) {
@@ -31,9 +31,6 @@ struct BasicSettingsGroup: View {
       shareType
       apiSource
       sourceNameType
-    }
-    .sheet(isPresented: $showSourceManager) {
-      SourceManagerView(store: container.scriptStore, manager: sourceManager)
     }
   }
 
@@ -129,7 +126,7 @@ struct BasicSettingsGroup: View {
 
   private var apiSource: some View {
     let current = settings.string("common.apiSource")
-    var options = [LxRadioOption(id: "default", label: "默认音源")]
+    var options = [LxRadioOption(id: "default", label: i18n.t("setting_basic_source_default"))]
     // 内置 bundled-default 由「默认音源」代表，不重复列出。
     options += container.scriptStore.scripts
       .filter { $0.id != "bundled-default" }
@@ -149,7 +146,7 @@ struct BasicSettingsGroup: View {
       } label: {
         HStack(spacing: 6) {
           Image(systemName: "list.bullet")
-          Text("管理音源…")
+          Text(i18n.t("setting_basic_source_user_api_btn"))
         }
         .font(.system(size: 14, weight: .medium))
         .foregroundColor(themeManager.color("c-primary"))

@@ -133,7 +133,7 @@ struct ListManageMenu: View {
         if let list = importConflict { overwriteImport(list) }
         importConflict = nil
       }
-      Button("新建副本") { // i18n 缺键，暂用中文
+      Button(i18n.t("list_import_part_button_copy")) {
         if let list = importConflict { copyImport(list) }
         importConflict = nil
       }

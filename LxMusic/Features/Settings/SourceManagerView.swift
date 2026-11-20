@@ -7,6 +7,7 @@ struct SourceManagerView: View {
   @ObservedObject var store: ScriptStore
   @ObservedObject var manager: ScriptSourceManager
   @EnvironmentObject private var settings: LxSettings
+  @EnvironmentObject private var i18n: LxI18n
   @Environment(\.dismiss) private var dismiss
 
   @State private var alertTitle = ""
@@ -29,15 +30,53 @@ struct SourceManagerView: View {
   }
 
   var body: some View {
-    NavigationView {
-      List {
+    // S6 收尾修复：sheet 内 NavigationView+toolbar 在 iOS18 模拟器上
+    // 点击失效（关闭/+ 均无响应）；改用与 PlayerQueueSheet 一致的
+    // 纯 SwiftUI 头部（ZStack+VStack+HStack），List 与 alerts 保留。
+    ZStack {
+      LxTheme.glow.ignoresSafeArea()
+      VStack(spacing: 0) {
+        ZStack {
+          Text(i18n.t("user_api_title"))
+            .font(.system(size: 17, weight: .semibold))
+            .foregroundColor(LxTheme.text)
+          HStack {
+            Button(i18n.t("close")) { dismiss() }
+              .buttonStyle(.plain)
+              .foregroundColor(.blue)
+            Spacer()
+            Menu {
+              Button {
+                importLocal()
+              } label: {
+                Label(i18n.t("user_api_btn_import_local"), systemImage: "doc")
+              }
+              Button {
+                importOnline()
+              } label: {
+                Label(i18n.t("user_api_btn_import_online"), systemImage: "link")
+              }
+            } label: {
+              Image(systemName: "plus")
+                .font(.system(size: 17, weight: .semibold))
+                .foregroundColor(.blue)
+                .frame(width: 32, height: 32)
+                .contentShape(Rectangle())
+            }
+          }
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 14)
+        .padding(.bottom, 8)
+
+        List {
         Section {
           if store.scripts.isEmpty {
             VStack(spacing: 8) {
-              Text("还没有导入音源")
+              Text(i18n.t("user_api_empty"))
                 .font(.system(size: 14, weight: .semibold))
                 .foregroundColor(LxTheme.text)
-              Text("点击右上角 + 本地或在线导入 LX Music 音源脚本（.js）")
+              Text(i18n.t("user_api_empty_tip"))
                 .font(.system(size: 12))
                 .foregroundColor(LxTheme.dim)
                 .multilineTextAlignment(.center)
@@ -54,62 +93,38 @@ struct SourceManagerView: View {
             }
           }
         } header: {
-          Text("已导入")
+          Text(i18n.t("user_api_list_imported"))
         } footer: {
-          Text("点击行选择当前音源（单选）；最多导入 \(ScriptStore.maxUserScripts) 个自定义音源。删除当前激活音源将回退内置默认音源。")
+          Text(i18n.t("user_api_list_footer", ["max": "\(ScriptStore.maxUserScripts)"]))
         }
       }
-      .listStyle(.insetGrouped)
-      .background(LxTheme.glow.ignoresSafeArea())
-      .navigationTitle("音源")
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .navigationBarLeading) {
-          Button("完成") { dismiss() }
-        }
-        ToolbarItem(placement: .navigationBarTrailing) {
-          Menu {
-            Button {
-              importLocal()
-            } label: {
-              Label("本地导入", systemImage: "doc")
-            }
-            Button {
-              importOnline()
-            } label: {
-              Label("在线导入", systemImage: "link")
-            }
-          } label: {
-            Image(systemName: "plus")
-          }
-        }
+        .listStyle(.insetGrouped)
       }
       .alert(alertTitle, isPresented: $showAlert) {
-        Button("好", role: .cancel) {}
+        Button(i18n.t("ok"), role: .cancel) {}
       } message: {
         Text(alertMessage)
       }
-      .alert("在线导入", isPresented: $showOnlineInput) {
+      .alert(i18n.t("user_api_btn_import_online"), isPresented: $showOnlineInput) {
         TextField("https://example.com/source.js", text: $onlineURL)
           .textInputAutocapitalization(.never)
           .autocorrectionDisabled()
           .keyboardType(.URL)
-        Button("导入") { startOnlineImport() }
-        Button("取消", role: .cancel) {}
+        Button(i18n.t("user_api_btn_import_online_input_confirm")) { startOnlineImport() }
+        Button(i18n.t("cancel"), role: .cancel) {}
       } message: {
-        Text("输入音源脚本 URL（http/https，不超过 9MB）")
+        Text(i18n.t("user_api_btn_import_online_input_tip") + " (http/https, ≤9MB)")
       }
-      .alert("删除音源", isPresented: $showDeleteConfirm, presenting: pendingDelete) { meta in
-        Button("删除", role: .destructive) {
+      .alert(i18n.t("user_api_remove_title"), isPresented: $showDeleteConfirm, presenting: pendingDelete) { meta in
+        Button(i18n.t("confirm_button_text"), role: .destructive) {
           store.delete(id: meta.id)
           reload()
         }
-        Button("取消", role: .cancel) {}
+        Button(i18n.t("cancel_button_text_2"), role: .cancel) {}
       } message: { meta in
-        Text("确定删除「\(meta.name)」吗？若为当前激活音源，将回退内置默认音源。")
+        Text(i18n.t("user_api_remove_tip", ["name": meta.name]))
       }
     }
-    .navigationViewStyle(.stack)
   }
 
   private func row(_ meta: ScriptMeta) -> some View {
@@ -134,10 +149,10 @@ struct SourceManagerView: View {
               .lineLimit(1)
           }
           if isActive {
-            tag("使用中", color: LxTheme.violet)
+            tag(i18n.t("user_api_in_use"), color: LxTheme.violet)
           }
           if manager.failedSourceNames.contains(meta.name) {
-            tag("加载失败", color: LxTheme.pink)
+            tag(i18n.t("setting_basic_source_status_failed"), color: LxTheme.pink)
           }
         }
         if !meta.description.isEmpty {
@@ -151,7 +166,7 @@ struct SourceManagerView: View {
             get: { meta.allowShowUpdateAlert },
             set: { store.setAllowShowUpdateAlert(meta.id, enabled: $0) }
           )) {
-            Text("允许提示更新")
+            Text(i18n.t("user_api_allow_show_update_alert"))
               .font(.system(size: 12))
               .foregroundColor(LxTheme.dim)
           }
@@ -204,7 +219,7 @@ struct SourceManagerView: View {
 
   private func guardLimit() -> Bool {
     if store.userScriptCount >= ScriptStore.maxUserScripts {
-      show(title: "已达上限", message: "最多可导入 \(ScriptStore.maxUserScripts) 个自定义音源脚本，请先删除不需要的音源。")
+      show(title: i18n.t("user_api_btn_import"), message: i18n.t("user_api_max_tip"))
       return false
     }
     return true
@@ -216,9 +231,9 @@ struct SourceManagerView: View {
       do {
         let meta = try store.importScript(from: url)
         reload()
-        show(title: "导入成功", message: "已导入「\(meta.name)」，点击行即可启用。")
+        show(title: i18n.t("user_api_import_success_tip"), message: meta.name)
       } catch {
-        show(title: "导入失败", message: error.localizedDescription)
+        show(title: i18n.t("user_api_btn_import"), message: i18n.t("user_api_import_failed_tip", ["message": error.localizedDescription]))
       }
     }
   }
@@ -235,9 +250,9 @@ struct SourceManagerView: View {
       do {
         let meta = try await store.importOnline(url: url)
         reload()
-        show(title: "导入成功", message: "已导入「\(meta.name)」，点击行即可启用。")
+        show(title: i18n.t("user_api_import_success_tip"), message: meta.name)
       } catch {
-        show(title: "导入失败", message: error.localizedDescription)
+        show(title: i18n.t("user_api_btn_import"), message: i18n.t("user_api_import_failed_tip", ["message": error.localizedDescription]))
       }
     }
   }

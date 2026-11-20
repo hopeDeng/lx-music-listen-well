@@ -14,6 +14,9 @@ struct SettingsView: View {
   @EnvironmentObject private var themeManager: LxThemeManager
 
   @State private var activeGroup: LxSettingGroup = .basic
+  /// S6 收尾修复：音源管理 sheet 挂外层容器，避免 ScrollView 内容中
+  /// present 导致 sheet 内点击失效。
+  @State private var showSourceManager = false
 
   /// 分组序对照 Horizontal/Main.tsx:14-25（无独立 lyric 组，
   /// 翻译/罗马音开关在 player）。
@@ -34,9 +37,12 @@ struct SettingsView: View {
   }
 
   var body: some View {
-    ScrollViewReader { proxy in
-      VStack(spacing: 0) {
-        navBar(proxy: proxy)
+    // S6-T6 修复：横向 Tab 的 ScrollView 与内容 ScrollView 同处一个
+    // ScrollViewReader 时 iOS 18 scrollTo 静默失效；reader 仅包内容
+    // ScrollView，Tab 点击改 activeGroup 经 onChange 触发跳转。
+    VStack(spacing: 0) {
+      navBar()
+      ScrollViewReader { proxy in
         ScrollView(showsIndicators: false) {
           VStack(alignment: .leading, spacing: 28) {
             ForEach(LxSettingGroup.allCases) { group in
@@ -49,19 +55,30 @@ struct SettingsView: View {
           .padding(.bottom, 28)
           .frame(maxWidth: .infinity, alignment: .leading)
         }
+        .onChange(of: activeGroup) { group in
+          withAnimation(.easeInOut(duration: 0.25)) {
+            proxy.scrollTo(group.id, anchor: .top)
+          }
+        }
+        // Android InputItem 点击外部即 onBlur 回写；iOS 以滚动收起键盘
+        // 触发失焦提交（S6-T6），避免非法输入滞留输入框。
+        .scrollDismissesKeyboard(.immediately)
       }
     }
     .background(themeManager.color("c-app-background").ignoresSafeArea())
+    .sheet(isPresented: $showSourceManager) {
+      SourceManagerView(store: container.scriptStore, manager: sourceManager)
+    }
   }
 
   // MARK: - 横向 Tab 导航（NavList.tsx）
 
-  private func navBar(proxy: ScrollViewProxy) -> some View {
+  private func navBar() -> some View {
     VStack(spacing: 0) {
       ScrollView(.horizontal, showsIndicators: false) {
         HStack(spacing: 5) {
           ForEach(LxSettingGroup.allCases) { group in
-            tabItem(group, proxy: proxy)
+            tabItem(group)
           }
         }
         .padding(5)
@@ -73,13 +90,10 @@ struct SettingsView: View {
     }
   }
 
-  private func tabItem(_ group: LxSettingGroup, proxy: ScrollViewProxy) -> some View {
+  private func tabItem(_ group: LxSettingGroup) -> some View {
     let isActive = group == activeGroup
     return Button {
       activeGroup = group
-      withAnimation(.easeInOut(duration: 0.25)) {
-        proxy.scrollTo(group.id, anchor: .top)
-      }
     } label: {
       Text(i18n.t(group.titleKey))
         .font(.system(size: 14))
@@ -100,7 +114,7 @@ struct SettingsView: View {
   private func section(for group: LxSettingGroup) -> some View {
     switch group {
     case .basic:
-      BasicSettingsGroup(container: container, sourceManager: sourceManager)
+      BasicSettingsGroup(container: container, sourceManager: sourceManager, showSourceManager: $showSourceManager)
     case .player:
       PlayerSettingsGroup()
     case .lyricDesktop:

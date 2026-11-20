@@ -97,10 +97,11 @@ struct PlayerSettingsGroup: View {
     return LxSubTitle(title: i18n.t("setting_play_play_quality")) {
       LxRadioGroup(
         options: [
-          LxRadioOption(id: "flac24bit", label: "无损"),
-          LxRadioOption(id: "flac", label: "无损 FLAC"),
-          LxRadioOption(id: "320k", label: "高品"),
-          LxRadioOption(id: "128k", label: "标准"),
+          // Android PlayHighQuality.tsx 直接以音质 id 作为 label（全语言一致）。
+          LxRadioOption(id: "flac24bit", label: "flac24bit"),
+          LxRadioOption(id: "flac", label: "flac"),
+          LxRadioOption(id: "320k", label: "320k"),
+          LxRadioOption(id: "128k", label: "128k"),
         ],
         selected: current == "auto" ? "flac24bit" : current
       ) { id in
