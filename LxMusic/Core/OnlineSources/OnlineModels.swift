@@ -21,6 +21,20 @@ struct OnlineSong: Equatable, Identifiable {
     id = (raw["songmid"] ?? raw["hash"])?.stringValue
       ?? "\(source)_\(name)_\(singer)"
   }
+
+  /// 本地/收藏歌曲 → 列表行模型（我的列表复用 OnlineListView）。
+  /// songmid 固定为 MusicInfo.id，保证行标识与播放队列下标映射一致。
+  init(musicInfo: MusicInfo) {
+    var raw = musicInfo.meta
+    raw["name"] = .string(musicInfo.name)
+    raw["singer"] = .string(musicInfo.singer)
+    raw["source"] = .string(musicInfo.source)
+    raw["songmid"] = .string(musicInfo.id)
+    if let interval = musicInfo.interval { raw["interval"] = .string(interval) }
+    if let albumName = musicInfo.albumName { raw["albumName"] = .string(albumName) }
+    if let picUrl = musicInfo.picUrl { raw["img"] = .string(picUrl) }
+    self.init(raw: raw, fallbackSource: musicInfo.source)
+  }
 }
 
 struct OnlineSongList: Equatable, Identifiable {

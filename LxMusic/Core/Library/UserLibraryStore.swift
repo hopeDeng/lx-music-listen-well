@@ -3,6 +3,10 @@ import Foundation
 @MainActor
 final class UserLibraryStore: ObservableObject {
   static let loveID = "loved"
+  /// 试听列表（对照 Android LIST_IDS.DEFAULT；导出 .lxmc 时 id 保持 "default"）
+  static let defaultID = "default"
+  /// 当前播放队列（对照 Android LIST_IDS.TEMP；仅 UI 展示，不持久化）
+  static let tempID = "temp"
 
   @Published private(set) var playlists: [UserPlaylist] = []
   @Published private(set) var recent: [MusicInfo] = []
@@ -31,10 +35,13 @@ final class UserLibraryStore: ObservableObject {
 
   var lovedSongs: [MusicInfo] { loveList.songs }
 
+  var defaultList: UserPlaylist {
+    playlist(id: Self.defaultID) ?? UserPlaylist(id: Self.defaultID, name: "试听列表")
+  }
+
+  /// 用户自建歌单（不含 default/love），保持数组顺序（对照 Android allList 顺序，支持 reorderLists）
   var userPlaylists: [UserPlaylist] {
-    playlists
-      .filter { !$0.isLoved }
-      .sorted { $0.createdAt < $1.createdAt }
+    playlists.filter { isUserPlaylist($0) }
   }
 
   func playlist(id: String) -> UserPlaylist? {
@@ -82,14 +89,98 @@ final class UserLibraryStore: ObservableObject {
 
   func rename(_ id: String, to name: String) {
     let trimmed = name.trimmingCharacters(in: .whitespacesAndNewlines)
-    guard !trimmed.isEmpty, let index = index(of: id) else { return }
+    guard id != Self.defaultID, !trimmed.isEmpty, let index = index(of: id) else { return }
     playlists[index].name = trimmed
     save()
   }
 
   func delete(_ id: String) {
-    guard let index = index(of: id), !playlists[index].isLoved else { return }
+    guard id != Self.defaultID, let index = index(of: id), !playlists[index].isLoved else { return }
     playlists.remove(at: index)
+    save()
+  }
+
+  // MARK: - S4 列表组织（对照 Android MyList/utils.ts + listAction）
+
+  /// 排序列表歌曲并持久化（调 ListOrganize.sort）
+  func sortList(id: String, field: SortField, direction: SortDirection) {
+    guard let listIndex = index(of: id) else { return }
+    playlists[listIndex].songs = ListOrganize.sort(
+      playlists[listIndex].songs,
+      field: field,
+      direction: direction
+    )
+    save()
+  }
+
+  /// 去重：每个重复组保留第一首（keepFirst=false 保留最后一首），返回移除数量
+  @discardableResult
+  func dedupe(id: String, keepFirst: Bool = true) -> Int {
+    guard let listIndex = index(of: id) else { return 0 }
+    let songs = playlists[listIndex].songs
+    var removeIndices = Set<Int>()
+    for group in ListOrganize.duplicateGroups(songs) {
+      let indices = group.compactMap { member in
+        songs.firstIndex(where: { key($0) == key(member) })
+      }
+      guard let keep = keepFirst ? indices.min() : indices.max() else { continue }
+      removeIndices.formUnion(indices.filter { $0 != keep })
+    }
+    guard !removeIndices.isEmpty else { return 0 }
+    playlists[listIndex].songs = songs.enumerated()
+      .filter { !removeIndices.contains($0.offset) }
+      .map(\.element)
+    save()
+    return removeIndices.count
+  }
+
+  /// 移动歌曲：源列表移除，目标列表按 addMusicLocationType（top/bottom）插入；
+  /// 目标已存在同曲时仅从源移除（对照 Android moveMusic）
+  func move(_ song: MusicInfo, from sourceID: String, to targetID: String, locationType: String = "top") {
+    guard sourceID != targetID,
+          let sourceIndex = index(of: sourceID),
+          let targetIndex = index(of: targetID),
+          let songIndex = playlists[sourceIndex].songs.firstIndex(where: { key($0) == key(song) }) else {
+      return
+    }
+    playlists[sourceIndex].songs.remove(at: songIndex)
+    if !playlists[targetIndex].songs.contains(where: { key($0) == key(song) }) {
+      if locationType == "bottom" {
+        playlists[targetIndex].songs.append(song)
+      } else {
+        playlists[targetIndex].songs.insert(song, at: 0)
+      }
+    }
+    save()
+  }
+
+  /// 调整歌曲位置（0 基下标，越界钳制）
+  func updatePosition(id: String, song: MusicInfo, toIndex: Int) {
+    guard let listIndex = index(of: id),
+          let songIndex = playlists[listIndex].songs.firstIndex(where: { key($0) == key(song) }) else {
+      return
+    }
+    var songs = playlists[listIndex].songs
+    let item = songs.remove(at: songIndex)
+    songs.insert(item, at: min(max(toIndex, 0), songs.count))
+    playlists[listIndex].songs = songs
+    save()
+  }
+
+  /// 用户列表排序，采用 SwiftUI move(fromOffsets:toOffset:) 约定（to 为移除前下标）
+  func reorderLists(from source: Int, to destination: Int) {
+    let users = userPlaylists
+    guard users.indices.contains(source),
+          destination >= 0, destination <= users.count,
+          source != destination else { return }
+    var reordered = users
+    let item = reordered.remove(at: source)
+    let target = destination > source ? destination - 1 : destination
+    reordered.insert(item, at: min(target, reordered.count))
+    var iterator = reordered.makeIterator()
+    playlists = playlists.map { playlist in
+      isUserPlaylist(playlist) ? (iterator.next() ?? playlist) : playlist
+    }
     save()
   }
 
@@ -172,8 +263,22 @@ final class UserLibraryStore: ObservableObject {
     if !playlists.contains(where: { $0.isLoved }) {
       playlists.insert(UserPlaylist(id: Self.loveID, name: "我的收藏", isLoved: true), at: 0)
     }
+    ensureDefaultList()
     recent = Array(remote.recent.prefix(recentLimit))
     save()
+  }
+
+  private func isUserPlaylist(_ playlist: UserPlaylist) -> Bool {
+    !playlist.isLoved && playlist.id != Self.defaultID
+  }
+
+  /// 保证 default 试听列表存在（紧随 love 之后；love 保持首位以兼容旧快照消费方）
+  private func ensureDefaultList() {
+    guard !playlists.contains(where: { $0.id == Self.defaultID }) else { return }
+    playlists.insert(
+      UserPlaylist(id: Self.defaultID, name: "试听列表"),
+      at: min(1, playlists.count)
+    )
   }
 
   private func contains(_ song: MusicInfo, in playlist: UserPlaylist) -> Bool {
@@ -211,6 +316,7 @@ final class UserLibraryStore: ObservableObject {
       data.playlists.insert(UserPlaylist(id: Self.loveID, name: "我的收藏", isLoved: true), at: 0)
     }
     playlists = data.playlists
+    ensureDefaultList()
     recent = data.recent
   }
 

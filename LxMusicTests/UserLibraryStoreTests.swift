@@ -195,4 +195,213 @@ final class UserLibraryStoreTests: XCTestCase {
     XCTAssertEqual(store.userPlaylists.map(\.id), ["remote"])
     XCTAssertTrue(store.playlists.contains(where: { $0.isLoved }))
   }
+
+  // MARK: - S4-T3 default 试听列表 / 排序 / 去重 / 移动 / 位置 / 列表排序
+
+  private func namedSong(_ id: String, name: String, source: String = "kw") -> MusicInfo {
+    MusicInfo(id: id, name: name, singer: "歌手", source: source)
+  }
+
+  func testStartsWithDefaultList() {
+    let store = UserLibraryStore(directory: directory)
+    let list = store.playlist(id: UserLibraryStore.defaultID)
+    XCTAssertEqual(list?.id, "default")
+    XCTAssertEqual(list?.name, "试听列表")
+    XCTAssertEqual(list?.songs.count, 0)
+    XCTAssertEqual(store.defaultList.id, UserLibraryStore.defaultID)
+    // default 不属于用户自建歌单
+    XCTAssertTrue(store.userPlaylists.isEmpty)
+    XCTAssertEqual(store.loveList.id, UserLibraryStore.loveID)
+  }
+
+  func testDefaultListCannotRenameOrDelete() {
+    let store = UserLibraryStore(directory: directory)
+    store.rename(UserLibraryStore.defaultID, to: "改名")
+    XCTAssertEqual(store.playlist(id: UserLibraryStore.defaultID)?.name, "试听列表")
+    store.delete(UserLibraryStore.defaultID)
+    XCTAssertNotNil(store.playlist(id: UserLibraryStore.defaultID))
+  }
+
+  func testDefaultListPersistsAcrossInstances() {
+    let first = UserLibraryStore(directory: directory)
+    first.add(song("1"), to: UserLibraryStore.defaultID)
+    let second = UserLibraryStore(directory: directory)
+    XCTAssertEqual(second.playlist(id: UserLibraryStore.defaultID)?.songs.map(\.id), ["1"])
+  }
+
+  func testSortListSortsAndPersists() {
+    let store = UserLibraryStore(directory: directory)
+    let playlist = store.createPlaylist(name: "排序")
+    store.add(namedSong("1", name: "b"), to: playlist.id)
+    store.add(namedSong("2", name: "a"), to: playlist.id)
+    store.add(namedSong("3", name: "c"), to: playlist.id)
+
+    store.sortList(id: playlist.id, field: .name, direction: .up)
+    XCTAssertEqual(store.playlist(id: playlist.id)?.songs.map(\.name), ["a", "b", "c"])
+
+    let reloaded = UserLibraryStore(directory: directory)
+    XCTAssertEqual(reloaded.playlist(id: playlist.id)?.songs.map(\.name), ["a", "b", "c"])
+
+    store.sortList(id: playlist.id, field: .name, direction: .down)
+    XCTAssertEqual(store.playlist(id: playlist.id)?.songs.map(\.name), ["c", "b", "a"])
+  }
+
+  func testSortListRandomKeepsAllSongs() {
+    let store = UserLibraryStore(directory: directory)
+    store.add(song("1"), to: UserLibraryStore.defaultID)
+    store.add(song("2"), to: UserLibraryStore.defaultID)
+    store.add(song("3"), to: UserLibraryStore.defaultID)
+    store.sortList(id: UserLibraryStore.defaultID, field: .name, direction: .random)
+    XCTAssertEqual(
+      Set(store.playlist(id: UserLibraryStore.defaultID)?.songs.map(\.id) ?? []),
+      ["1", "2", "3"]
+    )
+  }
+
+  func testDedupeKeepsFirstSongPerGroup() {
+    let store = UserLibraryStore(directory: directory)
+    let playlist = store.createPlaylist(name: "去重")
+    store.add(namedSong("d1", name: "晴天"), to: playlist.id)
+    store.add(namedSong("d2", name: "晴天 (Live)"), to: playlist.id)
+    store.add(namedSong("d3", name: "稻香"), to: playlist.id)
+
+    let removed = store.dedupe(id: playlist.id, keepFirst: true)
+    XCTAssertEqual(removed, 1)
+    XCTAssertEqual(store.playlist(id: playlist.id)?.songs.map(\.id), ["d1", "d3"])
+
+    let reloaded = UserLibraryStore(directory: directory)
+    XCTAssertEqual(reloaded.playlist(id: playlist.id)?.songs.map(\.id), ["d1", "d3"])
+  }
+
+  func testDedupeKeepLastSongPerGroup() {
+    let store = UserLibraryStore(directory: directory)
+    let playlist = store.createPlaylist(name: "去重")
+    store.add(namedSong("d1", name: "晴天"), to: playlist.id)
+    store.add(namedSong("d2", name: "晴天 (Live)"), to: playlist.id)
+    store.add(namedSong("d3", name: "稻香"), to: playlist.id)
+
+    let removed = store.dedupe(id: playlist.id, keepFirst: false)
+    XCTAssertEqual(removed, 1)
+    XCTAssertEqual(store.playlist(id: playlist.id)?.songs.map(\.id), ["d2", "d3"])
+  }
+
+  func testDedupeWithoutDuplicatesReturnsZero() {
+    let store = UserLibraryStore(directory: directory)
+    let playlist = store.createPlaylist(name: "无重复")
+    store.add(namedSong("d1", name: "晴天"), to: playlist.id)
+    store.add(namedSong("d2", name: "稻香"), to: playlist.id)
+    XCTAssertEqual(store.dedupe(id: playlist.id), 0)
+    XCTAssertEqual(store.playlist(id: playlist.id)?.songs.count, 2)
+  }
+
+  func testMoveSongInsertsAtTopByDefault() {
+    let store = UserLibraryStore(directory: directory)
+    let source = store.createPlaylist(name: "源")
+    let target = store.createPlaylist(name: "目标")
+    store.add(song("1"), to: source.id)
+    store.add(song("2"), to: source.id)
+    store.add(song("3"), to: target.id)
+
+    store.move(song("2"), from: source.id, to: target.id)
+    XCTAssertEqual(store.playlist(id: source.id)?.songs.map(\.id), ["1"])
+    XCTAssertEqual(store.playlist(id: target.id)?.songs.map(\.id), ["2", "3"])
+  }
+
+  func testMoveSongInsertsAtBottom() {
+    let store = UserLibraryStore(directory: directory)
+    let source = store.createPlaylist(name: "源")
+    let target = store.createPlaylist(name: "目标")
+    store.add(song("1"), to: source.id)
+    store.add(song("2"), to: source.id)
+    store.add(song("3"), to: target.id)
+
+    store.move(song("2"), from: source.id, to: target.id, locationType: "bottom")
+    XCTAssertEqual(store.playlist(id: source.id)?.songs.map(\.id), ["1"])
+    XCTAssertEqual(store.playlist(id: target.id)?.songs.map(\.id), ["3", "2"])
+  }
+
+  func testMoveSongExistingInTargetOnlyRemovesFromSource() {
+    let store = UserLibraryStore(directory: directory)
+    let source = store.createPlaylist(name: "源")
+    let target = store.createPlaylist(name: "目标")
+    store.add(song("1"), to: source.id)
+    store.add(song("2"), to: source.id)
+    store.add(song("2"), to: target.id)
+
+    store.move(song("2"), from: source.id, to: target.id)
+    XCTAssertEqual(store.playlist(id: source.id)?.songs.map(\.id), ["1"])
+    XCTAssertEqual(store.playlist(id: target.id)?.songs.map(\.id), ["2"])
+  }
+
+  /// updatePosition 使用 0 基下标
+  func testUpdatePositionUsesZeroBasedIndex() {
+    let store = UserLibraryStore(directory: directory)
+    let playlist = store.createPlaylist(name: "位置")
+    store.add(song("1"), to: playlist.id)
+    store.add(song("2"), to: playlist.id)
+    store.add(song("3"), to: playlist.id)
+
+    store.updatePosition(id: playlist.id, song: song("3"), toIndex: 0)
+    XCTAssertEqual(store.playlist(id: playlist.id)?.songs.map(\.id), ["3", "1", "2"])
+  }
+
+  func testUpdatePositionClampsOutOfRange() {
+    let store = UserLibraryStore(directory: directory)
+    let playlist = store.createPlaylist(name: "位置")
+    store.add(song("1"), to: playlist.id)
+    store.add(song("2"), to: playlist.id)
+    store.add(song("3"), to: playlist.id)
+
+    store.updatePosition(id: playlist.id, song: song("1"), toIndex: 99)
+    XCTAssertEqual(store.playlist(id: playlist.id)?.songs.map(\.id), ["2", "3", "1"])
+  }
+
+  /// reorderLists 采用 SwiftUI move(fromOffsets:toOffset:) 约定：to 为移除前的目标下标
+  func testReorderListsMovesUserPlaylists() {
+    let store = UserLibraryStore(directory: directory)
+    let a = store.createPlaylist(name: "A")
+    let b = store.createPlaylist(name: "B")
+    let c = store.createPlaylist(name: "C")
+    XCTAssertEqual(store.userPlaylists.map(\.id), [a.id, b.id, c.id])
+
+    store.reorderLists(from: 0, to: 3)
+    XCTAssertEqual(store.userPlaylists.map(\.id), [b.id, c.id, a.id])
+
+    store.reorderLists(from: 2, to: 0)
+    XCTAssertEqual(store.userPlaylists.map(\.id), [a.id, b.id, c.id])
+  }
+
+  func testReorderListsPersists() {
+    let store = UserLibraryStore(directory: directory)
+    let a = store.createPlaylist(name: "A")
+    let b = store.createPlaylist(name: "B")
+    store.reorderLists(from: 0, to: 2)
+
+    let reloaded = UserLibraryStore(directory: directory)
+    XCTAssertEqual(reloaded.userPlaylists.map(\.id), [b.id, a.id])
+  }
+
+  func testMergeUnionsDefaultList() {
+    let store = UserLibraryStore(directory: directory)
+    store.add(song("local"), to: UserLibraryStore.defaultID)
+
+    let remote = UserLibrarySnapshot(
+      playlists: [
+        UserPlaylist(id: UserLibraryStore.defaultID, name: "试听列表", songs: [song("local"), song("remote")])
+      ]
+    )
+    let added = store.merge(remote)
+    XCTAssertEqual(added.playlists, 0)
+    XCTAssertEqual(added.songs, 1)
+    XCTAssertEqual(store.defaultList.songs.map(\.id), ["local", "remote"])
+  }
+
+  func testReplaceEnsuresDefaultList() {
+    let store = UserLibraryStore(directory: directory)
+    store.replace(with: UserLibrarySnapshot(
+      playlists: [UserPlaylist(id: "remote", name: "远端", songs: [])]
+    ))
+    XCTAssertNotNil(store.playlist(id: UserLibraryStore.defaultID))
+    XCTAssertTrue(store.playlists.contains(where: { $0.isLoved }))
+  }
 }
