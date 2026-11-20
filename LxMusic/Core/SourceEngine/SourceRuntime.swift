@@ -177,6 +177,11 @@ final class SourceRuntime {
     }
     context.setObject(setTimeout, forKeyedSubscript: "__lx_native_call__set_timeout" as NSString)
 
+    Self.installUtilsBridges(in: context)
+  }
+
+  /// 纯 utils 原生桥（无实例依赖），生产与测试共用。
+  static func installUtilsBridges(in context: JSContext) {
     let str2b64: @convention(block) (String) -> String = { CryptoPrimitives.base64Encode($0) }
     context.setObject(str2b64, forKeyedSubscript: "__lx_native_call__utils_str2b64" as NSString)
 
@@ -195,6 +200,42 @@ final class SourceRuntime {
       RSACipher.encrypt(dataB64: data, publicKeyBase64DER: key, padding: padding)
     }
     context.setObject(rsa, forKeyedSubscript: "__lx_native_call__utils_rsa_encrypt" as NSString)
+
+    let zlibInflate: @convention(block) (String) -> String = { base64 in
+      guard let data = CryptoPrimitives.base64Decode(base64),
+            let output = try? ZlibBridge.inflate(data) else { return "" }
+      return output.base64EncodedString()
+    }
+    context.setObject(zlibInflate, forKeyedSubscript: "__lx_native_call__utils_zlib_inflate" as NSString)
+
+    let zlibDeflate: @convention(block) (String) -> String = { base64 in
+      guard let data = CryptoPrimitives.base64Decode(base64),
+            let output = try? ZlibBridge.deflate(data) else { return "" }
+      return output.base64EncodedString()
+    }
+    context.setObject(zlibDeflate, forKeyedSubscript: "__lx_native_call__utils_zlib_deflate" as NSString)
+  }
+
+  /// 测试入口：加载 preload + 注入全部原生桥，暴露 globalThis.utils = lx.utils。
+  static func makeUtilsTestContext() -> JSContext {
+    let context = JSContext()!
+    installUtilsBridges(in: context)
+    let noopCall: @convention(block) (String, String, String) -> Void = { _, _, _ in }
+    context.setObject(noopCall, forKeyedSubscript: "__lx_native_call__" as NSString)
+    let noopTimeout: @convention(block) (Double, Double) -> Void = { _, _ in }
+    context.setObject(noopTimeout, forKeyedSubscript: "__lx_native_call__set_timeout" as NSString)
+    context.evaluateScript(
+      "globalThis.console = { log: function(){}, warn: function(){}, error: function(){}, info: function(){}, debug: function(){} };"
+    )
+    if let url = Bundle.main.url(forResource: "user-api-preload", withExtension: "js"),
+       let preload = try? String(contentsOf: url, encoding: .utf8) {
+      context.evaluateScript(preload)
+      context.objectForKeyedSubscript("lx_setup")?.call(withArguments: [
+        "utils-test-key", "utils-test", "Utils Test", "", "0.0.0", "", "", "",
+      ])
+      context.evaluateScript("var utils = lx.utils")
+    }
+    return context
   }
 
   private func callJS(action: String, data: String?, argument: Double? = nil) {

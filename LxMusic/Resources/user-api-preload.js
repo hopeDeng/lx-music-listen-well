@@ -15,6 +15,8 @@ globalThis.lx_setup = (key, id, name, description, version, author, homepage, ra
     '__lx_native_call__utils_str2md5',
     '__lx_native_call__utils_aes_encrypt',
     '__lx_native_call__utils_rsa_encrypt',
+    '__lx_native_call__utils_zlib_inflate',
+    '__lx_native_call__utils_zlib_deflate',
   ]
   const nativeFuncs = {}
   for (const name of nativeFuncNames) {
@@ -123,6 +125,22 @@ globalThis.lx_setup = (key, id, name, description, version, author, homepage, ra
       }
     }
     return bytes
+  }
+  // 将字节数组编码为 Base64（二进制安全，供 zlib 桥使用；
+  // bufToString('base64') 走 bytesToString→str2b64 的 UTF-8 路径，与 Android 一致但对任意二进制有损）
+  function bytesToBase64(bytes) {
+    const chars = 'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/'
+    let result = ''
+    for (let i = 0; i < bytes.length; i += 3) {
+      const b1 = bytes[i]
+      const b2 = i + 1 < bytes.length ? bytes[i + 1] : null
+      const b3 = i + 2 < bytes.length ? bytes[i + 2] : null
+      result += chars[b1 >> 2]
+      result += chars[((b1 & 3) << 4) | ((b2 == null ? 0 : b2) >> 4)]
+      result += b2 == null ? '=' : chars[((b2 & 15) << 2) | ((b3 == null ? 0 : b3) >> 6)]
+      result += b3 == null ? '=' : chars[b3 & 63]
+    }
+    return result
   }
 
   const NATIVE_EVENTS_NAMES = {
@@ -423,24 +441,19 @@ globalThis.lx_setup = (key, id, name, description, version, author, homepage, ra
         }
       },
     },
-    // zlib: {
-    //   inflate(buf) {
-    //     return new Promise((resolve, reject) => {
-    //       zlib.inflate(buf, (err, data) => {
-    //         if (err) reject(new Error(err.message))
-    //         else resolve(data)
-    //       })
-    //     })
-    //   },
-    //   deflate(data) {
-    //     return new Promise((resolve, reject) => {
-    //       zlib.deflate(data, (err, buf) => {
-    //         if (err) reject(new Error(err.message))
-    //         else resolve(buf)
-    //       })
-    //     })
-    //   },
-    // }),
+    // Android 原版 zlib 被注释（依赖 node zlib）；iOS 接原生桥补齐，兼容桌面脚本。
+    zlib: {
+      inflate(buf) {
+        const result = nativeFuncs.utils_zlib_inflate(bytesToBase64(buf))
+        if (!result) throw new Error('inflate failed')
+        return utils.buffer.from(result, 'base64')
+      },
+      deflate(buf) {
+        const result = nativeFuncs.utils_zlib_deflate(bytesToBase64(buf))
+        if (!result) throw new Error('deflate failed')
+        return utils.buffer.from(result, 'base64')
+      },
+    },
   }
 
   globalThis.lx = {
