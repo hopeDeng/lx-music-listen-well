@@ -17,6 +17,18 @@ final class PlayerEngine: NSObject, ObservableObject {
   var onNext: (() -> Void)?
   var onPrevious: (() -> Void)?
 
+  /// 倍速（对照 Android player.playbackRate）。播放中修改立即生效；
+  /// 起播用 player.rate = rate 而非 play()（AVPlayer.play() 会重置 rate=1）。
+  var rate: Float = 1 {
+    didSet {
+      if state.isPlaying { player.rate = rate }
+    }
+  }
+  /// 音量 0...1（对照 Android player.volume）。
+  var volume: Float = 1 {
+    didSet { player.volume = volume }
+  }
+
   private let player = AVPlayer()
   private let nowPlaying = NowPlayingController()
   private var timeObserver: Any?
@@ -60,14 +72,14 @@ final class PlayerEngine: NSObject, ObservableObject {
     errorMessage = nil
     let item = AVPlayerItem(url: url)
     player.replaceCurrentItem(with: item)
-    player.play()
+    player.rate = rate
     state.isPlaying = true
     nowPlaying.update(title: music.name, artist: music.singer, duration: 0)
   }
 
   func play() {
     guard player.currentItem != nil else { return }
-    player.play()
+    player.rate = rate
     state.isPlaying = true
   }
 

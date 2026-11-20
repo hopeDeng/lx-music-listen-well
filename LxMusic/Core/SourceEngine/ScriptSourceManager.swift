@@ -16,7 +16,9 @@ final class ScriptSourceManager: ObservableObject {
 
   static let apiURLKey = "source.apiURL"
   static let apiKeyKey = "source.apiKey"
-  static let qualityKey = "playback.quality"
+  static let qualityKey = "player.playQuality"
+  /// S5 之前的旧键，init 时迁移一次后删除。
+  static let legacyQualityKey = "playback.quality"
   static let bundledScriptID = "bundled-default"
 
   private let scriptStore: ScriptStore
@@ -39,6 +41,12 @@ final class ScriptSourceManager: ObservableObject {
     self.preloadScript = preloadScript
     self.bundledScript = bundledScript
     self.defaults = defaults
+    if let legacy = defaults.string(forKey: Self.legacyQualityKey) {
+      if defaults.string(forKey: Self.qualityKey) == nil {
+        defaults.set(legacy, forKey: Self.qualityKey)
+      }
+      defaults.removeObject(forKey: Self.legacyQualityKey)
+    }
   }
 
   var apiURL: String {
@@ -49,16 +57,18 @@ final class ScriptSourceManager: ObservableObject {
     defaults.string(forKey: Self.apiKeyKey) ?? ""
   }
 
+  /// 原始设置值（可能为兼容旧版的 "auto"），默认 Android player.playQuality="128k"。
   var preferredQuality: String {
-    defaults.string(forKey: Self.qualityKey) ?? "auto"
+    defaults.string(forKey: Self.qualityKey) ?? "128k"
+  }
+
+  /// 解析用所选档："auto" 兼容视作 flac24bit 起降级。
+  private var selectedQuality: String {
+    preferredQuality == "auto" ? "flac24bit" : preferredQuality
   }
 
   func updateQuality(_ value: String) {
-    if value == "auto" {
-      defaults.removeObject(forKey: Self.qualityKey)
-    } else {
-      defaults.set(value, forKey: Self.qualityKey)
-    }
+    defaults.set(value, forKey: Self.qualityKey)
   }
 
   func updateServerOverride(apiURL: String, apiKey: String) {
@@ -183,52 +193,39 @@ final class ScriptSourceManager: ObservableObject {
   func quality(for source: String) -> String? {
     for loaded in loadedSources {
       guard let qualities = loaded.info.sources[source]?.qualitys else { continue }
-      if let quality = Self.selectQuality(
-        supported: qualities,
-        available: nil,
-        preferred: preferredQuality
-      ) {
-        return quality
-      }
+      return QualityResolver.resolve(selected: selectedQuality, song: nil, source: qualities)
     }
     return nil
   }
 
   func quality(for song: MusicInfo) -> String? {
-    let available = song.meta["_qualitys"]?.objectValue
-      ?? song.meta["_types"]?.objectValue
+    let available = Self.songQualities(song)
     for loaded in loadedSources {
       guard let qualities = loaded.info.sources[song.source]?.qualitys else { continue }
-      if let quality = Self.selectQuality(
-        supported: qualities,
-        available: available,
-        preferred: preferredQuality
-      ) {
-        return quality
-      }
+      return QualityResolver.resolve(selected: selectedQuality, song: available, source: qualities)
     }
     return nil
   }
 
-  static let qualityOrder = ["320k", "flac", "flac24bit", "128k"]
-
-  static func selectQuality(
-    supported: [String],
-    available: [String: JSONValue]?,
-    preferred: String = "auto"
-  ) -> String? {
-    guard !supported.isEmpty else { return nil }
-    let usable: [String]
-    if let available {
-      usable = supported.filter { available[$0] != nil }
-    } else {
-      usable = supported
+  /// 歌曲支持档：meta._qualitys 键即支持档；兼容旧 _types
+  /// （flac24bit→flac24bit、flac/ape→flac、320k→320k、128k→128k，对照 LxQualityBadge.from）。
+  static func songQualities(_ song: MusicInfo) -> [String]? {
+    if let qualitys = song.meta["_qualitys"]?.objectValue {
+      return Array(qualitys.keys)
     }
-    guard !usable.isEmpty else { return nil }
-    if preferred != "auto", usable.contains(preferred) {
-      return preferred
+    if let types = song.meta["_types"]?.objectValue {
+      let mapped = types.keys.compactMap { type -> String? in
+        switch type {
+        case "flac24bit": return "flac24bit"
+        case "flac", "ape": return "flac"
+        case "320k": return "320k"
+        case "128k": return "128k"
+        default: return nil
+        }
+      }
+      return Array(Set(mapped))
     }
-    return qualityOrder.first { usable.contains($0) } ?? usable[0]
+    return nil
   }
 
   func rawLyric(for song: MusicInfo) async throws -> LyricPayload {
@@ -259,8 +256,7 @@ final class ScriptSourceManager: ObservableObject {
     guard !loadedSources.isEmpty else {
       throw SourceRuntimeError.initFailed("音源尚未加载")
     }
-    let available = song.meta["_qualitys"]?.objectValue
-      ?? song.meta["_types"]?.objectValue
+    let available = Self.songQualities(song)
     var sourceKnown = false
     var attempted = false
     var lastError: Error?
@@ -268,13 +264,11 @@ final class ScriptSourceManager: ObservableObject {
       guard let source = loaded.info.sources[song.source] else { continue }
       sourceKnown = true
       guard source.actions.contains("musicUrl") else { continue }
-      guard let quality = Self.selectQuality(
-        supported: source.qualitys,
-        available: available,
-        preferred: preferredQuality
-      ) else {
-        continue
-      }
+      let quality = QualityResolver.resolve(
+        selected: selectedQuality,
+        song: available,
+        source: source.qualitys
+      )
       attempted = true
       do {
         return try await loaded.runtime.musicURL(

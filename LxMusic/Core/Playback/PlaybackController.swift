@@ -7,6 +7,8 @@ protocol AudioPlaying: AnyObject {
   var errorMessage: String? { get }
   var onNext: (() -> Void)? { get set }
   var onPrevious: (() -> Void)? { get set }
+  var rate: Float { get set }
+  var volume: Float { get set }
 
   func play(_ music: MusicInfo, url: URL)
   func play()
@@ -52,10 +54,38 @@ final class PlaybackController: ObservableObject {
       defaults.set(lyricOffset, forKey: Self.lyricOffsetKey)
     }
   }
+  /// 倍速 0.6...2.0（对照 Android SettingPlaybackRate 60-200），写设置并同步引擎。
+  @Published var playbackRate: Double {
+    didSet {
+      let clamped = min(max(playbackRate, Self.playbackRateRange.lowerBound), Self.playbackRateRange.upperBound)
+      if clamped != playbackRate {
+        playbackRate = clamped
+        return
+      }
+      defaults.set(playbackRate, forKey: Self.playbackRateKey)
+      player.rate = Float(playbackRate)
+    }
+  }
+  /// 音量 0...1（对照 Android SettingPopup Volume 0-100），写设置并同步引擎。
+  @Published var volume: Double {
+    didSet {
+      let clamped = min(max(volume, Self.volumeRange.lowerBound), Self.volumeRange.upperBound)
+      if clamped != volume {
+        volume = clamped
+        return
+      }
+      defaults.set(volume, forKey: Self.volumeKey)
+      player.volume = Float(volume)
+    }
+  }
 
   static let lyricOffsetKey = "playback.lyricOffset"
   static let lyricOffsetRange: ClosedRange<TimeInterval> = -5...5
   static let playModeKey = "player.togglePlayMethod"
+  static let playbackRateKey = "player.playbackRate"
+  static let playbackRateRange: ClosedRange<Double> = 0.6...2.0
+  static let volumeKey = "player.volume"
+  static let volumeRange: ClosedRange<Double> = 0...1
 
   /// 随机模式已播历史（去重 append，不持久化；对照 Android store/player playedList）。
   private(set) var playedList: [Int] = []
@@ -83,6 +113,12 @@ final class PlaybackController: ObservableObject {
     lyricOffset = min(max(stored, Self.lyricOffsetRange.lowerBound), Self.lyricOffsetRange.upperBound)
     let storedMode = defaults.string(forKey: Self.playModeKey) ?? PlayMode.listLoop.rawValue
     playMode = PlayMode(rawValue: storedMode) ?? .listLoop
+    let storedRate = defaults.object(forKey: Self.playbackRateKey) == nil ? 1 : defaults.double(forKey: Self.playbackRateKey)
+    playbackRate = min(max(storedRate, Self.playbackRateRange.lowerBound), Self.playbackRateRange.upperBound)
+    let storedVolume = defaults.object(forKey: Self.volumeKey) == nil ? 1 : defaults.double(forKey: Self.volumeKey)
+    volume = min(max(storedVolume, Self.volumeRange.lowerBound), Self.volumeRange.upperBound)
+    player.rate = Float(playbackRate)
+    player.volume = Float(volume)
     player.onNext = { [weak self] in self?.playNext(manual: false) }
     player.onPrevious = { [weak self] in self?.playPrevious() }
   }

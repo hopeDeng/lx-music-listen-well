@@ -10,6 +10,8 @@ private final class FakePlayer: AudioPlaying {
   var onPrevious: (() -> Void)?
   var played: [(MusicInfo, URL)] = []
   var pauseCount = 0
+  var rate: Float = 1
+  var volume: Float = 1
 
   func play(_ music: MusicInfo, url: URL) {
     current = music
@@ -550,5 +552,79 @@ final class PlaybackControllerTests: XCTestCase {
     await waitUntil { player.played.count == 4 }
     XCTAssertEqual(controller.currentIndex, 3)
     XCTAssertEqual(player.played.last?.0.id, "d")
+  }
+
+  // MARK: - S5-T2 倍速/音量
+
+  func testPlaybackRateDefaultsToOneAndPersists() {
+    let suite = "PlaybackControllerTests.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+
+    let player = FakePlayer()
+    let controller = PlaybackController(player: player, sources: FakeSource(), defaults: defaults)
+    XCTAssertEqual(controller.playbackRate, 1)
+    XCTAssertEqual(player.rate, 1)
+
+    controller.playbackRate = 1.5
+    XCTAssertEqual(defaults.double(forKey: "player.playbackRate"), 1.5)
+    XCTAssertEqual(player.rate, 1.5)
+
+    let reloaded = PlaybackController(player: FakePlayer(), sources: FakeSource(), defaults: defaults)
+    XCTAssertEqual(reloaded.playbackRate, 1.5)
+  }
+
+  func testPlaybackRateClampsAndSyncsEngine() {
+    let player = FakePlayer()
+    let controller = PlaybackController(player: player, sources: FakeSource(), defaults: freshDefaults())
+
+    controller.playbackRate = 5
+    XCTAssertEqual(controller.playbackRate, 2)
+    XCTAssertEqual(player.rate, 2)
+
+    controller.playbackRate = 0.1
+    XCTAssertEqual(controller.playbackRate, 0.6)
+    XCTAssertEqual(player.rate, Float(0.6), accuracy: 0.0001)
+  }
+
+  func testVolumeDefaultsToOneClampsAndPersists() {
+    let suite = "PlaybackControllerTests.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+
+    let player = FakePlayer()
+    let controller = PlaybackController(player: player, sources: FakeSource(), defaults: defaults)
+    XCTAssertEqual(controller.volume, 1)
+    XCTAssertEqual(player.volume, 1)
+
+    controller.volume = 0.4
+    XCTAssertEqual(defaults.double(forKey: "player.volume"), 0.4)
+    XCTAssertEqual(player.volume, Float(0.4), accuracy: 0.0001)
+
+    controller.volume = 2
+    XCTAssertEqual(controller.volume, 1)
+    XCTAssertEqual(player.volume, 1)
+
+    controller.volume = -1
+    XCTAssertEqual(controller.volume, 0)
+    XCTAssertEqual(player.volume, 0)
+
+    let reloaded = PlaybackController(player: FakePlayer(), sources: FakeSource(), defaults: defaults)
+    XCTAssertEqual(reloaded.volume, 0)
+  }
+
+  func testStoredRateAndVolumeClampedAndAppliedOnInit() {
+    let suite = "PlaybackControllerTests.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.set(9.0, forKey: "player.playbackRate")
+    defaults.set(0.3, forKey: "player.volume")
+
+    let player = FakePlayer()
+    let controller = PlaybackController(player: player, sources: FakeSource(), defaults: defaults)
+    XCTAssertEqual(controller.playbackRate, 2)
+    XCTAssertEqual(controller.volume, 0.3)
+    XCTAssertEqual(player.rate, 2)
+    XCTAssertEqual(player.volume, Float(0.3), accuracy: 0.0001)
   }
 }

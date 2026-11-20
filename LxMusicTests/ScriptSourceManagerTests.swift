@@ -24,7 +24,9 @@ final class ScriptSourceManagerTests: XCTestCase {
   })
   """
 
-  private func makeManager() throws -> ScriptSourceManager {
+  private func makeManager(
+    defaults: UserDefaults = UserDefaults(suiteName: "ScriptSourceManagerTests.\(UUID().uuidString)")!
+  ) throws -> ScriptSourceManager {
     let directory = FileManager.default.temporaryDirectory
       .appendingPathComponent(UUID().uuidString, isDirectory: true)
     let store = ScriptStore(directory: directory)
@@ -33,7 +35,8 @@ final class ScriptSourceManagerTests: XCTestCase {
       scriptStore: store,
       httpClient: HTTPClient(),
       preloadScript: preload,
-      bundledScript: nil
+      bundledScript: nil,
+      defaults: defaults
     )
   }
 
@@ -44,11 +47,13 @@ final class ScriptSourceManagerTests: XCTestCase {
     XCTAssertEqual(manager.scriptName, "测试音源")
     XCTAssertTrue(manager.supports("kw"))
     XCTAssertFalse(manager.supports("tx"))
-    XCTAssertEqual(manager.quality(for: "kw"), "320k")
+    XCTAssertEqual(manager.quality(for: "kw"), "128k") // Android 默认 player.playQuality=128k
   }
 
-  func testQualityUsesSongAvailableQuality() async throws {
-    let manager = try makeManager()
+  func testQualityRespectsSelectedSetting() async throws {
+    let defaults = UserDefaults(suiteName: UUID().uuidString)!
+    defaults.set("flac", forKey: "player.playQuality")
+    let manager = try makeManager(defaults: defaults)
     await manager.loadScript()
     let song = MusicInfo(
       id: "1", name: "song", singer: "artist", source: "kw",
@@ -60,8 +65,10 @@ final class ScriptSourceManagerTests: XCTestCase {
     XCTAssertEqual(manager.quality(for: song), "flac")
   }
 
-  func testQualityPrefers320kWhenAvailable() async throws {
-    let manager = try makeManager()
+  func testQualityPrefers320kWhenSelected() async throws {
+    let defaults = UserDefaults(suiteName: UUID().uuidString)!
+    defaults.set("320k", forKey: "player.playQuality")
+    let manager = try makeManager(defaults: defaults)
     await manager.loadScript()
     let song = MusicInfo(
       id: "1", name: "song", singer: "artist", source: "kw",
@@ -76,7 +83,22 @@ final class ScriptSourceManagerTests: XCTestCase {
     XCTAssertEqual(manager.quality(for: song), "320k")
   }
 
-  func testQualityNilWhenSongHasNoSupportedQuality() async throws {
+  func testQualityDowngradesWhenSongLacksSelected() async throws {
+    let defaults = UserDefaults(suiteName: UUID().uuidString)!
+    defaults.set("flac", forKey: "player.playQuality")
+    let manager = try makeManager(defaults: defaults)
+    await manager.loadScript()
+    let song = MusicInfo(
+      id: "1", name: "song", singer: "artist", source: "kw",
+      meta: [
+        "songmid": .string("1"),
+        "_qualitys": .object(["320k": .object([:])]),
+      ]
+    )
+    XCTAssertEqual(manager.quality(for: song), "320k")
+  }
+
+  func testQualityFallsBackTo128kWhenSongLacksChainQualities() async throws {
     let manager = try makeManager()
     await manager.loadScript()
     let song = MusicInfo(
@@ -86,36 +108,55 @@ final class ScriptSourceManagerTests: XCTestCase {
         "_qualitys": .object(["ape": .object([:])]),
       ]
     )
-    XCTAssertNil(manager.quality(for: song))
+    XCTAssertEqual(manager.quality(for: song), "128k")
   }
 
   func testQualityFallsBackWithoutSongQualityInfo() async throws {
     let manager = try makeManager()
     await manager.loadScript()
     let song = MusicInfo(id: "1", name: "song", singer: "artist", source: "kw")
+    XCTAssertEqual(manager.quality(for: song), "128k")
+  }
+
+  func testAutoTreatedAsFlac24bitStart() async throws {
+    let manager = try makeManager()
+    await manager.loadScript()
+    manager.updateQuality("auto")
+    XCTAssertEqual(manager.quality(for: "kw"), "flac24bit")
+    let song = MusicInfo(
+      id: "1", name: "song", singer: "artist", source: "kw",
+      meta: ["_qualitys": .object(["320k": .object([:])])]
+    )
     XCTAssertEqual(manager.quality(for: song), "320k")
   }
 
-  func testSelectQualityHonorsPreference() {
-    XCTAssertEqual(
-      ScriptSourceManager.selectQuality(
-        supported: ["128k", "320k", "flac"],
-        available: nil,
-        preferred: "flac"
-      ),
-      "flac"
-    )
+  func testLegacyQualityKeyMigratedOnce() throws {
+    let suite = "ScriptSourceManagerTests.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suite)!
+    defer { defaults.removePersistentDomain(forName: suite) }
+    defaults.set("flac", forKey: "playback.quality")
+
+    let manager = try makeManager(defaults: defaults)
+    XCTAssertEqual(manager.preferredQuality, "flac")
+    XCTAssertEqual(defaults.string(forKey: "player.playQuality"), "flac")
+    XCTAssertNil(defaults.object(forKey: "playback.quality"))
   }
 
-  func testSelectQualityFallsBackWhenPreferenceUnavailable() {
-    XCTAssertEqual(
-      ScriptSourceManager.selectQuality(
-        supported: ["128k", "320k"],
-        available: nil,
-        preferred: "flac"
-      ),
-      "320k"
+  func testTypesCompatMapsApeToFlac() async throws {
+    let defaults = UserDefaults(suiteName: UUID().uuidString)!
+    defaults.set("flac", forKey: "player.playQuality")
+    let manager = try makeManager(defaults: defaults)
+    await manager.loadScript()
+    let song = MusicInfo(
+      id: "1", name: "song", singer: "artist", source: "kw",
+      meta: [
+        "_types": .object([
+          "ape": .object(["size": .string("30M")]),
+          "320k": .object(["size": .string("8M")]),
+        ]),
+      ]
     )
+    XCTAssertEqual(manager.quality(for: song), "flac")
   }
 
   func testQualityNilForUnsupportedSource() async throws {
@@ -136,8 +177,26 @@ final class ScriptSourceManagerTests: XCTestCase {
     XCTAssertEqual(url.absoluteString, "https://cdn.example.com/song.mp3")
   }
 
-  func testMusicURLFailsWhenNoQualityAvailable() async throws {
-    let manager = try makeManager()
+  func testMusicURLRequestsDowngradedQuality() async throws {
+    let defaults = UserDefaults(suiteName: UUID().uuidString)!
+    defaults.set("flac", forKey: "player.playQuality")
+    let fixture = try makeStoreWithScripts([("音质回声", qualityEchoScript)])
+    let manager = makeManager(store: fixture.store, defaults: defaults)
+    await manager.loadScript()
+    let song = MusicInfo(
+      id: "1", name: "song", singer: "artist", source: "kw",
+      meta: [
+        "songmid": .string("1"),
+        "_qualitys": .object(["320k": .object([:])]),
+      ]
+    )
+    let url = try await manager.musicURL(for: song)
+    XCTAssertEqual(url.absoluteString, "https://cdn.example.com/320k.mp3")
+  }
+
+  func testMusicURLFallsBackTo128kWhenSongLacksChainQualities() async throws {
+    let fixture = try makeStoreWithScripts([("音质回声", qualityEchoScript)])
+    let manager = makeManager(store: fixture.store)
     await manager.loadScript()
     let song = MusicInfo(
       id: "1", name: "song", singer: "artist", source: "kw",
@@ -146,12 +205,8 @@ final class ScriptSourceManagerTests: XCTestCase {
         "_qualitys": .object(["ape": .object([:])]),
       ]
     )
-    do {
-      _ = try await manager.musicURL(for: song)
-      XCTFail("expected failure")
-    } catch {
-      XCTAssertEqual(error as? SourceRuntimeError, .qualityUnavailable)
-    }
+    let url = try await manager.musicURL(for: song)
+    XCTAssertEqual(url.absoluteString, "https://cdn.example.com/128k.mp3")
   }
 
   func testMusicURLBeforeLoadFails() async throws {
@@ -274,13 +329,33 @@ final class ScriptSourceManagerTests: XCTestCase {
     return (store, metas, directory)
   }
 
-  private func makeManager(store: ScriptStore) -> ScriptSourceManager {
+  private func makeManager(
+    store: ScriptStore,
+    defaults: UserDefaults = UserDefaults(suiteName: "ScriptSourceManagerTests.\(UUID().uuidString)")!
+  ) -> ScriptSourceManager {
     ScriptSourceManager(
       scriptStore: store,
       httpClient: HTTPClient(),
       preloadScript: preload,
       bundledScript: nil,
-      defaults: UserDefaults(suiteName: UUID().uuidString)!
+      defaults: defaults
     )
+  }
+
+  /// 请求 URL 回显所请求音质（info.type），用于断言降级链结果。
+  private var qualityEchoScript: String {
+    """
+    // @name 音质回声
+    const { EVENT_NAMES, on, send } = globalThis.lx
+    on(EVENT_NAMES.request, async ({ action, info }) => {
+      if (action !== 'musicUrl') throw new Error('unsupported action')
+      return 'https://cdn.example.com/' + info.type + '.mp3'
+    })
+    send(EVENT_NAMES.inited, {
+      sources: {
+        kw: { type: 'music', actions: ['musicUrl'], qualitys: ['128k', '320k', 'flac', 'flac24bit'] }
+      }
+    })
+    """
   }
 }
