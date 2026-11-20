@@ -91,3 +91,41 @@
 - 下载与离线播放。
 - 主题切换（浅色/深色/跟随系统）。
 - 本地音乐导入。
+
+---
+
+# 复刻 lx-music-mobile（2026-11-20 起）
+
+设计：`docs/superpowers/specs/2026-11-20-lx-mobile-replication-design.md`。
+裁定：保留 Core（JSC musicSdk 管线/播放/歌词/Store），重写 Features/DesignSystem 逐屏复刻 Android v1.9.2。
+
+## 复刻 Sprint 1（地基，已完成）
+
+计划：`2026-11-20-sprint1-foundation.md`。
+
+- [x] iOS 部署目标升 16.0。
+- [x] 主题移植：`Tools/theme-export/export.mjs` → `Resources/themes.json`（16 主题×232 token）；`LxThemeModel` 复刻 buildActiveThemeColors（rgb/rgba/hex/var 解析+语义派生），5 单测。
+- [x] i18n 移植：`Resources/lang/{zh-cn,zh-tw,en-us}.json`（folder reference 保留子目录）+ `LxI18n` 插值，4 单测。
+- [x] 全量设置模型 `LxSettings`：53 个非 desktopLyric 键逐键对齐 defaultSetting.ts + 新年皮肤逻辑，3 单测。
+- [x] `LxThemeManager` 装配进环境；旧静态 `LxTheme` 桥接活动主题（nonisolated 快照+green 兜底）。
+- [x] 导航壳 `Navigation/{DrawerTabShell,DrawerMenu,LxPlayerBar}`：抽屉（左/右可设）+5Tab 横向分页+底部 PlayerBar（进度 seek）；记住上次 Tab；下线发现页/账号入口。
+- 全量 216 测试通过；模拟器多截图验证（壳/抽屉左右/PlayerBar/seek/PlayDetail/队列）；unsigned IPA 2.3M。
+- 提交：33431ae、be3e752、8e79863、f24ac41、6bab26e、dd2eb98、8c2c0f7。
+
+### 回顾
+- 主题/i18n/设置用「脚本导出 JSON + Swift 复刻派生逻辑」移植，保真且可维护。
+- 旧 LxTheme 静态 API 桥接活动主题，使现有视图零改动继续编译，平滑迁移。
+- S1 各 Tab 暂映射旧视图，S2–S6 逐屏替换为复刻版。
+
+## 复刻后续 Sprint（各自单独成计划）
+- S2 搜索+OnlineList 通用列表（徽章/多选/歌曲菜单）。
+- S3 歌单广场+SonglistDetail+排行榜。
+- S4 我的列表（列表管理/换源/多选/.lxmc 导入导出）。
+- S5 播放详情+播放核心（5 模式/音质降级链/playedList/定时/倍速）。
+- S6 设置全量 10 分组+user-api 兼容补齐（pic/buffer/zlib/randomBytes/AES解密）。
+- S7 评论/lx 同步客户端/备份恢复/不喜欢规则/Pact/Version Modal/收尾。
+
+## 复刻 Polish Backlog
+- 应用显示名「动听音悦」→「洛雪音乐」（对齐 Android 品牌）。
+- 横屏双布局（Android 有 Vertical/Horizontal 两套）。
+- 抽屉头部品牌图标/文案对齐 Android。
