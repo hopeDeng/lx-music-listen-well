@@ -159,3 +159,26 @@
 - 联想仅 kw 源支持（对齐 Android TipList，非缺陷）。
 - 歌单 all 聚合仅首页（loadMoreSongLists 对 all 不分页，对齐 Android 待复核）。
 - [x] 修复上述缺陷 1/2/3（S2-T5 完成，含多选真实交互截图补验 /tmp/s2-fix-*.png）。
+
+## 复刻 Sprint 3（歌单+排行榜，已完成）
+
+计划：`2026-11-20-sprint3-songlist-leaderboard.md`。
+
+- [x] T1 歌单广场重建：`SongListCategoryView/ViewModel` + `SongListTagDrawer/SongListCardGrid/OpenSongListSheet`。顶栏 38 高 SortTab（kw new/hot 下划线选中）+当前分类按钮+打开歌单 sheet（ID/链接解析 push 详情）+音源 Menu；分类抽屉宽 80% 上限 560 分组流式胶囊；网格自适应列（110+20 最少 2 上限 10）正方形封面圆角 4+2 行名字 12 号+末尾补白+分页 footer 三态+下拉刷新。
+- [x] T2 歌单详情重建：`SongListDetailView/ViewModel` 头部随列表滚动（70×70 封面+播放量黑半透明白字 12 覆盖+歌单名 14+简介 13 灰 4 行，无作者）；ActionBar 三等宽「收藏歌单/播放全部/返回」（未加载完成前两个无效）；收藏整单拉全量 createPlaylist+add 记 source/sourceListId（重复收藏确认更新）；播放全部播已加载列表；歌曲列表复用 OnlineListView。搜索页歌单网格 push 同建视图（S2 遗留「暂推旧详情」随之消解）。
+- [x] T3 排行榜重建：`LeaderboardView/ViewModel` + `BoardsDrawer`。顶栏音源 Menu+当前榜单名按钮；默认 kw/kw__16 热歌榜、持久化 `@leaderboard_setting`、切源自动选首榜；抽屉宽 82% 上限 200 纯文字行 14 号、选中 chevron+高亮、长按 Menu 播放/收藏（收藏记 sourceListId=board__{id}）；歌曲列表复用 OnlineListView。旧 BoardDetailView 保留不再接入。
+- [x] T4 接入壳+收尾：DrawerTabShell 歌单 Tab→SongListCategoryView(service:source:playback:)、排行榜 Tab→LeaderboardView(viewModel:playback:)，与重建 init 签名天然匹配零改壳；library/theme/i18n/settings 环境由 App 根注入，卡片/打开歌单→详情 push 链路端到端接通。
+- 全量 236 测试通过（S2 231 + S3 新增 5）；unsigned IPA 2.5M（DongTingYinYue-unsigned.ipa）。
+- 截图（iPhone 16 Pro 模拟器，均真实 kw 网络数据）：/tmp/s3-plaza.png（广场 3 列网格+最新/最热 tab+默认/打开/小蜗音乐顶栏）、/tmp/s3-tag.png（分类抽屉：默认选中+专区/主题/心情/场景分组胶囊）、/tmp/s3-detail.png（点卡片 push 详情：70 封面+「141万」播放量条+收藏歌单/播放全部/返回 ActionBar+歌曲列表）、/tmp/s3-board2.png（排行榜顶栏小蜗音乐+热歌榜+真实歌曲列表）、/tmp/s3-board-drawer2.png（榜单抽屉：热歌榜 chevron 选中高亮+20 余榜单纯文字行）。
+- 提交：49a7e49、45787ce、7578c30、T4 壳验证+收尾（本提交）。
+
+### 回顾
+- 重建保持 init 签名兼容（service/source/playback、viewModel/playback），壳与环境装配零改动即接通，验证重心在端到端真实数据。
+- 模拟器 UI 驱动经验：`simctl spawn defaults write` 写 root 域不进 app 沙盒容器；改 app 容器 plist 需先 kill sim cfprefsd（宿主进程可直接 kill）清缓存；System Events `click at` 坐标语义不可靠且误触菜单，改用 CGEvent 绝对坐标点击（窗口=titlebar 52pt+设备 874pt 映射）。
+- 收藏整单/播放全部行为对齐 Android listAction；temp-list 后台全量与 listUpdateInfo 自动跟踪留 Backlog。
+
+### Backlog
+- hotTag「热门」组：musicSdk songListTags 返回 {tags, hotTag}，但 `OnlineSourceService.songListTags` 仅暴露 tags，抽屉缺热门组（SongListTagDrawer/ViewModel 已留注）。
+- temp-list 播放优化 S5：播放全部/榜单播放当前直接播已加载列表，Android setTempList+后台拉全量替换（对照 listAction.ts handlePlay）。
+- listUpdateInfo 自动更新跟踪：Android syncSourceList 源歌单变更自动跟踪待补（重复收藏确认更新已实现）。
+- 打开歌单链接解析完善：OpenSongListSheet 现支持 ID/部分链接格式，Android 多源链接正则全集待对齐。
