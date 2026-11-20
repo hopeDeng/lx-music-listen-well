@@ -18,6 +18,8 @@ struct OnlineListView: View {
   var showSource: Bool? = nil
   @Binding var isMultiSelect: Bool
   @ObservedObject var playback: PlaybackController
+  /// 我的列表上下文列表 id（nil = 在线搜索/歌单详情，⋮ 菜单走在线版）
+  var listID: String? = nil
   var onLoadMore: () -> Void = {}
   var onRefresh: (() -> Void)? = nil
   /// 随列表滚动的头部（对照 Android OnlineList 的 ListHeaderComponent，歌单详情用）
@@ -79,6 +81,7 @@ struct OnlineListView: View {
         song: song,
         selectedSongs: selectedSongs,
         playback: playback,
+        listID: listID,
         onFinished: { exitMultiSelect() }
       )
     }

@@ -381,6 +381,49 @@ final class PlaybackControllerTests: XCTestCase {
     XCTAssertEqual(controller.currentIndex, 0)
   }
 
+  // MARK: - S4-T4 换源：队列内原位替换
+
+  func testReplaceSongSwapsQueueItemWithoutRestartingNonCurrent() async {
+    let player = FakePlayer()
+    let controller = PlaybackController(player: player, sources: FakeSource())
+    controller.play(queue: [song("a"), song("b"), song("c")], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+
+    let replacement = MusicInfo(id: "b2", name: "song-b2", singer: "artist", source: "kw")
+    controller.replaceSong(song("b"), with: replacement)
+
+    XCTAssertEqual(controller.queue.map(\.id), ["a", "b2", "c"])
+    XCTAssertEqual(controller.currentIndex, 0)
+    XCTAssertEqual(player.played.count, 1) // 非当前曲不重新加载
+  }
+
+  func testReplaceSongReloadsWhenReplacingCurrent() async {
+    let player = FakePlayer()
+    let controller = PlaybackController(player: player, sources: FakeSource())
+    controller.play(queue: [song("a"), song("b")], startingAt: 1)
+    await waitUntil { player.played.count == 1 }
+
+    let replacement = MusicInfo(id: "b2", name: "song-b2", singer: "artist", source: "kw")
+    controller.replaceSong(song("b"), with: replacement)
+    await waitUntil { player.played.count == 2 }
+
+    XCTAssertEqual(controller.queue.map(\.id), ["a", "b2"])
+    XCTAssertEqual(controller.currentIndex, 1)
+    XCTAssertEqual(player.played.last?.0.id, "b2")
+  }
+
+  func testReplaceSongIgnoresMissingSong() async {
+    let player = FakePlayer()
+    let controller = PlaybackController(player: player, sources: FakeSource())
+    controller.play(queue: [song("a")], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+
+    controller.replaceSong(song("x"), with: song("y"))
+
+    XCTAssertEqual(controller.queue.map(\.id), ["a"])
+    XCTAssertEqual(player.played.count, 1)
+  }
+
   func testStoredLyricOffsetIsClampedOnLoad() {
     let suite = "PlaybackControllerTests.\(UUID().uuidString)"
     let defaults = UserDefaults(suiteName: suite)!

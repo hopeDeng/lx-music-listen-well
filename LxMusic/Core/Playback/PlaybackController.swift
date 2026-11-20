@@ -180,6 +180,19 @@ final class PlaybackController: ObservableObject {
     self.currentIndex = index
   }
 
+  /// 换源：队列内原位替换同 id+source 的歌曲（对照 Android handleToggleSource 的队列同步）。
+  /// 非当前曲仅替换不重载；正在播放该曲时替换后重新加载播放。
+  func replaceSong(_ old: MusicInfo, with new: MusicInfo) {
+    guard let index = queue.firstIndex(where: {
+      $0.id == old.id && $0.source == old.source
+    }) else { return }
+    let wasCurrent = currentIndex == index
+    queue[index] = new
+    if wasCurrent {
+      loadAndPlayCurrent()
+    }
+  }
+
   func removeFromQueue(at index: Int) {
     guard queue.indices.contains(index) else { return }
     let wasCurrent = currentIndex == index

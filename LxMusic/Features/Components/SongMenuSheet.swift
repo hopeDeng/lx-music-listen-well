@@ -1,34 +1,48 @@
 import SwiftUI
 import UIKit
 
-/// 歌曲 ⋮ 菜单，复刻 Android `OnlineList/ListMenu.tsx` 的 7 项：
-/// 播放 / 稍后播放 / 添加到... / 分享歌曲 / 歌曲详情页 / 清理缓存 / 不喜欢。
-/// 装配：播放→playSingle；稍后播放→playNext；添加到...→列表选择 sheet（收藏 + 用户歌单）；
-/// 分享→UIActivityViewController（歌名-歌手）；详情页→按 source 打开网页 URL。
-/// 清理缓存 / 不喜欢 S2 置灰禁用（Backlog S6/S7 补全）。
-/// 多选（selectedSongs 非空）时 ⋮ → 批量稍后播放 / 批量添加到...。
+/// 歌曲 ⋮ 菜单。
+/// - 在线上下文（listID == nil）：复刻 Android `OnlineList/ListMenu.tsx` 的 7 项：
+///   播放 / 稍后播放 / 添加到... / 分享歌曲 / 歌曲详情页 / 清理缓存(置灰) / 不喜欢(置灰)；
+///   多选 → 批量稍后播放 / 批量添加到...。
+/// - 我的列表上下文（listID != nil，S4-T4）：复刻 Android `Mylist/MusicList/ListMenu.tsx`：
+///   播放 / 下一曲播放 / 收藏到 / 移动到 / 调整位置 / 换源 / 复制歌名 / 源详情 / 从列表删除；
+///   多选 → 批量播放 / 批量收藏到 / 批量移动到 / 批量删除（确认弹窗含数量）。
+///   temp 列表：删除走播放队列；移动到/调整位置不适用（队列非持久化列表，Backlog）。
+///   编辑元数据(local) / 清缓存 / 不喜欢不显示（Backlog S6/S7）。
 struct SongMenuSheet: View {
   /// 点击 ⋮ 的歌曲
   let song: OnlineSong
   /// 多选模式下已选歌曲（空 = 单曲菜单）
   var selectedSongs: [OnlineSong] = []
   @ObservedObject var playback: PlaybackController
+  /// 我的列表上下文列表 id（nil = 在线版菜单）
+  var listID: String? = nil
   /// 批量动作完成后回调（退出多选等）
   var onFinished: () -> Void = {}
 
   @EnvironmentObject private var themeManager: LxThemeManager
   @EnvironmentObject private var i18n: LxI18n
+  @EnvironmentObject private var library: UserLibraryStore
   @Environment(\.dismiss) private var dismiss
 
   @State private var showAddPicker = false
   @State private var showShare = false
+  @State private var showMovePicker = false
+  @State private var showPosition = false
+  @State private var showToggleSource = false
+  @State private var didToggleSource = false
+  @State private var showRemoveConfirm = false
+  @State private var pendingRemoval: [OnlineSong] = []
 
   private var isBatch: Bool { !selectedSongs.isEmpty }
   private var targetSongs: [OnlineSong] { isBatch ? selectedSongs : [song] }
 
   var body: some View {
     VStack(spacing: 0) {
-      if isBatch {
+      if let listID {
+        myListMenu(listID: listID)
+      } else if isBatch {
         // 批量稍后播放：倒序 playNext 以保持列表顺序（每次插入到当前曲之后）
         menuItem(title: "批量稍后播放") { // i18n 缺批量键，暂用中文
           for target in selectedSongs.reversed() {
@@ -71,7 +85,7 @@ struct SongMenuSheet: View {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(.top, 12)
-    .presentationDetents([.height(isBatch ? 160 : 360)])
+    .presentationDetents([.height(menuHeight)])
     .presentationDragIndicator(.visible)
     .sheet(isPresented: $showAddPicker) {
       AddToPlaylistSheet(songs: targetSongs) {
@@ -82,6 +96,153 @@ struct SongMenuSheet: View {
     .sheet(isPresented: $showShare) {
       ShareSheet(items: ["\(song.name) - \(song.singer)"])
     }
+    .sheet(isPresented: $showMovePicker) {
+      AddToPlaylistSheet(
+        songs: targetSongs,
+        isMove: true,
+        sourceListID: listID,
+        playback: playback
+      ) {
+        onFinished()
+        dismiss()
+      }
+    }
+    .sheet(isPresented: $showPosition, onDismiss: { dismiss() }) {
+      MusicPositionSheet(song: song, listID: listID ?? UserLibraryStore.defaultID)
+    }
+    .sheet(isPresented: $showToggleSource, onDismiss: {
+      if didToggleSource {
+        onFinished()
+        dismiss()
+      }
+    }) {
+      MusicToggleSourceSheet(
+        song: song,
+        listID: listID ?? UserLibraryStore.defaultID,
+        playback: playback
+      ) {
+        didToggleSource = true
+      }
+    }
+    .confirmationDialog(removeTip, isPresented: $showRemoveConfirm, titleVisibility: .visible) {
+      Button(i18n.t("list_remove_tip_button"), role: .destructive) {
+        performRemove()
+      }
+      Button(i18n.t("cancel"), role: .cancel) {}
+    }
+  }
+
+  // MARK: - 我的列表菜单（对照 Mylist/MusicList/ListMenu.tsx）
+
+  @ViewBuilder
+  private func myListMenu(listID: String) -> some View {
+    if isBatch {
+      menuItem(title: "批量播放") { // i18n 缺批量键，暂用中文
+        playback.play(queue: selectedSongs.map(MusicInfo.init(onlineSong:)), startingAt: 0)
+        onFinished()
+        dismiss()
+      }
+      menuItem(title: "批量收藏到...") { // i18n 缺批量键，暂用中文
+        showAddPicker = true
+      }
+      if listID != UserLibraryStore.tempID {
+        menuItem(title: "批量移动到...") { // i18n 缺批量键，暂用中文
+          showMovePicker = true
+        }
+      }
+      menuItem(title: "批量删除") { // i18n 缺批量键，暂用中文
+        pendingRemoval = selectedSongs
+        showRemoveConfirm = true
+      }
+    } else {
+      let info = MusicInfo(onlineSong: song)
+      menuItem(title: i18n.t("play")) {
+        playback.playSingle(info)
+        dismiss()
+      }
+      menuItem(title: i18n.t("play_later")) {
+        playback.playNext(info)
+        onFinished()
+        dismiss()
+      }
+      menuItem(title: i18n.t("add_to")) {
+        showAddPicker = true
+      }
+      if listID != UserLibraryStore.tempID {
+        menuItem(title: i18n.t("move_to")) {
+          showMovePicker = true
+        }
+        menuItem(title: i18n.t("change_position")) {
+          showPosition = true
+        }
+      }
+      menuItem(title: i18n.t("toggle_source")) {
+        showToggleSource = true
+      }
+      menuItem(title: "复制歌名") { // i18n copy_name 文案为“分享歌曲”，我的列表复制动作用中文
+        UIPasteboard.general.string = "\(song.name) - \(song.singer)"
+        dismiss()
+      }
+      menuItem(title: i18n.t("music_source_detail")) {
+        if let url = Self.detailPageURL(for: song) {
+          UIApplication.shared.open(url)
+        }
+        dismiss()
+      }
+      menuItem(title: i18n.t("delete")) {
+        pendingRemoval = [song]
+        showRemoveConfirm = true
+      }
+    }
+  }
+
+  private var menuHeight: CGFloat {
+    guard let listID else { return isBatch ? 160 : 360 }
+    let count: Int
+    if listID == UserLibraryStore.tempID {
+      count = isBatch ? 3 : 7
+    } else {
+      count = isBatch ? 4 : 9
+    }
+    return CGFloat(count) * 44 + 24
+  }
+
+  // MARK: - 从列表删除（love=取消收藏；temp=移出播放队列）
+
+  private var removeTip: String {
+    if pendingRemoval.count > 1 {
+      return i18n.t("list_remove_music_multi_tip", ["num": "\(pendingRemoval.count)"])
+    }
+    return i18n.t("list_remove_tip", ["name": pendingRemoval.first?.name ?? song.name])
+  }
+
+  private func performRemove() {
+    let targets = pendingRemoval
+    pendingRemoval = []
+    if listID == UserLibraryStore.tempID {
+      // 倒序移除避免下标偏移
+      let indices = targets
+        .compactMap { target in
+          playback.queue.firstIndex { $0.id == target.id && $0.source == target.source }
+        }
+        .sorted(by: >)
+      for index in indices {
+        playback.removeFromQueue(at: index)
+      }
+    } else if listID == UserLibraryStore.loveID {
+      for target in targets {
+        let info = MusicInfo(onlineSong: target)
+        if library.isLoved(info) {
+          library.toggleLove(info)
+        }
+      }
+    } else if let listID {
+      for target in targets {
+        library.remove(MusicInfo(onlineSong: target), from: listID)
+      }
+    }
+    onFinished()
+    dismiss()
   }
 
   private func menuItem(title: String, disabled: Bool = false, action: @escaping () -> Void) -> some View {
@@ -121,52 +282,71 @@ struct SongMenuSheet: View {
   }
 }
 
-/// “添加到...”列表选择 sheet：收藏（toggleLove，仅未收藏时添加）+ 用户歌单（add）。
-/// 支持单曲与批量；标题复刻 Android MusicAddModal / MusicMultiAddModal 文案。
+/// “添加到.../移动到...”列表选择 sheet。
+/// - 添加模式：收藏（toggleLove，仅未收藏时添加）+ 用户歌单（add），
+///   标题复刻 Android MusicAddModal / MusicMultiAddModal 文案。
+/// - 移动模式（S4-T4）：收藏 + 试听列表 + 用户歌单（排除源列表），
+///   store.move 按设置 list.addMusicLocationType 插入；temp 源走队列移除 + add。
 struct AddToPlaylistSheet: View {
   let songs: [OnlineSong]
+  var isMove = false
+  var sourceListID: String? = nil
+  var playback: PlaybackController? = nil
   var onAdded: () -> Void = {}
 
   @EnvironmentObject private var library: UserLibraryStore
   @EnvironmentObject private var themeManager: LxThemeManager
   @EnvironmentObject private var i18n: LxI18n
+  @EnvironmentObject private var settings: LxSettings
   @Environment(\.dismiss) private var dismiss
 
   private var infos: [MusicInfo] { songs.map(MusicInfo.init(onlineSong:)) }
 
   private var title: String {
     if songs.count > 1 {
-      return i18n.t("list_multi_add_title_first_add")
+      return i18n.t(isMove ? "list_multi_add_title_first_move" : "list_multi_add_title_first_add")
         + " \(songs.count) "
         + i18n.t("list_multi_add_title_last")
     }
-    return i18n.t("add_to")
+    return i18n.t(isMove ? "move_to" : "add_to")
   }
 
   var body: some View {
     NavigationView {
       List {
-        // 收藏列表
-        playlistRow(
-          name: library.loveList.name,
-          symbol: "heart.fill",
-          added: infos.allSatisfy { library.isLoved($0) }
-        ) {
-          for info in infos where !library.isLoved(info) {
-            library.toggleLove(info)
+        if isMove {
+          ForEach(moveTargets, id: \.id) { target in
+            playlistRow(
+              name: target.name,
+              symbol: target.symbol,
+              added: infos.allSatisfy { library.contains($0, in: target.id) }
+            ) {
+              performMove(to: target.id)
+            }
           }
-          finish()
-        }
-        ForEach(library.userPlaylists) { playlist in
+        } else {
+          // 收藏列表
           playlistRow(
-            name: playlist.name,
-            symbol: "music.note.list",
-            added: infos.allSatisfy { library.contains($0, in: playlist.id) }
+            name: library.loveList.name,
+            symbol: "heart.fill",
+            added: infos.allSatisfy { library.isLoved($0) }
           ) {
-            for info in infos {
-              library.add(info, to: playlist.id)
+            for info in infos where !library.isLoved(info) {
+              library.toggleLove(info)
             }
             finish()
+          }
+          ForEach(library.userPlaylists) { playlist in
+            playlistRow(
+              name: playlist.name,
+              symbol: "music.note.list",
+              added: infos.allSatisfy { library.contains($0, in: playlist.id) }
+            ) {
+              for info in infos {
+                library.add(info, to: playlist.id)
+              }
+              finish()
+            }
           }
         }
       }
@@ -180,6 +360,47 @@ struct AddToPlaylistSheet: View {
       }
     }
     .presentationDetents([.medium, .large])
+  }
+
+  private struct MoveTarget {
+    let id: String
+    let name: String
+    let symbol: String
+  }
+
+  /// 移动目标：收藏 + 试听 + 用户歌单，排除源列表（对照 Android MusicAddModal isMove）
+  private var moveTargets: [MoveTarget] {
+    var targets = [
+      MoveTarget(id: UserLibraryStore.loveID, name: library.loveList.name, symbol: "heart.fill"),
+      MoveTarget(id: UserLibraryStore.defaultID, name: library.defaultList.name, symbol: "music.note.list"),
+    ]
+    targets += library.userPlaylists.map {
+      MoveTarget(id: $0.id, name: $0.name, symbol: "music.note.list")
+    }
+    if let sourceListID {
+      targets.removeAll { $0.id == sourceListID }
+    }
+    return targets
+  }
+
+  private func performMove(to targetID: String) {
+    guard let sourceListID else {
+      finish()
+      return
+    }
+    let locationType = settings.string("list.addMusicLocationType")
+    for info in infos {
+      if sourceListID == UserLibraryStore.tempID {
+        // temp 源：移出播放队列后加入目标列表
+        if let index = playback?.queue.firstIndex(where: { $0.id == info.id && $0.source == info.source }) {
+          playback?.removeFromQueue(at: index)
+        }
+        library.add(info, to: targetID)
+      } else {
+        library.move(info, from: sourceListID, to: targetID, locationType: locationType)
+      }
+    }
+    finish()
   }
 
   private func playlistRow(name: String, symbol: String, added: Bool, action: @escaping () -> Void) -> some View {

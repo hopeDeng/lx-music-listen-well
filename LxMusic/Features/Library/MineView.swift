@@ -61,7 +61,8 @@ struct MineView: View {
           songs: onlineSongs,
           status: .end,
           isMultiSelect: $isMultiSelect,
-          playback: playback
+          playback: playback,
+          listID: activeListID
         )
       }
       .background(themeManager.color("c-app-background").ignoresSafeArea())
