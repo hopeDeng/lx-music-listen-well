@@ -143,7 +143,7 @@ struct ListManageMenu: View {
     } message: {
       Text(i18n.t("list_import_part_confirm", [
         "importName": importConflict?.name ?? "",
-        "localName": localName(for: Self.mappedListID(importConflict?.id ?? "")),
+        "localName": localName(for: LxmcImporter.mappedListID(importConflict?.id ?? "")),
       ]))
     }
     .alert(i18n.t("list_import"), isPresented: Binding(
@@ -212,23 +212,21 @@ struct ListManageMenu: View {
     }
   }
 
-  // MARK: - 导入（对照 Android handleImportList：同 id 覆盖或 id+"__"+ts 新建）
+  // MARK: - 导入（逻辑见 LxmcImporter：同 id 覆盖或 id+"__"+ts 新建）
 
   private func handleImport(_ url: URL) {
     do {
       let data = try Data(contentsOf: url)
-      switch try LxmcCodec.decode(data) {
-      case .part(let list):
-        let id = Self.mappedListID(list.id)
-        if library.playlist(id: id) != nil {
-          importConflict = list
-        } else {
-          library.merge(UserLibrarySnapshot(playlists: [playlist(from: list)]))
-          importMessage = i18n.t("setting_backup_part_import_list_tip_success")
-        }
-      case .all(let lists):
-        library.merge(UserLibrarySnapshot(playlists: lists.map { playlist(from: $0) }))
+      let outcome = try LxmcImporter.importData(
+        data, into: library,
+        defaultName: i18n.t("list_name_default"),
+        loveName: i18n.t("list_name_love")
+      )
+      switch outcome {
+      case .imported:
         importMessage = i18n.t("setting_backup_part_import_list_tip_success")
+      case .conflict(let list):
+        importConflict = list
       }
     } catch {
       importMessage = i18n.t("list_import_tip__failed")
@@ -236,45 +234,11 @@ struct ListManageMenu: View {
   }
 
   private func overwriteImport(_ list: LxmcList) {
-    let id = Self.mappedListID(list.id)
-    library.replaceSongs(in: id, with: list.list)
-    if id != UserLibraryStore.defaultID, id != UserLibraryStore.loveID {
-      library.rename(id, to: list.name)
-    }
+    LxmcImporter.overwrite(list, in: library)
   }
 
   private func copyImport(_ list: LxmcList) {
-    let newID = list.id + "__" + String(Int(Date().timeIntervalSince1970))
-    let copy = UserPlaylist(
-      id: newID,
-      name: list.name,
-      songs: list.list,
-      source: list.source,
-      sourceListId: list.sourceListId
-    )
-    library.merge(UserLibrarySnapshot(playlists: [copy]))
-  }
-
-  /// Android "love" ↔ iOS "loved"
-  static func mappedListID(_ id: String) -> String {
-    id == "love" ? UserLibraryStore.loveID : id
-  }
-
-  private func playlist(from list: LxmcList) -> UserPlaylist {
-    let id = Self.mappedListID(list.id)
-    if id == UserLibraryStore.loveID {
-      return UserPlaylist(id: id, name: i18n.t("list_name_love"), songs: list.list, isLoved: true)
-    }
-    if id == UserLibraryStore.defaultID {
-      return UserPlaylist(id: id, name: i18n.t("list_name_default"), songs: list.list)
-    }
-    return UserPlaylist(
-      id: id,
-      name: list.name,
-      songs: list.list,
-      source: list.source,
-      sourceListId: list.sourceListId
-    )
+    LxmcImporter.copy(list, into: library)
   }
 
   private func localName(for id: String) -> String {
@@ -289,7 +253,7 @@ struct ListManageMenu: View {
 
   private func exportPart() {
     let list = LxmcList(
-      id: exportID(for: listID),
+      id: LxmcImporter.exportListID(listID),
       name: listName,
       source: playlist?.source,
       sourceListId: playlist?.sourceListId,
@@ -307,33 +271,18 @@ struct ListManageMenu: View {
     let lists = [library.defaultList, library.loveList] + library.userPlaylists
     do {
       try export(
-        data: LxmcCodec.encodeAll(lists.map { lxmcList(from: $0) }),
+        data: LxmcCodec.encodeAll(lists.map {
+          LxmcImporter.lxmcList(
+            from: $0,
+            defaultName: i18n.t("list_name_default"),
+            loveName: i18n.t("list_name_love")
+          )
+        }),
         filename: "lx-music-lists.lxmc"
       )
     } catch {
       importMessage = i18n.t("setting_backup_part_export_list_tip_failed")
     }
-  }
-
-  private func exportID(for id: String) -> String {
-    id == UserLibraryStore.loveID ? "love" : id
-  }
-
-  private func lxmcList(from playlist: UserPlaylist) -> LxmcList {
-    let name: String
-    switch playlist.id {
-    case UserLibraryStore.defaultID: name = i18n.t("list_name_default")
-    case UserLibraryStore.loveID: name = i18n.t("list_name_love")
-    default: name = playlist.name
-    }
-    return LxmcList(
-      id: exportID(for: playlist.id),
-      name: name,
-      source: playlist.source,
-      sourceListId: playlist.sourceListId,
-      locationUpdateTime: nil,
-      list: playlist.songs
-    )
   }
 
   private func export(data: Data, filename: String) throws {

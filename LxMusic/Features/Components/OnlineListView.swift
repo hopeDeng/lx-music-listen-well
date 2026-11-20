@@ -48,7 +48,8 @@ struct OnlineListView: View {
           if let header {
             header
           }
-          ForEach(Array(songs.enumerated()), id: \.element.id) { index, song in
+          // 用 offset 作 id：我的列表允许重复歌曲（去重前同 id 共存），element.id 会冲突
+          ForEach(Array(songs.enumerated()), id: \.offset) { index, song in
             OnlineSongRow(
               song: song,
               index: index,

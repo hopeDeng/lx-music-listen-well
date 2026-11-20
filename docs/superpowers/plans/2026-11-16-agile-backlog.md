@@ -182,3 +182,35 @@
 - temp-list 播放优化 S5：播放全部/榜单播放当前直接播已加载列表，Android setTempList+后台拉全量替换（对照 listAction.ts handlePlay）。
 - listUpdateInfo 自动更新跟踪：Android syncSourceList 源歌单变更自动跟踪待补（重复收藏确认更新已实现）。
 - 打开歌单链接解析完善：OpenSongListSheet 现支持 ID/部分链接格式，Android 多源链接正则全集待对齐。
+
+## 复刻 Sprint 4（我的列表+.lxmc，已完成）
+
+计划：`2026-11-20-sprint4-mylist.md`。
+
+- [x] T1 .lxmc gzip 编解码器：`LxmcCodec`（RFC1952 gzip 信封 playListPart_v2/playList_v2，与桌面版导入导出互通），TDD。
+- [x] T2 列表排序/去重纯逻辑：`ListOrganize.sort`（歌曲名拼音 localizedStandardCompare 升/降/随机、艺术家/专辑/时长/来源）+ `duplicateGroups`（归一化歌名分组），TDD。
+- [x] T3 我的列表 UI 重建：`MineView` + 列表抽屉（default/love/用户列表/temp 顺序+当前高亮）+ 管理菜单（新建/重命名/排序/重复歌曲/导入/导出/导出全部/移除）+ 列表内搜索；排序 sheet 字段/方向单选、去重确认 alert。
+- [x] T4 歌曲菜单动作+换源：我的列表 9 项菜单（播放/稍后/添加到/移动到/调整位置/换源/复制歌名/音源详情/移除）、`ToggleSourceMatcher`+`replaceSong` 纯逻辑 TDD、换源 sheet（源 tab+候选列表+试听）、位置调整 sheet、多选批量动作。
+- [x] T5 接入壳+端到端+收尾：DrawerTabShell 我的列表 Tab→`MineView(container:playback:)` 与 T3 init 天然匹配零改壳；ListManageMenu 内嵌导入逻辑抽为 `LxmcImporter`（.part 同 id 冲突→覆盖/复制 id+"__"+ts、.all love↔loved 映射、default/love 覆盖保留本地名），10 新单测含 Store→encodeAll→decode→新 Store round-trip 与 loved→love→loved 往返；修复 `OnlineListView` ForEach 重复 id 缺陷（我的列表允许重复歌曲，改 `id:\.offset`）。
+- 全量 285 测试通过（S3 236 + S4 新增 49，含 T5 LxmcImporter 10）；unsigned IPA 2.8M（2,906,948 字节，LxMusic-unsigned.ipa，sha256 8a5539a8409ca5d1c99e92d2ba3db473714062f9240a0e0ad740875a436ddd34）。
+- 截图（iPhone 16 Pro 模拟器，沙盒注入 library.json 测试数据+真实 kw 换源候选，逐张 Read 验证）：/tmp/s4-a-mylist.png（我的列表页：试听列表 5 首含重复对）、s4-b-drawer.png（列表抽屉 default/love/用户/temp 顺序+选中高亮）、s4-c-manage.png（管理菜单 8 项）、s4-d1-sort.png+s4-d1-sort-selected.png（排序 sheet 字段/方向单选）、s4-d2-sorted.png（拼音升序结果）、s4-e-dedupe.png（去重确认 alert）、s4-f-songmenu.png（我的列表歌曲菜单 9 项）、s4-g-toggle-source.png（换源 sheet 源 tab+真实候选）、s4-h-multiselect.png+s4-h2-selectall.png（长按多选底栏 单选/区间/全选/取消+选中高亮、全选→反选）。
+- 提交：c51995d、7d93692、aa5fc16、53f085e、T5 壳验证+收尾（本提交）。
+
+### 回顾
+- 壳装配零改动：MineView init 与 DrawerTabShell 既有装配签名一致；验证重心在 .lxmc 往返与端到端交互。
+- round-trip 单测锁定桌面兼容性：Store 数据→encodeAll→decode→导入新 Store 后 playlists/songs 全等；love↔loved 双向映射无损。
+- E2E 经验：注入沙盒 library.json 时 Swift 合成 Codable 要求全部非可选键（缺 isLoved 致整份解码失败→空列表）；CGEvent 绝对坐标点击+PIL 像素簇定位行/按钮中心，瞬态吞点击需重试；长按多选需 hold≥0.4s（LongPressGesture 阈值）。
+- 发现缺陷（已最小修复）：ForEach 以歌曲 id 作 ForEach id，我的列表重复歌曲（去重前同 id 共存）导致行丢失→改 `id:\.offset`，截图复验重复行可见。
+- 遗留文件裁定：壳/抽屉无「最近播放」入口，旧 `RecentSongsView/UserPlaylistDetailView/HomeView` 保留不删，记 Backlog 待后续 sprint 补入口。
+
+### Backlog
+- findMusic 完整 9 级回退+versionChars 版本号匹配+专辑匹配（换源现简化匹配，对照 Android findMusic.ts）。
+- 关联本地文件夹：Android SAF 目录授权扫描，iOS 无对应机制待设计（安全范围书签/文件 App 导入）。
+- 列表同步 syncSourceList / listUpdateInfo 自动更新跟踪（重复收藏确认更新已实现）。
+- 不喜欢规则（S7）。
+- 编辑元数据 local（本地歌曲标签编辑）。
+- 清理缓存（S6）。
+- 批量动作 i18n 缺键补齐（批量稍后播放/批量添加到等文案键）。
+- temp 列表排序/去重（现仅用户列表开放管理菜单排序/去重）。
+- 试听取消恢复从头播放（换源试听取消后原曲恢复播放行为对齐 Android）。
+- 最近播放入口：保留 RecentSongsView/UserPlaylistDetailView/HomeView 遗留文件，后续 sprint 补抽屉/壳入口与导航。
