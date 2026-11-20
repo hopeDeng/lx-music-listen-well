@@ -20,6 +20,11 @@ targets:
     platform: iOS
     sources:
       - path: LxMusic
+        excludes:
+          - "Resources/lang/**"
+      - path: LxMusic/Resources/lang
+        type: folder
+        buildPhase: resources
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.hopedeng.lxmusic
