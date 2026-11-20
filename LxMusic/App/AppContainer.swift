@@ -44,7 +44,6 @@ final class AppContainer: ObservableObject {
       sourceManager,
       BuiltInLyricProvider(sdk: runtime),
     ])
-    sleepTimer.onFire = { [weak self] in self?.player.pause() }
   }
 
   lazy var downloads = DownloadService(
@@ -64,6 +63,7 @@ final class AppContainer: ObservableObject {
     controller.onSongPlayed = { [weak self] song in
       self?.library.recordRecent(song)
     }
+    controller.configureSleepTimer(sleepTimer)
     return controller
   }()
 

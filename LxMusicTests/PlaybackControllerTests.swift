@@ -10,6 +10,7 @@ private final class FakePlayer: AudioPlaying {
   var onPrevious: (() -> Void)?
   var played: [(MusicInfo, URL)] = []
   var pauseCount = 0
+  var seeks: [Double] = []
   var rate: Float = 1
   var volume: Float = 1
 
@@ -23,17 +24,29 @@ private final class FakePlayer: AudioPlaying {
     pauseCount += 1
   }
   func toggle() { state.isPlaying.toggle() }
-  func seek(to time: Double) { state.currentTime = time }
+  func seek(to time: Double) {
+    seeks.append(time)
+    state.currentTime = time
+  }
 }
 
 @MainActor
 private final class FakeSource: SourceURLProviding {
   var isLoaded = true
   var error: Error?
+  /// 指定歌曲永远失败（模拟坏 URL）。
+  var failingIDs: Set<String> = []
+  /// 前 N 次请求失败后成功（模拟瞬时错误）。
+  var failuresRemaining = 0
   var requested: [MusicInfo] = []
 
   func musicURL(for song: MusicInfo) async throws -> URL {
     requested.append(song)
+    if failingIDs.contains(song.id) { throw SourceRuntimeError.initFailed("boom") }
+    if failuresRemaining > 0 {
+      failuresRemaining -= 1
+      throw SourceRuntimeError.initFailed("transient")
+    }
     if let error { throw error }
     return URL(string: "https://cdn.test/\(song.id).mp3")!
   }
@@ -626,5 +639,207 @@ final class PlaybackControllerTests: XCTestCase {
     XCTAssertEqual(controller.volume, 0.3)
     XCTAssertEqual(player.rate, 2)
     XCTAssertEqual(player.volume, Float(0.3), accuracy: 0.0001)
+  }
+
+  // MARK: - S5-T3 错误自动切歌 / 定时退出 / 进度保存恢复
+
+  private func savedInfo(_ defaults: UserDefaults) -> PlaybackController.SavedPlayInfo? {
+    guard let data = defaults.data(forKey: PlaybackController.savedPlayInfoKey) else { return nil }
+    return try? JSONDecoder().decode(PlaybackController.SavedPlayInfo.self, from: data)
+  }
+
+  func testLoadFailureRetriesOnceThenAutoNext() async {
+    let player = FakePlayer()
+    let source = FakeSource()
+    source.failingIDs = ["a"]
+    let controller = PlaybackController(
+      player: player, sources: source, defaults: freshDefaults(), autoNextDelay: 0
+    )
+    controller.play(queue: [song("a"), song("b")], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+
+    XCTAssertEqual(source.requested.filter { $0.id == "a" }.count, 2) // 同曲重试一次
+    XCTAssertEqual(controller.currentIndex, 1)
+    XCTAssertEqual(player.played.last?.0.id, "b")
+    XCTAssertNil(controller.errorMessage) // 下一曲成功后错误清除
+  }
+
+  func testRetrySuccessDoesNotAutoNext() async {
+    let player = FakePlayer()
+    let source = FakeSource()
+    source.failuresRemaining = 1
+    let controller = PlaybackController(
+      player: player, sources: source, defaults: freshDefaults(), autoNextDelay: 0
+    )
+    controller.play(queue: [song("a"), song("b")], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+    try? await Task.sleep(nanoseconds: 100_000_000)
+
+    XCTAssertEqual(source.requested.count, 2)
+    XCTAssertEqual(controller.currentIndex, 0)
+    XCTAssertEqual(player.played.count, 1) // 重试成功不切歌
+    XCTAssertNil(controller.errorMessage)
+  }
+
+  func testTimeoutPlayedModeExitsAfterSongEnd() async {
+    let player = FakePlayer()
+    let controller = PlaybackController(player: player, sources: FakeSource(), defaults: freshDefaults())
+    var now = Date()
+    let timer = SleepTimer(now: { now })
+    controller.configureSleepTimer(timer)
+    controller.play(queue: [song("a"), song("b")], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+    player.state.isPlaying = true
+
+    timer.start(minutes: 1)
+    now = now.addingTimeInterval(61)
+    timer.tick() // 到时：played 模式（默认 true）+ 正在播 → 不立即 pause
+    XCTAssertEqual(player.pauseCount, 0)
+
+    player.onNext?() // ended：播完退出，不切歌
+    XCTAssertEqual(player.pauseCount, 1)
+    XCTAssertEqual(controller.currentIndex, 0)
+    XCTAssertEqual(player.played.count, 1)
+    XCTAssertFalse(timer.isActive)
+
+    player.onNext?() // 标志已清：后续 ended 正常切歌
+    await waitUntil { player.played.count == 2 }
+    XCTAssertEqual(controller.currentIndex, 1)
+  }
+
+  func testTimeoutNonPlayedModePausesImmediately() async {
+    let defaults = freshDefaults()
+    defaults.set(false, forKey: "player.timeoutExitPlayed")
+    let player = FakePlayer()
+    let controller = PlaybackController(player: player, sources: FakeSource(), defaults: defaults)
+    var now = Date()
+    let timer = SleepTimer(now: { now })
+    controller.configureSleepTimer(timer)
+    controller.play(queue: [song("a"), song("b")], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+    player.state.isPlaying = true
+
+    timer.start(minutes: 1)
+    now = now.addingTimeInterval(61)
+    timer.tick()
+    XCTAssertEqual(player.pauseCount, 1) // 立即 pause
+
+    player.onNext?() // 未置播完退出标志：ended 正常切歌
+    await waitUntil { player.played.count == 2 }
+    XCTAssertEqual(controller.currentIndex, 1)
+  }
+
+  func testTimeoutWhileNotPlayingPausesImmediately() async {
+    let player = FakePlayer()
+    let controller = PlaybackController(player: player, sources: FakeSource(), defaults: freshDefaults())
+    var now = Date()
+    let timer = SleepTimer(now: { now })
+    controller.configureSleepTimer(timer)
+    controller.play(queue: [song("a"), song("b")], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+    player.state.isPlaying = false
+
+    timer.start(minutes: 1)
+    now = now.addingTimeInterval(61)
+    timer.tick() // played 模式但已暂停 → 直接退出
+    XCTAssertEqual(player.pauseCount, 1)
+  }
+
+  func testSavePlayInfoWritesQueueIndexAndTime() async {
+    let defaults = freshDefaults()
+    defaults.set(true, forKey: "player.isSavePlayTime")
+    let player = FakePlayer()
+    let controller = PlaybackController(
+      player: player, sources: FakeSource(), defaults: defaults, saveInterval: 0
+    )
+    let queue = [song("a"), song("b")]
+    controller.play(queue: queue, startingAt: 1)
+    await waitUntil { player.played.count == 1 }
+    player.state.currentTime = 42
+
+    await waitUntil { self.savedInfo(defaults)?.time == 42 }
+    let info = savedInfo(defaults)
+    XCTAssertEqual(info?.songs, queue) // 全量 MusicInfo
+    XCTAssertEqual(info?.index, 1)
+    XCTAssertEqual(info?.time, 42)
+  }
+
+  func testRestoreQueueIndexAndTimePaused() {
+    let defaults = freshDefaults()
+    defaults.set(true, forKey: "player.isSavePlayTime")
+    let info = PlaybackController.SavedPlayInfo(songs: [song("a"), song("b")], index: 1, time: 42)
+    defaults.set(try! JSONEncoder().encode(info), forKey: PlaybackController.savedPlayInfoKey)
+
+    let player = FakePlayer()
+    let controller = PlaybackController(player: player, sources: FakeSource(), defaults: defaults)
+
+    XCTAssertEqual(controller.queue.map(\.id), ["a", "b"])
+    XCTAssertEqual(controller.currentIndex, 1)
+    XCTAssertTrue(player.played.isEmpty) // paused：不自动加载播放
+    XCTAssertFalse(player.state.isPlaying)
+    XCTAssertEqual(player.seeks, [42])
+  }
+
+  func testRestoreAppliesSavedTimeWhenSongLoads() async {
+    let defaults = freshDefaults()
+    defaults.set(true, forKey: "player.isSavePlayTime")
+    let info = PlaybackController.SavedPlayInfo(songs: [song("a"), song("b")], index: 1, time: 42)
+    defaults.set(try! JSONEncoder().encode(info), forKey: PlaybackController.savedPlayInfoKey)
+
+    let player = FakePlayer()
+    let controller = PlaybackController(player: player, sources: FakeSource(), defaults: defaults)
+    controller.playSingle(song("b")) // 引擎就绪后加载恢复曲
+    await waitUntil { player.played.count == 1 }
+
+    XCTAssertEqual(player.played.last?.0.id, "b")
+    XCTAssertEqual(player.seeks.last, 42) // 加载后再次 seek 到存档进度
+  }
+
+  func testSaveDisabledDoesNotRestoreArchive() {
+    let defaults = freshDefaults() // isSavePlayTime 默认 false
+    let info = PlaybackController.SavedPlayInfo(songs: [song("a")], index: 0, time: 10)
+    defaults.set(try! JSONEncoder().encode(info), forKey: PlaybackController.savedPlayInfoKey)
+
+    let player = FakePlayer()
+    let controller = PlaybackController(player: player, sources: FakeSource(), defaults: defaults)
+
+    XCTAssertTrue(controller.queue.isEmpty)
+    XCTAssertNil(controller.currentIndex)
+    XCTAssertTrue(player.seeks.isEmpty)
+    XCTAssertNotNil(defaults.data(forKey: PlaybackController.savedPlayInfoKey)) // 存档保留
+  }
+
+  func testSaveDisabledDoesNotWriteOrClearArchive() async {
+    let defaults = freshDefaults()
+    let info = PlaybackController.SavedPlayInfo(songs: [song("x")], index: 0, time: 10)
+    let original = try! JSONEncoder().encode(info)
+    defaults.set(original, forKey: PlaybackController.savedPlayInfoKey)
+
+    let player = FakePlayer()
+    let controller = PlaybackController(
+      player: player, sources: FakeSource(), defaults: defaults, saveInterval: 0
+    )
+    controller.play(queue: [song("a")], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+    try? await Task.sleep(nanoseconds: 150_000_000)
+    XCTAssertEqual(defaults.data(forKey: PlaybackController.savedPlayInfoKey), original) // 不写
+
+    controller.removeFromQueue(at: 0)
+    XCTAssertEqual(defaults.data(forKey: PlaybackController.savedPlayInfoKey), original) // 不清
+  }
+
+  func testEmptyQueueClearsSavedArchive() async {
+    let defaults = freshDefaults()
+    defaults.set(true, forKey: "player.isSavePlayTime")
+    let player = FakePlayer()
+    let controller = PlaybackController(
+      player: player, sources: FakeSource(), defaults: defaults, saveInterval: 0
+    )
+    controller.play(queue: [song("a")], startingAt: 0)
+    await waitUntil { self.savedInfo(defaults) != nil }
+
+    controller.removeFromQueue(at: 0)
+    XCTAssertTrue(controller.queue.isEmpty)
+    XCTAssertNil(defaults.data(forKey: PlaybackController.savedPlayInfoKey))
   }
 }

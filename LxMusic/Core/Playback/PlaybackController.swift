@@ -86,6 +86,16 @@ final class PlaybackController: ObservableObject {
   static let playbackRateRange: ClosedRange<Double> = 0.6...2.0
   static let volumeKey = "player.volume"
   static let volumeRange: ClosedRange<Double> = 0...1
+  static let timeoutExitPlayedKey = "player.timeoutExitPlayed"
+  static let isSavePlayTimeKey = "player.isSavePlayTime"
+  static let savedPlayInfoKey = "playback.savedPlayInfo"
+
+  /// 进度存档（对照 Android savePlayInfo；songs 全量以便跨启动恢复队列）。
+  struct SavedPlayInfo: Codable, Equatable {
+    let songs: [MusicInfo]
+    let index: Int
+    let time: Double
+  }
 
   /// 随机模式已播历史（去重 append，不持久化；对照 Android store/player playedList）。
   private(set) var playedList: [Int] = []
@@ -96,19 +106,31 @@ final class PlaybackController: ObservableObject {
   private let sources: SourceURLProviding
   private let lyrics: LyricLoading?
   private let defaults: UserDefaults
+  private let autoNextDelay: TimeInterval
+  private let saveInterval: TimeInterval
   private var loadTask: Task<Void, Never>?
   private var lyricTask: Task<Void, Never>?
+  private var saveTimer: Timer?
+  private var sleepTimer: SleepTimer?
+  /// 定时退出「播完当前曲再退出」标志（对照 Android timeoutExit.ts）。
+  private var stopAfterCurrent = false
+  /// 恢复存档后待引擎就绪应用的进度。
+  private var pendingRestoreTime: Double?
 
   init(
     player: AudioPlaying,
     sources: SourceURLProviding,
     lyrics: LyricLoading? = nil,
-    defaults: UserDefaults = .standard
+    defaults: UserDefaults = .standard,
+    autoNextDelay: TimeInterval = 5,
+    saveInterval: TimeInterval = 2
   ) {
     self.player = player
     self.sources = sources
     self.lyrics = lyrics
     self.defaults = defaults
+    self.autoNextDelay = autoNextDelay
+    self.saveInterval = saveInterval
     let stored = defaults.double(forKey: Self.lyricOffsetKey)
     lyricOffset = min(max(stored, Self.lyricOffsetRange.lowerBound), Self.lyricOffsetRange.upperBound)
     let storedMode = defaults.string(forKey: Self.playModeKey) ?? PlayMode.listLoop.rawValue
@@ -121,6 +143,27 @@ final class PlaybackController: ObservableObject {
     player.volume = Float(volume)
     player.onNext = { [weak self] in self?.playNext(manual: false) }
     player.onPrevious = { [weak self] in self?.playPrevious() }
+    restorePlayInfoIfEnabled()
+    startSaveTimer()
+  }
+
+  deinit {
+    saveTimer?.invalidate()
+  }
+
+  /// 装配定时退出（壳持有 SleepTimer，控制器裁定 onFire 语义）。
+  func configureSleepTimer(_ timer: SleepTimer) {
+    sleepTimer = timer
+    timer.onFire = { [weak self] in self?.handleTimeoutExit() }
+  }
+
+  /// 对照 Android timeoutExit.ts：到时若 timeoutExitPlayed && 正在播 → 播完当前曲退出，否则直接暂停。
+  private func handleTimeoutExit() {
+    if settingBool(Self.timeoutExitPlayedKey, default: true) && player.state.isPlaying {
+      stopAfterCurrent = true
+    } else {
+      player.pause()
+    }
   }
 
   func adjustLyricOffset(by delta: TimeInterval) {
@@ -175,6 +218,13 @@ final class PlaybackController: ObservableObject {
   /// 策略返回 nil（list 末尾 / none 自动停）→ 暂停不切歌。
   func playNext(manual: Bool) {
     guard !queue.isEmpty else { return }
+    if !manual && stopAfterCurrent {
+      // 定时退出 played 模式：播完当前曲即退出，不切歌。
+      stopAfterCurrent = false
+      sleepTimer?.cancel()
+      player.pause()
+      return
+    }
     guard let next = PlayNextPolicy.nextIndex(
       mode: playMode,
       count: queue.count,
@@ -229,6 +279,7 @@ final class PlaybackController: ObservableObject {
     if queue.isEmpty {
       currentIndex = nil
       player.pause()
+      clearSavedPlayInfo()
       return
     }
     if index < current {
@@ -267,14 +318,36 @@ final class PlaybackController: ObservableObject {
 
     loadTask = Task { [weak self] in
       guard let self else { return }
-      do {
-        let url = try await sources.musicURL(for: song)
-        guard !Task.isCancelled else { return }
-        player.play(song, url: url)
-        loadLyric(for: song)
-      } catch {
-        guard !Task.isCancelled else { return }
-        errorMessage = error.localizedDescription
+      // 对照 Android playerEvent.ts:89-114 前台语义：失败同曲重试一次，仍败延迟后自动 next。
+      // Backlog：后台直接 next、URL 刷新 2 次完整重试、25s 加载超时兜底。
+      var lastError: Error?
+      for _ in 0..<2 {
+        do {
+          let url = try await sources.musicURL(for: song)
+          guard !Task.isCancelled else { return }
+          player.play(song, url: url)
+          if let time = pendingRestoreTime {
+            player.seek(to: time)
+            pendingRestoreTime = nil
+          }
+          loadLyric(for: song)
+          lastError = nil
+          break
+        } catch {
+          guard !Task.isCancelled else { return }
+          lastError = error
+        }
+      }
+      if let lastError {
+        errorMessage = lastError.localizedDescription
+        loadingSongID = nil
+        if autoNextDelay > 0 {
+          try? await Task.sleep(nanoseconds: UInt64(autoNextDelay * 1_000_000_000))
+        }
+        guard !Task.isCancelled,
+              current?.id == song.id, current?.source == song.source else { return }
+        playNext(manual: false)
+        return
       }
       if !Task.isCancelled {
         loadingSongID = nil
@@ -290,5 +363,51 @@ final class PlaybackController: ObservableObject {
       guard !Task.isCancelled, let self, self.current?.id == song.id else { return }
       self.lyric = lyric
     }
+  }
+
+  // MARK: - 进度保存/恢复（对照 Android playProgress.ts，键 player.isSavePlayTime 默认 false）
+
+  private func settingBool(_ key: String, default fallback: Bool) -> Bool {
+    defaults.object(forKey: key) as? Bool ?? fallback
+  }
+
+  /// init 恢复：设置开启且存档有效 → 恢复 queue/index（paused），seek 存档进度；
+  /// 引擎就绪加载后再应用一次（pendingRestoreTime）。关闭时不恢复也不动存档。
+  private func restorePlayInfoIfEnabled() {
+    guard settingBool(Self.isSavePlayTimeKey, default: false),
+          let data = defaults.data(forKey: Self.savedPlayInfoKey),
+          let info = try? JSONDecoder().decode(SavedPlayInfo.self, from: data),
+          !info.songs.isEmpty,
+          info.songs.indices.contains(info.index) else { return }
+    queue = info.songs
+    currentIndex = info.index
+    pendingRestoreTime = info.time
+    player.seek(to: info.time)
+  }
+
+  /// 节流保存（saveInterval 默认 2s；注入 0 时用 0.05s 快拍供测试）。
+  private func startSaveTimer() {
+    saveTimer?.invalidate()
+    let interval = saveInterval > 0 ? saveInterval : 0.05
+    let timer = Timer.scheduledTimer(withTimeInterval: interval, repeats: true) { [weak self] _ in
+      Task { @MainActor in self?.savePlayInfoIfEnabled() }
+    }
+    RunLoop.main.add(timer, forMode: .common)
+    saveTimer = timer
+  }
+
+  private func savePlayInfoIfEnabled() {
+    guard settingBool(Self.isSavePlayTimeKey, default: false) else { return }
+    guard let currentIndex, queue.indices.contains(currentIndex) else { return }
+    let info = SavedPlayInfo(songs: queue, index: currentIndex, time: player.state.currentTime)
+    if let data = try? JSONEncoder().encode(info) {
+      defaults.set(data, forKey: Self.savedPlayInfoKey)
+    }
+  }
+
+  /// 队列清空时清存档；设置关闭时保留存档（不写不清）。
+  private func clearSavedPlayInfo() {
+    guard settingBool(Self.isSavePlayTimeKey, default: false) else { return }
+    defaults.removeObject(forKey: Self.savedPlayInfoKey)
   }
 }
