@@ -172,7 +172,7 @@ final class OnlineSourceServiceTests: XCTestCase {
     let argument = try XCTUnwrap(call.3.first as? [String: Any])
     XCTAssertEqual(argument["songmid"] as? String, "123")
     XCTAssertEqual(call.3[1] as? Int, 1)
-    XCTAssertEqual(call.3[2] as? Int, 20)
+    XCTAssertEqual(call.3[2] as? Int, 15)
   }
 
   func testCommentsLatestEndpointReportsNoMore() async throws {

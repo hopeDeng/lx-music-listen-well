@@ -10,6 +10,7 @@
 		02249B9A713CD30C4B5B611984ED6027 /* SearchHistoryStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 297A0BF7A7549FC3DEA09DCC31EC7714 /* SearchHistoryStore.swift */; };
 		026B20B1BF36D987A835914976C4AFEC /* LxmcCodecTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4A75E0B0CD689E237CD46298BB1F6F1A /* LxmcCodecTests.swift */; };
 		0285E363AEBAC94CD948AA846B14D5A4 /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = A32A982EFDF9A7C6D18705C38BE6CA07 /* Assets.xcassets */; };
+		05A2F390E286F7788E6343A7283AACAF /* CommentModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 05139B70740A500F7DA117E4EDA00F46 /* CommentModelTests.swift */; };
 		0998CD5239CEE3A5043D01269B009268 /* UserLibraryStoreTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = AD2884E85E86040C30EF1C81A6341943 /* UserLibraryStoreTests.swift */; };
 		09E625B6235E6BC65A04354BB3BB7F40 /* LxThemeModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 047043D1DFD781EC0EAB69A68BC19F72 /* LxThemeModel.swift */; };
 		0AF5F405E46049B9FA9898B52284236D /* OnlineCommentTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = FB0A592F899643957557099CC0392B2E /* OnlineCommentTests.swift */; };
@@ -193,6 +194,7 @@
 		028272DB40E1996E4C0406423B1B426E /* SyncService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncService.swift; sourceTree = "<group>"; };
 		047043D1DFD781EC0EAB69A68BC19F72 /* LxThemeModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LxThemeModel.swift; sourceTree = "<group>"; };
 		049FC53192190A350E91D7054664D28A /* ZlibBridge.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ZlibBridge.swift; sourceTree = "<group>"; };
+		05139B70740A500F7DA117E4EDA00F46 /* CommentModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommentModelTests.swift; sourceTree = "<group>"; };
 		06ED9103EA1091BB7786D9821D6E6669 /* SourceRuntimeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourceRuntimeTests.swift; sourceTree = "<group>"; };
 		079F3659C000C7B20477BD389AEB1ECD /* MusicToggleSourceSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicToggleSourceSheet.swift; sourceTree = "<group>"; };
 		07F93D07772DDFA6414753E996687B8C /* LxmcImporter.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LxmcImporter.swift; sourceTree = "<group>"; };
@@ -622,6 +624,7 @@
 				95BE8026B5CFF7F22E7903A72DB19B13 /* AccountStoreTests.swift */,
 				D78FB06816545D4D7C17848D3C0E7E92 /* AESCipherTests.swift */,
 				FD09452B2CD348EB71644FA49798A733 /* AppearanceSettingsTests.swift */,
+				05139B70740A500F7DA117E4EDA00F46 /* CommentModelTests.swift */,
 				54C4A25A4A4171439551BE468FE64424 /* CryptoOnlineTests.swift */,
 				9A5A6276D370824B790736922869CA0A /* CryptoPrimitivesTests.swift */,
 				AE56CA83AA690C70838DB6F69C549781 /* DislikeRulesTests.swift */,
@@ -1021,6 +1024,7 @@
 				0C82ED2BCEB95FB6B4BE7EDCAB672090 /* AESCipherTests.swift in Sources */,
 				3FD68EC715563F0AB4F300495FE0D401 /* AccountStoreTests.swift in Sources */,
 				4AD048CD287EC12F58440124E6A50667 /* AppearanceSettingsTests.swift in Sources */,
+				05A2F390E286F7788E6343A7283AACAF /* CommentModelTests.swift in Sources */,
 				B98565CC9BA3FE71B1985A27DE677378 /* CryptoOnlineTests.swift in Sources */,
 				D16918BB8AB82BD936FAE0ABFDA60B90 /* CryptoPrimitivesTests.swift in Sources */,
 				9BE6AF3EF2F6C4B974F15D6BCD9F821D /* DislikeRulesTests.swift in Sources */,
