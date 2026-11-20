@@ -75,13 +75,18 @@ struct OnlineSongRow: View {
         }
       }
       .contentShape(Rectangle())
-      .onTapGesture { onTap() }
-      .onLongPressGesture(minimumDuration: 0.4) { onLongPress() }
+      // 长按与点击互斥：长按识别成功则抑制点击，避免长按松手后落穿触发播放/取消选中。
+      .gesture(
+        LongPressGesture(minimumDuration: 0.4)
+          .onEnded { _ in onLongPress() }
+          .exclusively(before: TapGesture().onEnded { onTap() })
+      )
 
-      // ⋮ 菜单按钮，对应 Android moreButton（左右 padding 16）
+      // ⋮ 菜单按钮，对应 Android moreButton（左右 padding 16）。
+      // SF Symbol 无 "ellipsis.vertical"，用文字字形保证可见。
       Button(action: onMenu) {
-        Image(systemName: "ellipsis.vertical")
-          .font(.system(size: 12))
+        Text("⋮")
+          .font(.system(size: 16))
           .foregroundColor(themeManager.color("c-350"))
           .padding(.horizontal, 16)
           .frame(maxHeight: .infinity)
