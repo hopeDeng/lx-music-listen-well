@@ -1,9 +1,10 @@
 import SwiftUI
 
 /// 底部迷你播放条，复刻 Android `src/components/player/PlayerBar/`：
-/// 左封面（圆角）、中歌名/歌手、右上一曲/播放暂停/下一曲 + 播放模式小图标，
-/// 底部约 2pt 细进度条，可拖动 seek（受 `common.allowProgressBarSeek` 控制）。
-/// 点击主体打开播放详情。无歌曲时隐藏。
+/// 顶部 2pt 细进度线（c-primary，`common.allowProgressBarSeek` 决定可拖/只读），
+/// 左封面（圆角）、中歌名/歌手（点击进详情）、右播放暂停+下一曲
+/// （对照 PlayerBar/components/ControlBtn.tsx：竖屏仅 Toggle+Next）。
+/// 无歌曲时隐藏。
 struct LxPlayerBar: View {
   @ObservedObject var player: PlayerEngine
   @ObservedObject var playback: PlaybackController
@@ -17,6 +18,8 @@ struct LxPlayerBar: View {
   var body: some View {
     if let current = player.current {
       VStack(spacing: 0) {
+        progressBar
+
         HStack(spacing: 10) {
           cover(current)
 
@@ -32,9 +35,6 @@ struct LxPlayerBar: View {
           }
           .frame(maxWidth: .infinity, alignment: .leading)
 
-          controlButton("backward.fill", size: 16, tint: themeManager.color("c-font")) {
-            playback.playPrevious()
-          }
           controlButton(
             player.state.isPlaying ? "pause.fill" : "play.fill",
             size: 22,
@@ -45,26 +45,16 @@ struct LxPlayerBar: View {
           controlButton("forward.fill", size: 16, tint: themeManager.color("c-font")) {
             playback.playNext()
           }
-          controlButton(playback.playMode.symbol, size: 14, tint: themeManager.color("c-font-label")) {
-            playback.playMode = playback.playMode.next
-          }
         }
         .padding(.horizontal, 12)
         .padding(.vertical, 8)
         .contentShape(Rectangle())
         .onTapGesture(perform: onTap)
-
-        progressBar
       }
       .background(
         themeManager.color("c-content-background").opacity(0.96)
           .background(.ultraThinMaterial)
       )
-      .overlay(alignment: .top) {
-        Rectangle()
-          .fill(themeManager.color("c-font-label").opacity(0.15))
-          .frame(height: 0.5)
-      }
     }
   }
 
@@ -78,7 +68,7 @@ struct LxPlayerBar: View {
   private var progressBar: some View {
     GeometryReader { geometry in
       let fraction = dragFraction ?? progress
-      ZStack(alignment: .bottomLeading) {
+      ZStack(alignment: .topLeading) {
         Rectangle()
           .fill(themeManager.color("c-font-label").opacity(0.2))
           .frame(height: 2)
@@ -86,7 +76,7 @@ struct LxPlayerBar: View {
           .fill(themeManager.color("c-primary"))
           .frame(width: max(0, geometry.size.width * fraction), height: 2)
       }
-      .frame(maxHeight: .infinity, alignment: .bottom)
+      .frame(maxHeight: .infinity, alignment: .top)
       .contentShape(Rectangle())
       .gesture(seekGesture(width: geometry.size.width))
     }

@@ -132,6 +132,7 @@
   "loading": "Loading...",
   "location": "From {location}",
   "lyric__load_error": "Failed to get lyrics",
+  "lyric__no_lyric": "No lyrics",
   "metadata_edit_modal_confirm": "Save",
   "metadata_edit_modal_failed": "Failed to save. Please view the error log for details.",
   "metadata_edit_modal_file_name": "File Name",

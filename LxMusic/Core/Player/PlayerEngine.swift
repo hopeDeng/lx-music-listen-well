@@ -21,12 +21,25 @@ final class PlayerEngine: NSObject, ObservableObject {
   /// 起播用 player.rate = rate 而非 play()（AVPlayer.play() 会重置 rate=1）。
   var rate: Float = 1 {
     didSet {
-      if state.isPlaying { player.rate = rate }
+      guard rate != oldValue else { return }
+      applyRate()
     }
   }
   /// 音量 0...1（对照 Android player.volume）。
   var volume: Float = 1 {
     didSet { player.volume = volume }
+  }
+
+  /// 播放中变速：先 pause 再 play 重建播放命令，避免二次变速后 AVPlayer
+  /// 停滞（timeControlStatus 非 playing 但 isPlaying 仍 true、时间不走）；
+  /// play() 内部以新 rate 起播。
+  private func applyRate() {
+    guard state.isPlaying else { return }
+    player.pause()
+    player.play()
+    if player.timeControlStatus != .playing {
+      player.rate = rate
+    }
   }
 
   private let player = AVPlayer()

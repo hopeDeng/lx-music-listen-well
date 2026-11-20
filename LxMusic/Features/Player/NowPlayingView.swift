@@ -290,7 +290,7 @@ struct NowPlayingView: View {
       moreButton(icon: "text.alignleft", disabled: true) {
         // 桌面歌词 Backlog（iOS 无悬浮窗，S6+）
       }
-      moreButton(icon: "plus.music") {
+      moreButton(icon: "text.badge.plus") {
         showAddTo = true
       }
       moreButton(icon: playback.playMode.symbol) {

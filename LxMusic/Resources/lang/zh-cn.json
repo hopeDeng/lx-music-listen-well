@@ -132,6 +132,7 @@
   "loading": "加载中...",
   "location": "来自{location}",
   "lyric__load_error": "歌词获取失败",
+  "lyric__no_lyric": "暂无歌词",
   "metadata_edit_modal_confirm": "保存",
   "metadata_edit_modal_failed": "保存失败，详情可查看错误日志",
   "metadata_edit_modal_file_name": "文件名",

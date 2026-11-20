@@ -132,6 +132,7 @@
   "loading": "載入中...",
   "location": "來自{location}",
   "lyric__load_error": "歌詞獲取失敗",
+  "lyric__no_lyric": "暫無歌詞",
   "metadata_edit_modal_confirm": "儲存",
   "metadata_edit_modal_failed": "儲存失敗，詳情可查看錯誤日誌",
   "metadata_edit_modal_file_name": "檔案名",

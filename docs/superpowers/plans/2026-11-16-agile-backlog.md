@@ -214,3 +214,35 @@
 - temp 列表排序/去重（现仅用户列表开放管理菜单排序/去重）。
 - 试听取消恢复从头播放（换源试听取消后原曲恢复播放行为对齐 Android）。
 - 最近播放入口：保留 RecentSongsView/UserPlaylistDetailView/HomeView 遗留文件，后续 sprint 补抽屉/壳入口与导航。
+
+## 复刻 Sprint 5（播放详情+播放核心，已完成）
+
+计划：`2026-11-21-sprint5-playdetail.md`。
+
+- [x] T1 5 播放模式+切歌策略：`PlayMode`（listLoop/random/list/singleLoop/none 循环序）+`PlayNextPolicy`（自动 ended：list 末停/singleLoop 重播/none 停/random 过滤 playedList；手动 list/singleLoop/none 视作 listLoop；prev 优先 playedList 历史）TDD 14+7 用例；playMode 持久化 player.togglePlayMethod。
+- [x] T2 音质降级链+倍速/音量：`QualityResolver`（flac24bit→flac→320k→128k 从所选档 slice，歌曲+源支持交集）TDD 7 用例；ScriptSourceManager 键迁 player.playQuality（旧 playback.quality 迁移一次，auto→flac24bit 起）；PlayerEngine rate/volume（play 用 player.rate 防重置）；控制器 playbackRate 0.6-2.0/volume 0-1 钳制+持久化。
+- [x] T3 错误切歌/定时退出/进度保存：URL 失败重试一次仍败→错误 5s 后自动 next（autoNextDelay 可注入）；SleepTimer onFire 裁定 timeoutExitPlayed（播完当前曲退出 stopAfterCurrent）否则立即 pause；player.isSavePlayTime 2s 节流存档 playback.savedPlayInfo（songs/index/time）init 恢复 paused+加载后 seek。TDD 11 用例。
+- [x] T4 PlayDetail 重建：Header（返回/歌名歌手/定时/设置）+TabView 双页滑动（封面/歌词，歌词页 keepAwake）+PlayInfo 进度拖动+3 大控制钮+MoreBtn4（桌面歌词置灰/收藏到/模式循环/评论置灰）；PlayerSettingPopup 五项（歌词进度开关/音量/倍速含重置/字号 100-300/对齐三选）；TimeoutExitSheet 自由分钟输入+播完再退开关+剩余/取消（替换旧 SleepTimerSheet 预设 UI）。
+- [x] T5 歌词页+PlayerBar+收尾：LyricView 重建（字号 lrcFontSize/10、对齐、激活 c-primary 高亮、0.42 自动滚动、手动拖动暂停 3s、翻译行 0.8 倍、点击行 seek、歌词进度条开关、空歌词态）；`LyricIndex.activeIndex` 纯逻辑 TDD；PlayerBar 顶部细进度线+allowProgressBarSeek 核对；i18n 三语补键。
+- 全量 337 测试通过（S4 285 + S5 新增 52）；unsigned IPA 2.9M（2,948,477 字节，LxMusic-unsigned.ipa，sha256 b5d6d737e3b9c178427c81dda24e373b82138a03d1e74b9bb2087776a9980efc）。
+- 截图（iPhone 16 Pro 模拟器，真实 kw 播放晴天，逐张 Read 验证）：/tmp/s5-a-cover.png（封面页 Header+进度+控制+MoreBtn）、s5-b-lyric.png（歌词页激活高亮+居左+控制条）、s5-c-setting.png（设置弹窗五项：歌词进度开关/音量 100/倍速 1.50+重置/字号 210/对齐居左中右）、s5-d-rate.png+s5-d2-rate-progress.png（倍速 1.5x 生效）、s5-e-timeout.png+s5-e2-timeout-active.png+s5-e3-timeout-cancel.png（定时输入/生效剩余/取消）、s5-f1-f5-mode.png（模式循环 5 态图标）、s5-g-bar.png（PlayerBar 细进度线）、s5-h-lyricfont.png（字号调大对比）、s5-p1-manualscroll.png+s5-p2-resume.png（手动拖动暂停/3s 恢复自动滚动）。
+- 提交：fb9c992（+d271135 pbxproj）、3149779、8bf90a0、71fa760、T5 收尾（本提交）。
+
+### 回顾
+- 切歌语义纯函数化（PlayNextPolicy 注入 randomPick）使 5 模式×手动/自动×playedList 组合可单测锁定，避免引擎耦合。
+- AVPlayer.play() 会重置 rate=1：倍速必须 play 后重设 player.rate，已用 rate 属性统一。
+- 音质语义纠正：旧 selectQuality 取「最高可用」与 Android「从所选档向下」不同，迁移旧键保证用户选择不丢。
+- T5 子代理达轮次上限（截图验证耗时长），收尾（测试/IPA/backlog/commit）由主代理接续完成——长验证任务拆分派发更稳。
+
+### Backlog
+- 横屏 Horizontal 布局（Android screens/PlayDetail/Horizontal）。
+- 桌面歌词（iOS 无对应机制，置灰）。
+- 评论入口 Comment 页（S7）。
+- 罗马音歌词建模（Lyric 模型现仅 translation；rlrc 解析待补）。
+- tempPlayList 独立插队队列（现 playNext(_:) 插入 queue 近似 Android tempPlayList）。
+- 后台错误直接 next、URL 刷新 2 次完整重试、25s/100s 加载超时兜底（现前台重试一次+5s next）。
+- isAutoCleanPlayedList 自动清理 playedList。
+- startupAutoPlay / startupPushPlayDetailScreen 启动行为键。
+- 蓝牙歌词/通知封面等 Android 特有键（isShowBluetoothLyric/isShowNotificationImage）。
+- 缓冲状态字（引擎未暴露 buffering 态，PlayInfo 状态字现仅加载中/错误）。
+- 音质单选 UI（设置页 Player 分组，S6）。
