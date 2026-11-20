@@ -113,6 +113,11 @@ final class ScriptSourceManager: ObservableObject {
 
   var isLoaded: Bool { !loadedSources.isEmpty }
 
+  /// 是否加载了用户脚本（非内置 bundled-default）。封面页据此决定是否尝试 pic action。
+  var hasUserScript: Bool {
+    loadedSources.contains { $0.meta.id != Self.bundledScriptID }
+  }
+
   func loadScript() async {
     loadGeneration += 1
     let generation = loadGeneration
@@ -284,5 +289,19 @@ final class ScriptSourceManager: ObservableObject {
     if !sourceKnown { throw SourceRuntimeError.sourceUnsupported(song.source) }
     if !attempted { throw SourceRuntimeError.qualityUnavailable }
     throw SourceRuntimeError.qualityUnavailable
+  }
+
+  /// pic action provider（对照 Android userApi/index.ts:143-170 + preload:260-267）。
+  /// 不 throw：无 pic action / 校验失败 / 超时均返回 nil，调用方回退 song.picUrl。
+  /// 沿用现有多源回退遍历（单选激活为 S6-T5）；内置源无 pic action 时快速 nil。
+  func picURL(for song: MusicInfo) async -> URL? {
+    for loaded in loadedSources {
+      guard let source = loaded.info.sources[song.source],
+            source.actions.contains("pic") else { continue }
+      if let url = try? await loaded.runtime.picURL(source: song.source, musicInfo: song) {
+        return url
+      }
+    }
+    return nil
   }
 }

@@ -50,7 +50,7 @@ struct RootView: View {
       Text(playback.errorMessage ?? "")
     }
     .fullScreenCover(isPresented: $isPlayerPresented) {
-      NowPlayingView(playback: playback, player: container.player)
+      NowPlayingView(playback: playback, player: container.player, sourceManager: container.sourceManager)
     }
     .sheet(isPresented: $showQueue) {
       PlayerQueueSheet(playback: playback)

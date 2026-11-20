@@ -9,6 +9,7 @@ import UIKit
 struct NowPlayingView: View {
   @ObservedObject var playback: PlaybackController
   @ObservedObject var player: PlayerEngine
+  @ObservedObject var sourceManager: ScriptSourceManager
   @Environment(\.dismiss) private var dismiss
   @EnvironmentObject private var themeManager: LxThemeManager
   @EnvironmentObject private var i18n: LxI18n
@@ -20,6 +21,8 @@ struct NowPlayingView: View {
   @State private var showSetting = false
   @State private var showTimeout = false
   @State private var showAddTo = false
+  /// user-api pic action 解析出的封面；nil 时回退 song.picUrl。
+  @State private var coverURL: URL?
 
   private var currentSong: MusicInfo? {
     playback.current ?? player.current
@@ -132,7 +135,7 @@ struct NowPlayingView: View {
     GeometryReader { geometry in
       let side = min(geometry.size.width * 0.8, geometry.size.height * 0.86)
       ZStack {
-        if let picUrl = currentSong?.picUrl, let url = URL(string: picUrl), !picUrl.isEmpty {
+        if let url = coverURL ?? fallbackCoverURL {
           AsyncImage(url: url) { phase in
             switch phase {
             case .success(let image):
@@ -151,6 +154,29 @@ struct NowPlayingView: View {
       .frame(width: geometry.size.width, height: geometry.size.height)
     }
     .padding(.horizontal, 16)
+    .task(id: currentSongKey) {
+      await resolveCover()
+    }
+  }
+
+  /// 内置回退封面：song.picUrl（user-api 未激活或 pic 失败时使用）。
+  private var fallbackCoverURL: URL? {
+    guard let picUrl = currentSong?.picUrl, !picUrl.isEmpty else { return nil }
+    return URL(string: picUrl)
+  }
+
+  private var currentSongKey: String {
+    currentSong.map { "\($0.source)_\($0.id)" } ?? ""
+  }
+
+  /// 切歌时先清旧封面（立即显示回退图），有激活用户脚本才尝试 pic action；
+  /// 内置源路径零开销（hasUserScript=false 直接返回）。
+  private func resolveCover() async {
+    coverURL = nil
+    guard let song = currentSong, sourceManager.hasUserScript else { return }
+    let url = await sourceManager.picURL(for: song)
+    guard !Task.isCancelled else { return }
+    coverURL = url
   }
 
   private var coverPlaceholder: some View {

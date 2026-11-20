@@ -11,6 +11,7 @@ final class SourceRuntime {
   private enum PendingRequest {
     case musicURL(CheckedContinuation<URL, Error>)
     case lyric(CheckedContinuation<LyricPayload, Error>)
+    case pic(CheckedContinuation<URL, Error>)
   }
 
   private var initContinuation: CheckedContinuation<InitInfo, Error>?
@@ -83,6 +84,28 @@ final class SourceRuntime {
     }
   }
 
+  /// pic action（对照 Android userApi/index.ts:143-170）：超时同 musicUrl（requestTimeout 20s）。
+  func picURL(source: String, musicInfo: MusicInfo) async throws -> URL {
+    let request = makeRequest(
+      source: source,
+      action: "pic",
+      info: ["musicInfo": musicInfo.legacyObject]
+    )
+    return try await withCheckedThrowingContinuation { continuation in
+      dispatch(requestKey: request.key, json: request.json, pending: .pic(continuation))
+    }
+  }
+
+  /// pic 双保险校验（preload:260-267 已校验一遍）：string ≤2048 且 /^https?:/。
+  static func validatedPicURL(_ string: String) -> URL? {
+    guard string.count <= 2048,
+          string.hasPrefix("http:") || string.hasPrefix("https:"),
+          let url = URL(string: string) else {
+      return nil
+    }
+    return url
+  }
+
   private func makeRequest(
     source: String,
     action: String,
@@ -130,15 +153,21 @@ final class SourceRuntime {
       continuation.resume(returning: value)
     case (.lyric(let continuation), .success(let value as LyricPayload)):
       continuation.resume(returning: value)
+    case (.pic(let continuation), .success(let value as URL)):
+      continuation.resume(returning: value)
     case (.musicURL(let continuation), .failure(let error)):
       continuation.resume(throwing: error)
     case (.lyric(let continuation), .failure(let error)):
+      continuation.resume(throwing: error)
+    case (.pic(let continuation), .failure(let error)):
       continuation.resume(throwing: error)
     default:
       switch pending {
       case .musicURL(let continuation):
         continuation.resume(throwing: SourceRuntimeError.invalidResponse)
       case .lyric(let continuation):
+        continuation.resume(throwing: SourceRuntimeError.invalidResponse)
+      case .pic(let continuation):
         continuation.resume(throwing: SourceRuntimeError.invalidResponse)
       }
     }
@@ -349,7 +378,6 @@ final class SourceRuntime {
       return
     }
     guard let result = object["result"] as? [String: Any],
-          let payload = result["data"] as? [String: Any],
           let pendingRequest = pending[requestKey] else {
       failRequest(requestKey, SourceRuntimeError.invalidResponse)
       return
@@ -357,14 +385,16 @@ final class SourceRuntime {
 
     switch pendingRequest {
     case .musicURL:
-      guard let urlString = payload["url"] as? String,
+      guard let payload = result["data"] as? [String: Any],
+            let urlString = payload["url"] as? String,
             let url = URL(string: urlString) else {
         failRequest(requestKey, SourceRuntimeError.invalidResponse)
         return
       }
       finishRequest(requestKey, pendingRequest, .success(url))
     case .lyric:
-      guard let lyric = payload["lyric"] as? String else {
+      guard let payload = result["data"] as? [String: Any],
+            let lyric = payload["lyric"] as? String else {
         failRequest(requestKey, SourceRuntimeError.invalidResponse)
         return
       }
@@ -373,6 +403,14 @@ final class SourceRuntime {
         translation: payload["tlyric"] as? String
       )
       finishRequest(requestKey, pendingRequest, .success(payloadValue))
+    case .pic:
+      // preload pic 响应 result.data 为字符串（preload:260-267），Swift 侧再校验一遍。
+      guard let urlString = result["data"] as? String,
+            let url = Self.validatedPicURL(urlString) else {
+        failRequest(requestKey, SourceRuntimeError.invalidResponse)
+        return
+      }
+      finishRequest(requestKey, pendingRequest, .success(url))
     }
   }
 
