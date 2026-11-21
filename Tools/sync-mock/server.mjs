@@ -3,7 +3,7 @@ import crypto from 'node:crypto'
 import zlib from 'node:zlib'
 import { WebSocketServer } from 'ws'
 
-const PORT = 9527
+const PORT = Number(process.env.PORT || 9527)
 const AUTH_CODE = '123456'
 const CLIENT_ID = 'c1'
 const SERVER_NAME = 'Mock'

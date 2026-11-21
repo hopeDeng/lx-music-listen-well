@@ -6,6 +6,7 @@ import XCTest
 final class SyncClientE2ETests: XCTestCase {
   func testFullSyncAgainstMockServer() async throws {
     try XCTSkipUnless(ProcessInfo.processInfo.environment["SYNC_E2E"] == "1", "set SYNC_E2E=1 with Tools/sync-mock running")
+    let port = ProcessInfo.processInfo.environment["SYNC_E2E_PORT"] ?? "9527"
 
     let suiteName = "SyncClientE2E.\(UUID().uuidString)"
     let defaults = UserDefaults(suiteName: suiteName)!
@@ -27,7 +28,7 @@ final class SyncClientE2ETests: XCTestCase {
       deviceName: { "iPhone" },
       selectSyncMode: { _, _ in "overwrite_local_remote" }
     )
-    try await client.start(host: "http://127.0.0.1:9527", authCode: "123456")
+    try await client.start(host: "http://127.0.0.1:\(port)", authCode: "123456")
 
     let deadline = Date().addingTimeInterval(20)
     while !client.status.status {
@@ -49,7 +50,7 @@ final class SyncClientE2ETests: XCTestCase {
     XCTAssertEqual(keys["mock1"], SyncKeyInfo(clientId: "c1", key: SyncCrypto.deriveKey(authCode: "123456"), serverName: "Mock"))
 
     let transport = URLSessionSyncTransport()
-    let (stateText, code) = try await transport.httpGet(url: "http://127.0.0.1:9527/state", headers: [:])
+    let (stateText, code) = try await transport.httpGet(url: "http://127.0.0.1:\(port)/state", headers: [:])
     XCTAssertEqual(code, 200)
     let state = try XCTUnwrap(try JSONDecoder().decode(JSONValue.self, from: Data(stateText.utf8)).objectValue)
     XCTAssertEqual(state["md5Matched"], .bool(true))
