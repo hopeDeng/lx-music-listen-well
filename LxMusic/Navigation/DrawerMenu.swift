@@ -39,23 +39,20 @@ enum LxNavTab: Int, CaseIterable, Identifiable {
 struct DrawerMenu: View {
   @EnvironmentObject private var i18n: LxI18n
   @EnvironmentObject private var themeManager: LxThemeManager
+  @EnvironmentObject private var settings: LxSettings
 
   let selected: LxNavTab
   let onSelect: (LxNavTab) -> Void
+  let onSettings: () -> Void
+  let onExit: () -> Void
 
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
-      HStack(spacing: 10) {
-        Image(systemName: "music.note")
-          .font(.system(size: 20, weight: .semibold))
-          .foregroundColor(themeManager.color("c-primary"))
-        Text("动听音悦")
-          .font(.system(size: 18, weight: .bold))
-          .foregroundColor(themeManager.color("c-font"))
-      }
-      .padding(.horizontal, 18)
-      .padding(.top, 24)
-      .padding(.bottom, 18)
+      BrandMark()
+        .frame(maxWidth: .infinity)
+        .padding(.top, 40)
+        .padding(.bottom, 50)
+        .background(themeManager.color("c-primary-light-700-alpha-500"))
 
       ForEach(LxNavTab.allCases) { tab in
         Button {
@@ -90,9 +87,42 @@ struct DrawerMenu: View {
         .padding(.horizontal, 10)
       }
 
-      Spacer()
+      Spacer(minLength: 0)
+
+      drawerAction(icon: "music.note.list", title: i18n.t("drawer_music_manage")) {
+        onSelect(.love)
+      }
+      drawerAction(icon: "gearshape", title: i18n.t("nav_setting")) {
+        onSettings()
+      }
+      if settings.bool("common.showExitBtn") {
+        drawerAction(
+          icon: "rectangle.portrait.and.arrow.right",
+          title: i18n.t("common.exit_app")
+        ) {
+          onExit()
+        }
+      }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .background(themeManager.color("c-content-background").ignoresSafeArea())
+  }
+
+  private func drawerAction(icon: String, title: String, action: @escaping () -> Void) -> some View {
+    Button(action: action) {
+      HStack(spacing: 14) {
+        Image(systemName: icon)
+          .font(.system(size: 16, weight: .medium))
+          .frame(width: 22)
+        Text(title)
+          .font(.system(size: 15))
+        Spacer(minLength: 0)
+      }
+      .foregroundColor(themeManager.color("c-font"))
+      .padding(.horizontal, 18)
+      .padding(.vertical, 13)
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
   }
 }

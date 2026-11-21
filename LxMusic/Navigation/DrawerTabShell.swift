@@ -20,11 +20,13 @@ struct DrawerTabShell: View {
 
   let onOpenPlayer: () -> Void
   let onOpenQueue: () -> Void
+  let onExit: () -> Void
 
   init(
     container: AppContainer,
     onOpenPlayer: @escaping () -> Void,
-    onOpenQueue: @escaping () -> Void
+    onOpenQueue: @escaping () -> Void,
+    onExit: @escaping () -> Void
   ) {
     self.container = container
     _playback = ObservedObject(wrappedValue: container.playback)
@@ -32,6 +34,7 @@ struct DrawerTabShell: View {
     _leaderboard = StateObject(wrappedValue: LeaderboardViewModel(service: container.onlineService))
     self.onOpenPlayer = onOpenPlayer
     self.onOpenQueue = onOpenQueue
+    self.onExit = onExit
   }
 
   private var selectedTab: LxNavTab {
@@ -59,10 +62,21 @@ struct DrawerTabShell: View {
           .onTapGesture { setDrawer(open: false) }
           .transition(.opacity)
 
-        DrawerMenu(selected: selectedTab) { tab in
-          lastTabRaw = tab.rawValue
-          setDrawer(open: false)
-        }
+        DrawerMenu(
+          selected: selectedTab,
+          onSelect: { tab in
+            lastTabRaw = tab.rawValue
+            setDrawer(open: false)
+          },
+          onSettings: {
+            lastTabRaw = LxNavTab.setting.rawValue
+            setDrawer(open: false)
+          },
+          onExit: {
+            setDrawer(open: false)
+            onExit()
+          }
+        )
         .frame(width: min(300, UIScreen.main.bounds.width * 0.78))
         .frame(maxHeight: .infinity)
         .transition(.move(edge: drawerEdge))

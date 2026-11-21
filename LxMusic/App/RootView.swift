@@ -6,11 +6,13 @@ struct RootView: View {
   @ObservedObject private var versionModel: VersionCheckModel
   @EnvironmentObject private var downloads: DownloadService
   @EnvironmentObject private var appearance: AppearanceSettings
+  @EnvironmentObject private var i18n: LxI18n
 
   @State private var isPlayerPresented = false
   @State private var showQueue = false
   @State private var showPact = false
   @State private var showFreeAlert = false
+  @State private var showExitConfirm = false
 
   init(container: AppContainer) {
     self.container = container
@@ -22,7 +24,8 @@ struct RootView: View {
     DrawerTabShell(
       container: container,
       onOpenPlayer: { isPlayerPresented = true },
-      onOpenQueue: { showQueue = true }
+      onOpenQueue: { showQueue = true },
+      onExit: { showExitConfirm = true }
     )
     .overlay(alignment: .top) {
       if let toast = downloads.toast {
@@ -73,6 +76,12 @@ struct RootView: View {
       Button("好", role: .cancel) {}
     } message: {
       Text(playback.errorMessage ?? "")
+    }
+    .alert(i18n.t("exit_app_tip"), isPresented: $showExitConfirm) {
+      Button(i18n.t("common.exit_app"), role: .destructive) {
+        _ = UIApplication.shared.perform(Selector(("suspend")))
+      }
+      Button(i18n.t("cancel"), role: .cancel) {}
     }
     .fullScreenCover(isPresented: $isPlayerPresented) {
       NowPlayingView(playback: playback, player: container.player, sourceManager: container.sourceManager)
