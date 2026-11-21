@@ -39,4 +39,12 @@ final class LxSettingsTests: XCTestCase {
     let expected = month < 3 ? "happy_new_year" : "green"
     XCTAssertEqual(s.string("theme.id"), expected)
   }
+  func testThemeToggleDefaults() {
+    let s = make()
+    XCTAssertFalse(s.bool("common.isAutoTheme"))
+    XCTAssertFalse(s.bool("theme.hideBgDark"))
+    XCTAssertFalse(s.bool("theme.dynamicBg"))
+    XCTAssertFalse(s.bool("theme.fontShadow"))
+    XCTAssertFalse(s.bool("common.alwaysKeepStatusbarHeight"))
+  }
 }

@@ -7,6 +7,8 @@ struct RootView: View {
   @EnvironmentObject private var downloads: DownloadService
   @EnvironmentObject private var appearance: AppearanceSettings
   @EnvironmentObject private var i18n: LxI18n
+  @EnvironmentObject private var themeManager: LxThemeManager
+  @Environment(\.colorScheme) private var colorScheme
 
   @State private var isPlayerPresented = false
   @State private var showQueue = false
@@ -63,11 +65,18 @@ struct RootView: View {
       }
     }
     .preferredColorScheme(appearance.theme.colorScheme)
+    .onChange(of: colorScheme) { scheme in
+      themeManager.systemAppearanceChanged(isDark: scheme == .dark)
+    }
+    .onReceive(container.settings.$revision) { _ in
+      themeManager.settingsChanged()
+    }
     .environment(\.onlineSourceService, container.onlineService)
     .task {
       await container.sourceManager.loadScript()
     }
     .onAppear {
+      themeManager.systemAppearanceChanged(isDark: colorScheme == .dark)
       if !container.settings.bool("common.isAgreePact") {
         showPact = true
       }

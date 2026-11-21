@@ -30,6 +30,50 @@ final class Sprint8LogicTests: XCTestCase {
     XCTAssertFalse(ThemeDecision.hideBackgroundImage(isDarkTheme: true, hideBgDark: false))
     XCTAssertFalse(ThemeDecision.hideBackgroundImage(isDarkTheme: false, hideBgDark: true))
   }
+
+  @MainActor
+  func testThemeManagerSystemAppearanceChangedDrivesEffectiveID() {
+    let settings = LxSettings(defaults: UserDefaults(suiteName: "test.s8.theme.\(UUID().uuidString)")!)
+    settings.set("common.isAutoTheme", true)
+    let manager = LxThemeManager(settings: settings)
+
+    manager.systemAppearanceChanged(isDark: true)
+    XCTAssertEqual(manager.effectiveID, "black")
+
+    manager.systemAppearanceChanged(isDark: false)
+    XCTAssertEqual(manager.effectiveID, settings.string("theme.id"))
+  }
+
+  @MainActor
+  func testThemeManagerSettingsChangedRecomputesEffectiveID() {
+    let settings = LxSettings(defaults: UserDefaults(suiteName: "test.s8.theme.\(UUID().uuidString)")!)
+    let manager = LxThemeManager(settings: settings)
+    let requested = settings.string("theme.id")
+
+    manager.systemAppearanceChanged(isDark: true)
+    XCTAssertEqual(manager.effectiveID, requested)
+
+    settings.set("common.isAutoTheme", true)
+    manager.settingsChanged()
+    XCTAssertEqual(manager.effectiveID, "black")
+
+    settings.set("common.isAutoTheme", false)
+    manager.settingsChanged()
+    XCTAssertEqual(manager.effectiveID, requested)
+  }
+
+  @MainActor
+  func testThemeManagerHideBgDarkOnlyForDarkTheme() {
+    let settings = LxSettings(defaults: UserDefaults(suiteName: "test.s8.theme.\(UUID().uuidString)")!)
+    settings.set("theme.hideBgDark", true)
+    let manager = LxThemeManager(settings: settings)
+
+    manager.apply(id: "black")
+    XCTAssertTrue(manager.shouldHideBackgroundImage)
+
+    manager.apply(id: "green")
+    XCTAssertFalse(manager.shouldHideBackgroundImage)
+  }
   func testTagInfoContainerEquatable() {
     let tag = OnlineTag(raw: ["id": .string("t1"), "name": .string("热门1")], fallbackSource: "kw")
     let info = OnlineSongListTagInfo(tags: [], hotTag: [tag])

@@ -22,8 +22,16 @@ struct BasicSettingsGroup: View {
       LxCheckRow(title: i18n.t("setting_home_pagination"), key: "common.homePagination")
       LxCheckRow(title: i18n.t("setting_basic_allow_progress_bar_seek"), key: "common.allowProgressBarSeek")
       LxCheckRow(title: i18n.t("setting_basic_use_system_file_selector"), key: "common.useSystemFileSelector")
-      LxCheckRow(title: i18n.t("setting_basic_always_keep_statusbar_height"), key: "common.alwaysKeepStatusbarHeight")
+      LxCheckRow(
+        title: i18n.t("setting_basic_always_keep_statusbar_height"),
+        key: "common.alwaysKeepStatusbarHeight",
+        tip: i18n.t("setting_basic_always_keep_statusbar_height_tip")
+      )
 
+      LxCheckRow(title: i18n.t("setting_basic_theme_auto_theme"), key: "common.isAutoTheme")
+      LxCheckRow(title: i18n.t("setting_basic_theme_dynamic_bg"), key: "theme.dynamicBg")
+      LxCheckRow(title: i18n.t("setting_basic_theme_font_shadow"), key: "theme.fontShadow")
+      LxCheckRow(title: i18n.t("setting_basic_theme_hide_bg_dark"), key: "theme.hideBgDark")
       ThemeGridPicker()
       drawerLayoutPosition
       language

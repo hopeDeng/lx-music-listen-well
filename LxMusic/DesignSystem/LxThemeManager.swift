@@ -7,21 +7,49 @@ final class LxThemeManager: ObservableObject {
   @Published private(set) var active: LxActiveTheme {
     didSet { Self.snapshot = active }
   }
+  @Published private(set) var effectiveID = ""
   private let settings: LxSettings
+  private var isDarkSystem = false
 
   init(settings: LxSettings) {
     self.settings = settings
-    let id = settings.string("theme.id")
+    let id = ThemeDecision.resolvedID(
+      requested: settings.string("theme.id"),
+      autoTheme: settings.bool("common.isAutoTheme"),
+      systemDark: false
+    )
+    effectiveID = id
     let raw = LxThemeCatalog.raw(id: id) ?? LxThemeCatalog.raw(id: "green") ?? Self.fallbackRaw
     active = LxActiveTheme(raw: raw)
     Self.snapshot = active
   }
 
+  func systemAppearanceChanged(isDark: Bool) {
+    isDarkSystem = isDark
+    let resolved = ThemeDecision.resolvedID(
+      requested: settings.string("theme.id"),
+      autoTheme: settings.bool("common.isAutoTheme"),
+      systemDark: isDark
+    )
+    effectiveID = resolved
+    let raw = LxThemeCatalog.raw(id: resolved) ?? LxThemeCatalog.raw(id: "green") ?? Self.fallbackRaw
+    active = LxActiveTheme(raw: raw)
+  }
+
+  func settingsChanged() {
+    systemAppearanceChanged(isDark: isDarkSystem)
+  }
+
+  var shouldHideBackgroundImage: Bool {
+    ThemeDecision.hideBackgroundImage(
+      isDarkTheme: active.isDark,
+      hideBgDark: settings.bool("theme.hideBgDark")
+    )
+  }
+
   func apply(id: String) {
     settings.set("theme.id", id)
-    if let raw = LxThemeCatalog.raw(id: id) {
-      active = LxActiveTheme(raw: raw)
-    }
+    systemAppearanceChanged(isDark: isDarkSystem)
   }
 
   func color(_ token: String, fallback: Color = .gray) -> Color {
