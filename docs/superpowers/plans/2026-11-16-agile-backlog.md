@@ -315,3 +315,33 @@
 - 播放错误提示为 RootView 模态 alert 且 autoNext 重试清空 errorMessage 导致 alert 闪烁（Android 为 toast，待改）。
 - 本机 nginx 占用 9527（sync mock 用 PORT env 换端口）。
 - OnlineListView 行无 loading 指示已核实与 Android ListItem 一致（非缺陷）。
+
+## 复刻 Sprint 8（竖屏保真打磨，已完成）
+
+计划：`2026-11-21-sprint8-vertical-fidelity.md`。
+
+- [x] T1 抽屉保真：品牌头 `BrandMark` + 底部固定「音乐管理/设置/退出应用」，退出改为 iOS 兼容的 suspend（commit c16a9a1）。
+- [x] T2 首页横滑：`common.homePagination` 开关（默认开），`PagerScrollConfigurator` 关闭底层 bounce，5 Tab 整页横滑（commit 991e5e3）。
+- [x] T3 播放条三处修正：`MusicNameFormatter.title` 单行标题模板、长按播放条按 `currentListID` 跳「我的列表」、`common.autoHidePlayBar` 键盘弹起时隐藏（commit f8ecce7）。
+- [x] T4 歌单分类热门组：`OnlineSourceService.songListTags` 暴露 `hotTag`，`OnlineSongListTagInfo` 纯逻辑 + 抽屉「热门」分组渲染（commit 86aa6df）。
+- [x] T5 主题运行时决策：`ThemeDecision`（auto/dark/light + `hideBgDark`），Basic 组四个主题开关接入（commit 49d1d6f）。
+- [x] T6 Shell 主题效果：`LxScreenBackground` 动态背景 + `LxFontShadow` 字体阴影应用至抽屉壳/页面（commit 8193a20）。
+- 全量 471 测试（1 环境守卫 skip）、0 failures；Debug 模拟器构建/安装/启动验证通过。
+- unsigned Release IPA：`LxMusic-unsigned.ipa`，3,017,138 字节，sha256 `a19e8a38a73626036a08198fb66df6ecfd619e7aeb6086608456b562ae8c0fb4`。
+- 截图（iPhone 16 Pro 模拟器，均 `simctl io booted screenshot` 并 Read）：`/tmp/s8-f1-drawer.png`（抽屉品牌头/底部按钮）、`/tmp/s8-f2-hot.png`（歌单分类抽屉热门组）、`/tmp/s8-f3-theme.png`（设置 Basic 主题开关）、`/tmp/s8-f4-bar.png`（播放条单行标题）、`/tmp/s8-f5-jump.png`（长按播放条跳回我的列表）。当前会话无图像目视输入，截图文本由 OCR 辅助确认；播放条/长按截图用沙盒注入的本地 WAV 音频完成端到端验证。
+
+### 回顾
+- 纯逻辑先行：`MusicNameFormatter`/`ThemeDecision`/`OnlineSongListTagInfo` 用 TDD 锁定格式、主题回退和 hotTag 分组语义，UI 装配后全量回归。
+- 壳层改动集中在 `DrawerTabShell`/`LxPlayerBar`/主题背景，保持各 Tab ViewModel 与初始化签名不变，无需改业务测试。
+- 本环境在线音源 musicUrl 仍不可达；S8 截图用模拟器本地音频 fixture 驱动真实 `PlayerEngine.current` 与 `currentListID`，避免把网络问题误判为 UI 缺陷。
+- 截图密集型验证使用临时 XCUITest target 驱动坐标点击/长按，完成后移除，不进入提交。
+
+### Backlog
+- 横屏布局与横屏设置语义（Android Vertical/Horizontal 双布局）。
+- tempPlayList 独立插队队列（现 `playNext(_:)` 插入 `queue` 近似）。
+- 罗马音歌词建模（Lyric 现仅 translation，rlrc 解析待补）。
+- fontSize 全局应用（现主要作用播放页歌词/设置预览）。
+- 本地歌曲元数据编辑与关联本地文件夹（iOS 安全范围书签/文件 App 导入待设计）。
+- 打开歌单深链解析完善（现支持 ID/部分链接格式，Android 多源正则全集待对齐）。
+- 桌面歌词机制、蓝牙/通知栏媒体按键、缓冲状态字、Log 系统、toast 设施。
+- 评论页/播放详情真机验证（本环境全音源 musicUrl 不可达）。
