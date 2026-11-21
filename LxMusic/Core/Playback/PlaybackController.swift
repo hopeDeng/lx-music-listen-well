@@ -41,6 +41,8 @@ final class PlaybackController: ObservableObject {
     didSet { defaults.set(playMode.rawValue, forKey: Self.playModeKey) }
   }
   @Published private(set) var currentIndex: Int?
+  /// 当前播放来源列表 id（对齐 Android playMusicInfo.listId；nil=临时/未知来源）。
+  @Published private(set) var currentListID: String?
   @Published private(set) var loadingSongID: String?
   @Published private(set) var lyric: Lyric?
   @Published var errorMessage: String?
@@ -183,9 +185,10 @@ final class PlaybackController: ObservableObject {
     return queue[currentIndex]
   }
 
-  func play(queue: [MusicInfo], startingAt index: Int) {
+  func play(queue: [MusicInfo], startingAt index: Int, listID: String? = nil) {
     guard !queue.isEmpty else { return }
     self.queue = queue
+    self.currentListID = listID
     playedList = []
     currentIndex = min(max(index, 0), queue.count - 1)
     loadAndPlayCurrent()

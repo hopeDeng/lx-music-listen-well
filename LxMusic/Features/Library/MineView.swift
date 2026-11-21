@@ -21,12 +21,16 @@ struct MineView: View {
   @State private var isSearching = false
   @State private var isMultiSelect = false
   @State private var managedList: ManagedList?
+  @State private var jumpTarget: Int?
+  /// 来自 PlayerBar 长按的定位请求（token 递增触发）
+  var jumpRequest: Int = 0
 
   static let activeListKey = "mylist.activeListId"
 
-  init(container: AppContainer, playback: PlaybackController) {
+  init(container: AppContainer, playback: PlaybackController, jumpRequest: Int = 0) {
     self.container = container
     self.playback = playback
+    self.jumpRequest = jumpRequest
   }
 
   /// 管理菜单目标（String 包装为 Identifiable 供 sheet(item:)）
@@ -62,7 +66,8 @@ struct MineView: View {
           status: .end,
           isMultiSelect: $isMultiSelect,
           playback: playback,
-          listID: activeListID
+          listID: activeListID,
+          jumpToIndex: jumpTarget
         )
       }
       .background(themeManager.color("c-app-background").ignoresSafeArea())
@@ -107,6 +112,16 @@ struct MineView: View {
     }
     .onAppear { validateActiveList() }
     .onChange(of: library.playlists) { _ in validateActiveList() }
+    .onChange(of: jumpRequest) { _ in
+      guard let listID = playback.currentListID, listID != UserLibraryStore.tempID else { return }
+      if listID != activeListID { activeListID = listID }
+      if activeListID == listID {
+        Task {
+          try? await Task.sleep(nanoseconds: 200_000_000)
+          jumpTarget = playback.currentIndex
+        }
+      }
+    }
   }
 
   // MARK: - 顶栏（对照 MusicList/ActiveList：高 36 + 底部分隔线）
@@ -168,7 +183,7 @@ struct MineView: View {
     guard let index = activeSongs.firstIndex(where: {
       $0.id == song.id && $0.source == song.source
     }) else { return }
-    playback.play(queue: activeSongs, startingAt: index)
+    playback.play(queue: activeSongs, startingAt: index, listID: activeListID)
   }
 
   /// 持久化的 activeList 可能已被删除/不存在，回退 default

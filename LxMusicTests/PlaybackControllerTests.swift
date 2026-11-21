@@ -842,4 +842,24 @@ final class PlaybackControllerTests: XCTestCase {
     XCTAssertTrue(controller.queue.isEmpty)
     XCTAssertNil(defaults.data(forKey: PlaybackController.savedPlayInfoKey))
   }
+
+  // MARK: - S8-T5 播放来源列表上下文
+
+  func testPlayContextCapturesListID() async {
+    let player = FakePlayer()
+    let source = FakeSource()
+    let controller = PlaybackController(player: player, sources: source)
+    let song = MusicInfo(id: "s1", name: "N", singer: "S", source: "kw")
+
+    controller.play(queue: [song], startingAt: 0, listID: "love")
+    XCTAssertEqual(controller.currentListID, "love")
+
+    controller.playNext()
+    XCTAssertEqual(controller.currentListID, "love")
+    controller.playPrevious()
+    XCTAssertEqual(controller.currentListID, "love")
+
+    controller.play(queue: [song], startingAt: 0)
+    XCTAssertNil(controller.currentListID)
+  }
 }

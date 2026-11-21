@@ -9,52 +9,68 @@ struct LxPlayerBar: View {
   @ObservedObject var player: PlayerEngine
   @ObservedObject var playback: PlaybackController
   let onTap: () -> Void
+  let onJumpList: (() -> Void)?
 
   @EnvironmentObject private var themeManager: LxThemeManager
   @EnvironmentObject private var settings: LxSettings
 
   @State private var dragFraction: Double?
+  @State private var keyboardShown = false
 
   var body: some View {
-    if let current = player.current {
-      VStack(spacing: 0) {
-        progressBar
+    Group {
+      if settings.bool("common.autoHidePlayBar") && keyboardShown {
+        EmptyView()
+      } else if let current = player.current {
+        VStack(spacing: 0) {
+          progressBar
 
-        HStack(spacing: 10) {
-          cover(current)
+          HStack(spacing: 10) {
+            cover(current)
 
-          VStack(alignment: .leading, spacing: 2) {
-            Text(current.name)
-              .font(.system(size: 14, weight: .medium))
-              .foregroundColor(themeManager.color("c-font"))
-              .lineLimit(1)
-            Text(current.singer)
-              .font(.system(size: 11))
-              .foregroundColor(themeManager.color("c-font-label"))
-              .lineLimit(1)
-          }
-          .frame(maxWidth: .infinity, alignment: .leading)
+            Text(MusicNameFormatter.title(
+              template: settings.string("download.fileName").isEmpty
+                ? "歌名 - 歌手" : settings.string("download.fileName"),
+              song: current
+            ))
+            .font(.system(size: 14, weight: .medium))
+            .foregroundColor(themeManager.color("c-font-label"))
+            .lineLimit(1)
+            .frame(maxWidth: .infinity, alignment: .leading)
 
-          controlButton(
-            player.state.isPlaying ? "pause.fill" : "play.fill",
-            size: 22,
-            tint: themeManager.color("c-primary")
-          ) {
-            player.toggle()
+            controlButton(
+              player.state.isPlaying ? "pause.fill" : "play.fill",
+              size: 22,
+              tint: themeManager.color("c-primary")
+            ) {
+              player.toggle()
+            }
+            controlButton("forward.fill", size: 16, tint: themeManager.color("c-font")) {
+              playback.playNext()
+            }
           }
-          controlButton("forward.fill", size: 16, tint: themeManager.color("c-font")) {
-            playback.playNext()
-          }
+          .padding(.horizontal, 12)
+          .padding(.vertical, 8)
+          .contentShape(Rectangle())
+          .gesture(
+            LongPressGesture(minimumDuration: 0.4)
+              .onEnded { _ in
+                if playback.currentListID != nil { onJumpList?() }
+              }
+              .exclusively(before: TapGesture().onEnded { onTap() })
+          )
         }
-        .padding(.horizontal, 12)
-        .padding(.vertical, 8)
-        .contentShape(Rectangle())
-        .onTapGesture(perform: onTap)
+        .background(
+          themeManager.color("c-content-background").opacity(0.96)
+            .background(.ultraThinMaterial)
+        )
       }
-      .background(
-        themeManager.color("c-content-background").opacity(0.96)
-          .background(.ultraThinMaterial)
-      )
+    }
+    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+      keyboardShown = true
+    }
+    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+      keyboardShown = false
     }
   }
 

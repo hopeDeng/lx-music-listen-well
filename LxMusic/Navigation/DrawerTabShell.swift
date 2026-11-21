@@ -21,12 +21,16 @@ struct DrawerTabShell: View {
   let onOpenPlayer: () -> Void
   let onOpenQueue: () -> Void
   let onExit: () -> Void
+  let onJumpList: () -> Void
+  var jumpListRequest: Int = 0
 
   init(
     container: AppContainer,
     onOpenPlayer: @escaping () -> Void,
     onOpenQueue: @escaping () -> Void,
-    onExit: @escaping () -> Void
+    onExit: @escaping () -> Void,
+    onJumpList: @escaping () -> Void,
+    jumpListRequest: Int = 0
   ) {
     self.container = container
     _playback = ObservedObject(wrappedValue: container.playback)
@@ -35,6 +39,8 @@ struct DrawerTabShell: View {
     self.onOpenPlayer = onOpenPlayer
     self.onOpenQueue = onOpenQueue
     self.onExit = onExit
+    self.onJumpList = onJumpList
+    self.jumpListRequest = jumpListRequest
   }
 
   private var selectedTab: LxNavTab {
@@ -116,7 +122,7 @@ struct DrawerTabShell: View {
         .tag(LxNavTab.top)
 
         page {
-          MineView(container: container, playback: playback)
+          MineView(container: container, playback: playback, jumpRequest: jumpListRequest)
         }
         .tag(LxNavTab.love)
 
@@ -136,7 +142,11 @@ struct DrawerTabShell: View {
       LxPlayerBar(
         player: container.player,
         playback: playback,
-        onTap: onOpenPlayer
+        onTap: onOpenPlayer,
+        onJumpList: {
+          lastTabRaw = LxNavTab.love.rawValue
+          onJumpList()
+        }
       )
     }
   }

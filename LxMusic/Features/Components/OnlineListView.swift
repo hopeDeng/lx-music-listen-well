@@ -20,6 +20,8 @@ struct OnlineListView: View {
   @ObservedObject var playback: PlaybackController
   /// 我的列表上下文列表 id（nil = 在线搜索/歌单详情，⋮ 菜单走在线版）
   var listID: String? = nil
+  /// 外部请求跳转到指定 index（一次性 token 变化时触发）
+  var jumpToIndex: Int? = nil
   var onLoadMore: () -> Void = {}
   var onRefresh: (() -> Void)? = nil
   /// 随列表滚动的头部（对照 Android OnlineList 的 ListHeaderComponent，歌单详情用）
@@ -43,31 +45,37 @@ struct OnlineListView: View {
 
   var body: some View {
     ZStack(alignment: .bottom) {
-      ScrollView {
-        LazyVStack(spacing: 0) {
-          if let header {
-            header
-          }
-          // 用 offset 作 id：我的列表允许重复歌曲（去重前同 id 共存），element.id 会冲突
-          ForEach(Array(songs.enumerated()), id: \.offset) { index, song in
-            OnlineSongRow(
-              song: song,
-              index: index,
-              showSource: effectiveShowSource,
-              isSelected: isMultiSelect && model.selected.contains(index),
-              onTap: { handleTap(index) },
-              onLongPress: { handleLongPress(index) },
-              onMenu: { menuSong = song }
-            )
-            .onAppear {
-              if index == songs.count - 1 { triggerLoadMore() }
+      ScrollViewReader { proxy in
+        ScrollView {
+          LazyVStack(spacing: 0) {
+            if let header {
+              header
             }
+            // 用 offset 作 id：我的列表允许重复歌曲（去重前同 id 共存），element.id 会冲突
+            ForEach(Array(songs.enumerated()), id: \.offset) { index, song in
+              OnlineSongRow(
+                song: song,
+                index: index,
+                showSource: effectiveShowSource,
+                isSelected: isMultiSelect && model.selected.contains(index),
+                onTap: { handleTap(index) },
+                onLongPress: { handleLongPress(index) },
+                onMenu: { menuSong = song }
+              )
+              .onAppear {
+                if index == songs.count - 1 { triggerLoadMore() }
+              }
+            }
+            footer
+              .padding(.bottom, isMultiSelect ? 40 : 0)
           }
-          footer
-            .padding(.bottom, isMultiSelect ? 40 : 0)
+        }
+        .modifier(OptionalRefresh(onRefresh: onRefresh))
+        .onChange(of: jumpToIndex) { target in
+          guard let target, songs.indices.contains(target) else { return }
+          withAnimation { proxy.scrollTo(target, anchor: .center) }
         }
       }
-      .modifier(OptionalRefresh(onRefresh: onRefresh))
 
       if isMultiSelect {
         MultipleModeBar(model: $model, count: songs.count) {
@@ -147,7 +155,11 @@ struct OnlineListView: View {
     }
     let info = MusicInfo(onlineSong: songs[index])
     if settings.bool("list.isClickPlayList") {
-      playback.play(queue: songs.map(MusicInfo.init(onlineSong:)), startingAt: index)
+      playback.play(
+        queue: songs.map(MusicInfo.init(onlineSong:)),
+        startingAt: index,
+        listID: listID
+      )
     } else {
       playback.playSingle(info)
     }

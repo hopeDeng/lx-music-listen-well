@@ -13,6 +13,7 @@ struct RootView: View {
   @State private var showPact = false
   @State private var showFreeAlert = false
   @State private var showExitConfirm = false
+  @State private var jumpListToken = 0
 
   init(container: AppContainer) {
     self.container = container
@@ -25,7 +26,9 @@ struct RootView: View {
       container: container,
       onOpenPlayer: { isPlayerPresented = true },
       onOpenQueue: { showQueue = true },
-      onExit: { showExitConfirm = true }
+      onExit: { showExitConfirm = true },
+      onJumpList: { jumpListToken += 1 },
+      jumpListRequest: jumpListToken
     )
     .overlay(alignment: .top) {
       if let toast = downloads.toast {
