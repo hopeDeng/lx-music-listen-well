@@ -159,3 +159,9 @@ struct OnlineTag: Equatable, Identifiable {
     id = raw["id"]?.stringValue ?? raw["name"]?.stringValue ?? ""
   }
 }
+
+/// M/store/songlist/state.ts TagInfo：tags（分组）与 hotTag（顶层热门列表）。
+struct OnlineSongListTagInfo: Equatable {
+  let tags: [OnlineTag]
+  let hotTag: [OnlineTag]
+}
