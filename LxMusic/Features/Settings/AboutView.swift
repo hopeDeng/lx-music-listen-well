@@ -13,7 +13,7 @@ struct AboutView: View {
         appHeader
 
         card(title: "关于动听音悦") {
-          Text("动听音悦是一款基于 LX Music 音源生态的 iOS 音乐播放器，支持多音源搜索播放、在线歌单与排行榜、滚动歌词与翻译、本地音乐、下载以及 WebDAV 同步。")
+          Text("动听音悦是一款基于 LX Music 音源生态的 iOS 音乐播放器，支持多音源搜索播放、在线歌单与排行榜、滚动歌词与翻译、本地音乐、下载以及局域网数据同步。")
         }
 
         card(title: "为什么叫「动听音悦」") {

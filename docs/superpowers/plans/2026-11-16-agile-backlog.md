@@ -254,7 +254,7 @@
 - [x] T1 运行时 buffer/zlib/randomBytes：`ZlibBridge`（zlib 信封 0x78 0x9C + Compression COMPRESSION_ZLIB raw deflate + adler32 BE；inflate 校验 CMF&0x0F==8 且 (CMF<<8|FLG)%31==0），SourceRuntime utils 桥接 + bytesToBase64 二进制安全，TDD（node 对照 fixture `eJzLSM3JyQcABiwCFQ==`）。
 - [x] T2 pic action provider：`picURL(for:)` async 非 throwing + `validatedPicURL` ≤2048 /^https?:/，封面加载失败回退，TDD。
 - [x] T3 设置壳+Basic+Player：横向 10 分组 Tab nav（高 50）+单滚动页 scrollTo 锚点；LxSection 5px 竖条/LxCheckRow/LxRadioGroup need/LxInputRow onBlur/LxSliderRow；Basic 9 开关+主题网格（29px 色块/36px 框）+语言+fontSize 预览+apiSource 单选+「自定义源管理」入口；Player 10 开关+cacheSize 1GB 钳制+音质 4 单选（label 用原始 id，对照 Android PlayHighQuality）。
-- [x] T4 其余八分组：桌面歌词置灰、备份 .lxmc 导入/导出（冲突覆盖/新建副本）、其他缓存清理确认、版本检查更新、关于链接、同步暂留 legacy WebDAV 段（S7 清理）。
+- [x] T4 其余八分组：桌面歌词置灰、备份 .lxmc 导入/导出（冲突覆盖/新建副本）、其他缓存清理确认、版本检查更新、关于链接、同步暂留 legacy 远程备份段（S7 清理）。
 - [x] T5 user-api 单选激活+在线导入+管理：common.apiSource 单活（""/default/bundled-default→bundled-default），无多源 fallback，scriptError 暴露；ScriptStore importOnline /^https?:\/\//+9MB、上限 20、id user_api_rand3_ts、元数据截断 name24/desc36/author56/homepage1024/version36；删除当前源回退 default；setAllowShowUpdateAlert。
 - [x] T6 收尾修复+验证：sheet 内 NavigationView+toolbar 在 iOS18 模拟器点击失效→SourceManagerView 纯 SwiftUI 头部（关闭/标题/+Menu 本地导入/在线导入），sheet 挂 SettingsView 外层；横向 Tab 与内容同处一个 ScrollViewReader 时 scrollTo 静默失效→reader 仅包内容、onChange(activeGroup) 跳转；scrollDismissesKeyboard(.immediately) 近似 Android onBlur 回写；i18n 缺键补齐（list_import_part_button_copy/setting_version_show_ver_modal/version_title_latest/setting_basic_source_default/setting_basic_source_user_api_btn）。
 - 全量 366 测试通过（S5 337 + S6 新增 29）；unsigned IPA 3.0M（3,132,656 字节，LxMusic-unsigned.ipa，sha256 a25a23eb5bc53b0a9373b81e092ba7ca6f7f954e824f0fa92cfa2d5a1cc64596）。
@@ -269,9 +269,9 @@
 
 ### Backlog
 - 评论页 Comment（S7）：hot/new 双 tab limit 15 分页+楼层回复+五源 comment API（musicSdk/<src>/comment.js），入口仅 PlayDetail MoreBtn。
-- lx sync 客户端（S7）：hello/id/ah 握手（md5+AES-128-ECB+RSA-2048 OAEP）、WS message2call RPC、>1024 gzip cg_ 前缀、ping 31s、backoff 重连、list/dislike 双模块 merge/overwrite 模式弹窗；替换 legacy WebDAV 同步段。
+- lx sync 客户端（S7）：hello/id/ah 握手（md5+AES-128-ECB+RSA-2048 OAEP）、WS message2call RPC、>1024 gzip cg_ 前缀、ping 31s、backoff 重连、list/dislike 双模块 merge/overwrite 模式弹窗；替换 legacy 远程备份同步段。
 - 不喜欢规则（S7）：name@singer 换行规则串 @dislike_list、player 切歌过滤+歌曲菜单不喜欢+当前曲被 dislike 时 playNext(true)、设置 Other 规则编辑弹窗。
 - PactModal（S7）：common.isAgreePact 首启 20s 倒计时接受/不接受退出，接受后免费开源提示；VersionModal 更新窗口（version.json 8 源回退、忽略版本）替换现检查更新 alert。
-- 清理自建遗留（S7）：SyncSettingsSection/SyncService/WebDAVClient+SyncSettingsGroup WebDAV 段、HomeView/HomeViewModel/UserPlaylistDetailView/RecentSongsView、AccountBindingView（AccountStore 连带评估）、MiniPlayerView/LyricDetailView/LxSongBadge；CommentSheet/OnlineComment 由 Comment 页评估复用。
+- 清理自建遗留（S7）：同步遗留三件套（设置段/服务/远程备份客户端）+SyncSettingsGroup 遗留同步段、HomeView/HomeViewModel/UserPlaylistDetailView/RecentSongsView、AccountBindingView（AccountStore 连带评估）、MiniPlayerView/LyricDetailView/LxSongBadge；CommentSheet/OnlineComment 由 Comment 页评估复用。
 - 桌面歌词机制、fontSize 全局应用、allowShowUpdateAlert 更新通道实测、Log 系统、横屏设置语义、useSystemFileSelector/alwaysKeepStatusbarHeight 语义。
 - toast 设施（现 alert 近似）。

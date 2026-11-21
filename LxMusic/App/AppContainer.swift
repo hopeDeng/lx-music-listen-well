@@ -52,7 +52,16 @@ final class AppContainer: ObservableObject {
     downloader: URLSessionFileDownloader()
   )
 
-  lazy var sync = SyncService(library: library)
+  let syncModeSelection = SyncModeSelection()
+
+  lazy var syncClient = SyncClient(
+    transport: URLSessionSyncTransport(),
+    library: library,
+    dislike: dislike,
+    selectSyncMode: { [syncModeSelection] serverName, module in
+      await syncModeSelection.select(serverName: serverName, module: module)
+    }
+  )
 
   lazy var dislike = DislikeStore(settings: settings)
 

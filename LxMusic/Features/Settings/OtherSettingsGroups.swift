@@ -3,7 +3,7 @@ import UIKit
 
 /// 设置页其余八分组中的六组（List/Search/LyricDesktop/Backup/Other/Version）
 /// + Sync/About 装配组，对照 Android `settings/` 同名目录（S6-T4）。
-/// Sync 复用现有 WebDAV SyncSettingsSection；About 四链接对照 About.tsx:24-40。
+/// Sync 接 lx-sync 客户端（S7-T6）；About 四链接对照 About.tsx:24-40。
 
 // MARK: - 列表设置（settings/List/index.tsx）
 
@@ -498,19 +498,22 @@ struct VersionSettingsGroup: View {
   }
 }
 
-// MARK: - 数据同步（settings/Sync/index.tsx + 现有 WebDAV 段）
+// MARK: - 数据同步（settings/Sync/index.tsx + IsEnable.tsx）
 
 /// Android 局域网同步：enable（host 空禁用）+ host 校验 /^https?:\/\/\S+/i
-/// + authCode + 历史地址简版。iOS 无局域网同步客户端（Backlog），
-/// 开关/地址/连接码仅保存配置；下方保留现有 WebDAV 上传/下载段。
+/// + authCode + 历史地址简版；开关驱动 SyncClient.start/stop，
+/// auth 失败弹连接码确认框（对照 IsEnable.tsx ConfirmAlert）。
 struct SyncSettingsGroup: View {
-  @ObservedObject var container: AppContainer
+  @ObservedObject var syncClient: SyncClient
+  @ObservedObject var modeSelection: SyncModeSelection
   @EnvironmentObject private var settings: LxSettings
   @EnvironmentObject private var i18n: LxI18n
   @EnvironmentObject private var themeManager: LxThemeManager
 
   @State private var showHistory = false
   @State private var showHostError = false
+  @State private var showAuthCodeAlert = false
+  @State private var authCodeEntry = ""
 
   /// 对照 IsEnable.tsx addressRxp = /^https?:\/\/\S+/i。
   static func isValidHost(_ text: String) -> Bool {
@@ -523,31 +526,57 @@ struct SyncSettingsGroup: View {
     (settings.value("sync.hostHistory") as? [String]) ?? []
   }
 
+  /// IsEnable.tsx status 分支：blockedIp/authFailed 特判，其余 message 优先。
+  private var statusText: String {
+    guard isEnable else { return i18n.t("sync_status_disabled") }
+    let status = syncClient.status
+    switch status.message {
+    case "Blocked IP": return i18n.t("setting_sync_code_blocked_ip")
+    case "Auth failed": return i18n.t("setting_sync_code_fail")
+    default:
+      if !status.message.isEmpty { return status.message }
+      return status.status ? i18n.t("setting_sync_status_enabled") : i18n.t("sync_status_disabled")
+    }
+  }
+
   var body: some View {
     LxSection(title: i18n.t("setting_sync")) {
       enableRow
-      Text(i18n.t("setting_sync_status", ["status": i18n.t("sync_status_disabled")]))
+      Text(i18n.t("setting_sync_status", ["status": statusText]))
         .font(.system(size: 13))
         .foregroundColor(themeManager.color("c-font-label"))
         .padding(.leading, 25)
       hostInput
       authCodeInput
       historyButton
-      Text("iOS 暂未实现局域网同步连接，以上仅保存配置（Backlog）；可用下方 WebDAV 备份。")
-        .font(.system(size: 11))
-        .foregroundColor(themeManager.color("c-font-label"))
-        .padding(.leading, 25)
-
-      SyncSettingsSection(sync: container.sync)
-        .padding(.top, 6)
     }
     .alert(i18n.t("setting_sync_host_label"), isPresented: $showHostError) {
       Button(i18n.t("ok"), role: .cancel) {}
     } message: {
       Text(i18n.t("setting_sync_host_value_error_tip"))
     }
+    .alert(i18n.t("setting_sync_code_label"), isPresented: $showAuthCodeAlert) {
+      TextField(i18n.t("setting_sync_code_input_tip"), text: $authCodeEntry)
+      Button(i18n.t("ok")) {
+        let code = authCodeEntry.trimmingCharacters(in: .whitespacesAndNewlines)
+        authCodeEntry = ""
+        settings.set("sync.authCode", code)
+        startSync(authCode: code)
+      }
+      Button(i18n.t("cancel"), role: .cancel) { authCodeEntry = "" }
+    }
+    .onChange(of: syncClient.status.message) { message in
+      if message == "Missing auth code" || message == "Auth failed" {
+        showAuthCodeAlert = true
+      }
+    }
     .sheet(isPresented: $showHistory) {
       historySheet
+    }
+    .sheet(item: $modeSelection.request, onDismiss: { modeSelection.cancel() }) { request in
+      SyncModeModal(request: request) { mode in
+        modeSelection.choose(mode)
+      }
     }
   }
 
@@ -557,7 +586,13 @@ struct SyncSettingsGroup: View {
       get: { isEnable },
       set: { enable in
         settings.set("sync.enable", enable)
-        if enable { addHistory(host) }
+        if enable {
+          addHistory(host)
+          startSync(authCode: settings.string("sync.authCode"))
+        } else {
+          modeSelection.cancel()
+          syncClient.stop()
+        }
       }
     )) {
       Text(i18n.t("setting_sync_enable"))
@@ -568,6 +603,19 @@ struct SyncSettingsGroup: View {
     .padding(.leading, 25)
     .padding(.vertical, 4)
     .disabled(host.isEmpty)
+  }
+
+  private func startSync(authCode: String) {
+    let host = host
+    Task {
+      do {
+        try await syncClient.start(host: host, authCode: authCode.isEmpty ? nil : authCode)
+      } catch let error as SyncClientError {
+        if error == .missingAuthCode || error == .authFailed {
+          showAuthCodeAlert = true
+        }
+      } catch {}
+    }
   }
 
   private var hostInput: some View {
@@ -622,8 +670,29 @@ struct SyncSettingsGroup: View {
   }
 
   /// History.tsx 简版：行点击选用 + × 删除，空列表提示。
+  /// iOS18 模拟器 sheet 内禁用 NavigationView/.toolbar，纯 HStack header。
   private var historySheet: some View {
-    NavigationView {
+    VStack(spacing: 0) {
+      HStack(spacing: 0) {
+        Button {
+          showHistory = false
+        } label: {
+          Image(systemName: "chevron.left")
+            .font(.system(size: 18, weight: .semibold))
+            .foregroundColor(themeManager.color("c-font"))
+            .frame(width: 44, height: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+
+        Text(i18n.t("setting_sync_history_title"))
+          .font(.system(size: 16))
+          .foregroundColor(themeManager.color("c-font"))
+          .lineLimit(1)
+          .frame(maxWidth: .infinity)
+
+        Color.clear.frame(width: 44, height: 44)
+      }
       ScrollView {
         VStack(alignment: .leading, spacing: 0) {
           if history.isEmpty {
@@ -667,15 +736,8 @@ struct SyncSettingsGroup: View {
         }
         .padding(.horizontal, 15)
       }
-      .navigationTitle(i18n.t("setting_sync_history_title"))
-      .navigationBarTitleDisplayMode(.inline)
-      .toolbar {
-        ToolbarItem(placement: .cancellationAction) {
-          Button(i18n.t("cancel")) { showHistory = false }
-        }
-      }
     }
-    .navigationViewStyle(.stack)
+    .background(themeManager.color("c-app-background").ignoresSafeArea())
     .presentationDetents([.medium, .large])
   }
 

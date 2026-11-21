@@ -124,7 +124,7 @@ struct SettingsView: View {
     case .list:
       ListSettingsGroup()
     case .sync:
-      SyncSettingsGroup(container: container)
+      SyncSettingsGroup(syncClient: container.syncClient, modeSelection: container.syncModeSelection)
     case .backup:
       BackupSettingsGroup()
     case .other:

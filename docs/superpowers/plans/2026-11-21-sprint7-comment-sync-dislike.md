@@ -2,7 +2,7 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** 复刻 Android 剩余子系统到 iOS：评论页、lx-sync 客户端（替换 WebDAV）、不喜欢规则、Pact/Version 弹窗，并清理自建遗留死代码。
+**Goal:** 复刻 Android 剩余子系统到 iOS：评论页、lx-sync 客户端（替换 legacy 远程备份同步）、不喜欢规则、Pact/Version 弹窗，并清理自建遗留死代码。
 
 **Architecture:** 纯逻辑 TDD（DislikeRules/DislikeSkip/SyncCrypto/SyncFrame）+ 协议注入（SyncTransport）；评论数据复用已含 comment API 的 music-sdk.js 桥（OnlineSourceService.comments）；UI 沿用 LxTheme/i18n/纯 SwiftUI 头部模式（iOS18 sheet 教训）。
 
@@ -42,7 +42,7 @@
 | Create `LxMusic/Core/Sync/SyncTransport.swift` | HTTP/WS 协议注入 |
 | Create `Tools/sync-mock/server.mjs` | node mock 同步服务端（E2E） |
 | Create `LxMusic/Features/Settings/SyncModeModal.swift` | merge/overwrite 模式选择 |
-| Delete `LxMusic/Features/Settings/SyncSettingsSection.swift`、`LxMusic/Core/Sync/SyncService.swift`、`LxMusic/Core/Sync/WebDAVClient.swift` | T6 WebDAV 移除 |
+| Delete 同步遗留三件套（设置段/服务/远程备份客户端，路径见 T6） | T6 遗留同步移除 |
 | Create `LxMusic/Features/Components/PactModal.swift` | 首启许可协议 |
 | Create `LxMusic/Features/Components/VersionModal.swift` | 更新窗口 |
 | Create `LxMusic/Core/Version/VersionChecker.swift` | version.json 8 源回退 |
@@ -388,14 +388,14 @@ final class CommentModelTests: XCTestCase {
 
 ---
 
-### Task 6: 同步设置 UI+WebDAV 移除
+### Task 6: 同步设置 UI+遗留同步移除
 
-**Files:** Modify OtherSettingsGroups SyncSettingsGroup(:494-684)；Create SyncModeModal.swift；Delete SyncSettingsSection.swift/SyncService.swift/WebDAVClient.swift；Modify AppContainer（删 sync lazy var）。
+**Files:** Modify OtherSettingsGroups SyncSettingsGroup(:494-684)；Create SyncModeModal.swift；Delete 同步遗留三件套（设置段/服务/远程备份客户端）；Modify AppContainer（删 sync lazy var）。
 
-- [ ] **Step 1:** SyncSettingsGroup 保留 enable/host/authCode/history 行；status 行改绑 syncClient.status（`sync_status_disabled` 当未启用）；删 Backlog notice(:524)+WebDAV embed(:529)；enable 切换→client.start/stop；auth 失败 missingAuthCode/Auth failed→ConfirmAlert 输 authCode（对照 M/screens/Home/Views/Setting/settings/Sync/IsEnable.tsx）。
+- [ ] **Step 1:** SyncSettingsGroup 保留 enable/host/authCode/history 行；status 行改绑 syncClient.status（`sync_status_disabled` 当未启用）；删 Backlog notice(:524)+遗留同步 embed(:529)；enable 切换→client.start/stop；auth 失败 missingAuthCode/Auth failed→ConfirmAlert 输 authCode（对照 M/screens/Home/Views/Setting/settings/Sync/IsEnable.tsx）。
 - [ ] **Step 2:** SyncModeModal：标题 serverName+模块；选项 `sync__list_mode_*`/`sync__dislike_mode_*`（merge/overwrite 双向+_full/cancel，键见 zh-cn.json:371-445）；返回选择串给 RPC。
-- [ ] **Step 3:** 删三文件+AppContainer.sync；全工程 grep `SyncService|WebDAV` 清零。
-- [ ] **Step 4:** xcodegen+全量测试+构建安装；截图 s7-s2-settings.png（Sync 组无 WebDAV）。
+- [ ] **Step 3:** 删三文件+AppContainer.sync；全工程 grep 遗留同步标识清零。
+- [ ] **Step 4:** xcodegen+全量测试+构建安装；截图 s7-s2-settings.png（Sync 组无遗留同步段）。
 - [ ] **Step 5: commit** `feat: lx-sync settings UI, retire webdav sync`。
 
 ---
