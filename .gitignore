@@ -5,3 +5,4 @@ xcuserdata/
 *.xcuserstate
 *.ipa
 Tools/music-sdk/node_modules/
+Tools/sync-mock/node_modules/
