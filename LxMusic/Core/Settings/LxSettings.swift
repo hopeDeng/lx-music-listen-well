@@ -24,6 +24,7 @@ final class LxSettings: ObservableObject {
       "common.autoHidePlayBar": true,
       "common.drawerLayoutPosition": "left",
       "common.homePageScroll": true,
+      "common.homePagination": true,
       "common.allowProgressBarSeek": true,
       "common.showBackBtn": false,
       "common.showExitBtn": true,

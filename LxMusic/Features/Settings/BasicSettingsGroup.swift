@@ -19,7 +19,7 @@ struct BasicSettingsGroup: View {
       LxCheckRow(title: i18n.t("setting_basic_show_back_btn"), key: "common.showBackBtn")
       LxCheckRow(title: i18n.t("setting_basic_show_exit_btn"), key: "common.showExitBtn")
       LxCheckRow(title: i18n.t("setting_basic_auto_hide_play_bar"), key: "common.autoHidePlayBar")
-      LxCheckRow(title: i18n.t("setting_basic_home_page_scroll"), key: "common.homePageScroll")
+      LxCheckRow(title: i18n.t("setting_home_pagination"), key: "common.homePagination")
       LxCheckRow(title: i18n.t("setting_basic_allow_progress_bar_seek"), key: "common.allowProgressBarSeek")
       LxCheckRow(title: i18n.t("setting_basic_use_system_file_selector"), key: "common.useSystemFileSelector")
       LxCheckRow(title: i18n.t("setting_basic_always_keep_statusbar_height"), key: "common.alwaysKeepStatusbarHeight")

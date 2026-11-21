@@ -126,6 +126,10 @@ struct DrawerTabShell: View {
         .tag(LxNavTab.setting)
       }
       .tabViewStyle(.page(indexDisplayMode: .never))
+      .background(
+        PagerScrollConfigurator(enabled: settings.bool("common.homePagination"))
+          .frame(width: 0, height: 0)
+      )
     }
     .background(themeManager.color("c-app-background").ignoresSafeArea())
     .safeAreaInset(edge: .bottom, spacing: 0) {
