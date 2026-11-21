@@ -79,7 +79,7 @@ struct ListManageMenu: View {
       }
     }
     .navigationViewStyle(.stack)
-    .presentationDetents([.medium, .large])
+    .lxPresentationDetents([.medium, .large] as Set<LxDetent>)
     // MARK: 新建 / 重命名
     .sheet(isPresented: $showCreate) {
       PlaylistNameSheet(title: i18n.t("list_create"), commitTitle: i18n.t("confirm")) { name in
@@ -373,7 +373,7 @@ private struct ListSortSheet: View {
       }
     }
     .navigationViewStyle(.stack)
-    .presentationDetents([.medium, .large])
+    .lxPresentationDetents([.medium, .large] as Set<LxDetent>)
   }
 
   private func section<Content: View>(

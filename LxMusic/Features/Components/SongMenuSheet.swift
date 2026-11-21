@@ -90,8 +90,8 @@ struct SongMenuSheet: View {
     }
     .frame(maxWidth: .infinity, alignment: .leading)
     .padding(.top, 12)
-    .presentationDetents([.height(menuHeight)])
-    .presentationDragIndicator(.visible)
+    .lxPresentationDetents([LxDetent.height(menuHeight)] as Set<LxDetent>)
+    .lxPresentationDragIndicator(true)
     .sheet(isPresented: $showAddPicker) {
       AddToPlaylistSheet(songs: targetSongs) {
         onFinished()
@@ -398,7 +398,7 @@ struct AddToPlaylistSheet: View {
         }
       }
     }
-    .presentationDetents([.medium, .large])
+    .lxPresentationDetents([.medium, .large] as Set<LxDetent>)
   }
 
   private struct MoveTarget {

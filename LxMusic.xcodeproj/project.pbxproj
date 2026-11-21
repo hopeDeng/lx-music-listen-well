@@ -106,6 +106,7 @@
 		8A1930BC37708B89340E88912AD2D3FE /* VersionChecker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 70722F36FAA28AA85DE912103F713BB7 /* VersionChecker.swift */; };
 		8A9FA03D46CD6A014D835A14ABD51C71 /* SourceRuntime.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3848D363E63D3B391647FB52844285AC /* SourceRuntime.swift */; };
 		8B77174D7B84B1FA133DA7E94771B592 /* SyncModeModal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 36D0F4F9819E7BEC9BCB1331896BB6EA /* SyncModeModal.swift */; };
+		8D1DC3E8FF2775BDEC136D8501F522E1 /* iOS16Compat.swift in Sources */ = {isa = PBXBuildFile; fileRef = B6CB6593D63E445F1873220DD01B94E3 /* iOS16Compat.swift */; };
 		8DC25760141FB45F2418FEE12CAAF875 /* ToggleSourceMatcher.swift in Sources */ = {isa = PBXBuildFile; fileRef = CB34352CE42D3AE92CD829FB8BD4C23C /* ToggleSourceMatcher.swift */; };
 		8F5419E56CDD7B82AAA62153452503BC /* PactModal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 30E46D9C7056AA566CACFA46B8006081 /* PactModal.swift */; };
 		8F77AE334A9B4105FB5CF01C13BD8F1C /* LxI18nTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 42CCB6B7902A3F62BF0A5EB526DD3314 /* LxI18nTests.swift */; };
@@ -142,6 +143,7 @@
 		C447F5E86421603169241326F06EA033 /* VersionCheckerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01845D04AB3D0D4EEF5ED3B21F9EA883 /* VersionCheckerTests.swift */; };
 		C93540DA7881B3B14007E941997C742C /* PlayerEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D92844E25F3E7FE7E4FF97D205095BA /* PlayerEngineTests.swift */; };
 		CACD704193A5A1D771DA92B00D91E070 /* LxScreenBackgroundTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE1D95B98D7F5701449B5D5C1AD6125F /* LxScreenBackgroundTests.swift */; };
+		CACE7BA56AC1C457F353723B00B8EF81 /* FlowLayoutMathTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6F8B163019F0675760CA6E429E666A4 /* FlowLayoutMathTests.swift */; };
 		CFB1899BD2A890F75B9A227ACB1C8EB6 /* ThemeGridPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4526EA8F22A976C29D0444F43B5E106F /* ThemeGridPicker.swift */; };
 		D127C9BF59AC2D2159A4F23A9E34859D /* LxScreenBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99298359D44BE3710037A71B5A665EEF /* LxScreenBackground.swift */; };
 		D16918BB8AB82BD936FAE0ABFDA60B90 /* CryptoPrimitivesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A5A6276D370824B790736922869CA0A /* CryptoPrimitivesTests.swift */; };
@@ -176,6 +178,7 @@
 		F0BF954FA54D220C3024D90131BA2066 /* LocalMusicStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CBC1A144ACA47191B11EF781555B253 /* LocalMusicStore.swift */; };
 		F167D775F1167E4B131DAC9D982A8613 /* PlayerSettingsGroup.swift in Sources */ = {isa = PBXBuildFile; fileRef = 88619C1D2171E660F0E1869FF468CBB0 /* PlayerSettingsGroup.swift */; };
 		F428DB378415B8763F8B233121EFC66E /* OnlineComment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8FBD0D2C95FD1BEB6C58DF2C9FFD476E /* OnlineComment.swift */; };
+		FB1207AED2DCEFD9CA50DCC46BC3ED85 /* FlowLayoutMath.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A7EEEE8CBBD15E224B0490811E4D6D8 /* FlowLayoutMath.swift */; };
 		FB6BBB0F8CADC07025898D026DE11CC0 /* LxPlayerBar.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6AD0A5E9DDD16F2A30FEA9880EFFCD9E /* LxPlayerBar.swift */; };
 		FB6D6C7D843F50F9C77A928E907A129C /* NowPlayingView.swift in Sources */ = {isa = PBXBuildFile; fileRef = B409ED266D3A171456A37060D2979E66 /* NowPlayingView.swift */; };
 		FB895CB8AD29BAA818BE486FA65650CC /* PlaylistNameSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE85E5627F494BA53D3E24AE40B4E83D /* PlaylistNameSheet.swift */; };
@@ -241,6 +244,7 @@
 		36D0F4F9819E7BEC9BCB1331896BB6EA /* SyncModeModal.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncModeModal.swift; sourceTree = "<group>"; };
 		3747B9D42B1AC3ED92AE33756571843F /* UserLibrarySnapshot.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserLibrarySnapshot.swift; sourceTree = "<group>"; };
 		3848D363E63D3B391647FB52844285AC /* SourceRuntime.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SourceRuntime.swift; sourceTree = "<group>"; };
+		3A7EEEE8CBBD15E224B0490811E4D6D8 /* FlowLayoutMath.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowLayoutMath.swift; sourceTree = "<group>"; };
 		3F2C8E03D04A68DF1254DAB94AC683CC /* LxThemeManager.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LxThemeManager.swift; sourceTree = "<group>"; };
 		42CCB6B7902A3F62BF0A5EB526DD3314 /* LxI18nTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LxI18nTests.swift; sourceTree = "<group>"; };
 		42FC8FBC1A80CBE9D21D7DD5510B7B59 /* OnlineListView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnlineListView.swift; sourceTree = "<group>"; };
@@ -315,6 +319,7 @@
 		A2A738E6BB71976453B285344769D8F0 /* SettingsComponents.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsComponents.swift; sourceTree = "<group>"; };
 		A32A982EFDF9A7C6D18705C38BE6CA07 /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		A57321894B1FCE72307515434C0A820F /* OnlineSourceCacheTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnlineSourceCacheTests.swift; sourceTree = "<group>"; };
+		A6F8B163019F0675760CA6E429E666A4 /* FlowLayoutMathTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowLayoutMathTests.swift; sourceTree = "<group>"; };
 		ABD2D0297444E79F5AF58D51F7B23ED1 /* SyncProtocol.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SyncProtocol.swift; sourceTree = "<group>"; };
 		AD2884E85E86040C30EF1C81A6341943 /* UserLibraryStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = UserLibraryStoreTests.swift; sourceTree = "<group>"; };
 		ADB75626985134B4EB063440F029D8EC /* LxThemeModelTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LxThemeModelTests.swift; sourceTree = "<group>"; };
@@ -325,6 +330,7 @@
 		B31850412B9E744DA37972156FDEEF67 /* MusicPositionSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicPositionSheet.swift; sourceTree = "<group>"; };
 		B3C7918FB8B3D1BB2D9230AEE967025E /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
 		B409ED266D3A171456A37060D2979E66 /* NowPlayingView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = NowPlayingView.swift; sourceTree = "<group>"; };
+		B6CB6593D63E445F1873220DD01B94E3 /* iOS16Compat.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = iOS16Compat.swift; sourceTree = "<group>"; };
 		B73AF7F6002DA7B869CA5B419ECEDB77 /* SongListDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SongListDetailView.swift; sourceTree = "<group>"; };
 		BB27F38C4ACF7373797C52656732F9BD /* OnlineSongRow.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnlineSongRow.swift; sourceTree = "<group>"; };
 		BB52C1EBF03CB78B876C60FC2B0C514B /* CommentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommentView.swift; sourceTree = "<group>"; };
@@ -585,6 +591,8 @@
 			children = (
 				A1BC74BD1860914A413A95FE6F8546D0 /* BrandMark.swift */,
 				E019F9517F8FCE42B85970EB5800176A /* Components.swift */,
+				3A7EEEE8CBBD15E224B0490811E4D6D8 /* FlowLayoutMath.swift */,
+				B6CB6593D63E445F1873220DD01B94E3 /* iOS16Compat.swift */,
 				99298359D44BE3710037A71B5A665EEF /* LxScreenBackground.swift */,
 				3F2C8E03D04A68DF1254DAB94AC683CC /* LxThemeManager.swift */,
 				047043D1DFD781EC0EAB69A68BC19F72 /* LxThemeModel.swift */,
@@ -628,6 +636,7 @@
 				AE56CA83AA690C70838DB6F69C549781 /* DislikeRulesTests.swift */,
 				2EF6EF4743038DCF0860D26F321D20FC /* DownloadServiceTests.swift */,
 				1DBFDC03A3CB6658F19989DCA87CBB02 /* DrawerMenuTests.swift */,
+				A6F8B163019F0675760CA6E429E666A4 /* FlowLayoutMathTests.swift */,
 				7B71E334857323340BB645BB43F77D13 /* HTTPClientTests.swift */,
 				0F26D3438CB1F7D44F6564F598A96759 /* LeaderboardViewModelTests.swift */,
 				1F4E768AF54362B99AC1DD9B2A8E7B02 /* LibraryDataTests.swift */,
@@ -922,6 +931,7 @@
 				74C130CAC18080E7E361C70B2312B67E /* DrawerMenu.swift in Sources */,
 				80432D8F357DFFF164655E27FACB7F7A /* DrawerTabShell.swift in Sources */,
 				206D22F6DFCBD057F45DDD91F9BF8113 /* FavoriteSongListStore.swift in Sources */,
+				FB1207AED2DCEFD9CA50DCC46BC3ED85 /* FlowLayoutMath.swift in Sources */,
 				6CF4F781945554D46A576D9997700A8A /* HTTPClient.swift in Sources */,
 				10DB905596AA3625096E38F5B7A5DE75 /* LeaderboardView.swift in Sources */,
 				FBF3D13F0C664C9C8C7A69FE9BE02FC3 /* LeaderboardViewModel.swift in Sources */,
@@ -1015,6 +1025,7 @@
 				8A1930BC37708B89340E88912AD2D3FE /* VersionChecker.swift in Sources */,
 				D4139262B41DD373764F35B4D280F06C /* VersionModal.swift in Sources */,
 				BB1DB75A43328B75896E3E07608A7ECE /* ZlibBridge.swift in Sources */,
+				8D1DC3E8FF2775BDEC136D8501F522E1 /* iOS16Compat.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -1031,6 +1042,7 @@
 				9BE6AF3EF2F6C4B974F15D6BCD9F821D /* DislikeRulesTests.swift in Sources */,
 				8199D8CC1C5D94C11FC8526AB0D90CE6 /* DownloadServiceTests.swift in Sources */,
 				40C94B91415BE46CB369BAE4AEA8FD54 /* DrawerMenuTests.swift in Sources */,
+				CACE7BA56AC1C457F353723B00B8EF81 /* FlowLayoutMathTests.swift in Sources */,
 				6270E06C28D71B65EFBA199487ABB3D1 /* HTTPClientTests.swift in Sources */,
 				A17E30F98AD90DF497AF4A52F1017527 /* LeaderboardViewModelTests.swift in Sources */,
 				82D61C3C279982FF74F011DE44261D0A /* LibraryDataTests.swift in Sources */,
@@ -1118,7 +1130,7 @@
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ENABLE_TESTABILITY = YES;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.4;
 				SDKROOT = iphoneos;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 5.9;
@@ -1129,7 +1141,7 @@
 			isa = XCBuildConfiguration;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
-				IPHONEOS_DEPLOYMENT_TARGET = 16.0;
+				IPHONEOS_DEPLOYMENT_TARGET = 15.4;
 				SDKROOT = iphoneos;
 				SWIFT_VERSION = 5.9;
 			};

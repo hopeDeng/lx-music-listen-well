@@ -66,7 +66,7 @@ struct MusicToggleSourceSheet: View {
         }
       }
     }
-    .presentationDetents([.large])
+    .lxPresentationDetents([.large] as Set<LxDetent>)
     .task { await loadAll() }
     .onDisappear { restoreQueueIfNeeded() }
     .confirmationDialog(

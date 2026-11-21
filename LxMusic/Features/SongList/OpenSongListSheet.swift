@@ -61,7 +61,7 @@ struct OpenSongListSheet: View {
       }
       .onAppear { isFocused = true }
     }
-    .presentationDetents([.medium, .large])
+    .lxPresentationDetents([.medium, .large] as Set<LxDetent>)
   }
 
   private func confirm() {

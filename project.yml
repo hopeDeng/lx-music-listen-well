@@ -2,13 +2,13 @@ name: LxMusic
 options:
   bundleIdPrefix: com.hopedeng
   deploymentTarget:
-    iOS: "16.0"
+    iOS: "15.4"
   developmentLanguage: en
   createIntermediateGroups: true
 settings:
   base:
     SWIFT_VERSION: "5.9"
-    IPHONEOS_DEPLOYMENT_TARGET: "16.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "15.4"
     ALWAYS_SEARCH_USER_PATHS: NO
   configs:
     Debug:

@@ -103,8 +103,8 @@ struct TimeoutExitSheet: View {
       }
     }
     .navigationViewStyle(.stack)
-    .presentationDetents([.medium])
-    .presentationDragIndicator(.visible)
+    .lxPresentationDetents([.medium] as Set<LxDetent>)
+    .lxPresentationDragIndicator(true)
   }
 
   private var statusTip: some View {

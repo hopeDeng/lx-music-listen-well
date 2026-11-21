@@ -36,8 +36,8 @@ struct PlayerSettingPopup: View {
       }
     }
     .navigationViewStyle(.stack)
-    .presentationDetents([.medium, .large])
-    .presentationDragIndicator(.visible)
+    .lxPresentationDetents([.medium, .large] as Set<LxDetent>)
+    .lxPresentationDragIndicator(true)
   }
 
   // MARK: - 歌词进度开关（SettingLyricProgress）

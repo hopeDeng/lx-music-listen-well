@@ -55,7 +55,7 @@ struct MusicPositionSheet: View {
         }
       }
     }
-    .presentationDetents([.height(260)])
+    .lxPresentationDetents([LxDetent.height(260)] as Set<LxDetent>)
     .onAppear { focused = true }
   }
 

@@ -732,7 +732,7 @@ struct SyncSettingsGroup: View {
       }
     }
     .background(themeManager.color("c-app-background").ignoresSafeArea())
-    .presentationDetents([.medium, .large])
+    .lxPresentationDetents([.medium, .large] as Set<LxDetent>)
   }
 
   private func addHistory(_ host: String) {

@@ -39,7 +39,7 @@ struct DislikeEditSheet: View {
             TextEditor(text: $draft)
               .font(.system(size: 14))
               .foregroundColor(themeManager.color("c-font"))
-              .scrollContentBackground(.hidden)
+              .lxScrollContentBackgroundHidden()
               .frame(minHeight: 180)
               .padding(8)
               .background(themeManager.color("c-primary-input-background"))
@@ -62,7 +62,7 @@ struct DislikeEditSheet: View {
       }
     }
     .background(themeManager.color("c-app-background").ignoresSafeArea())
-    .presentationDetents([.large])
+    .lxPresentationDetents([.large] as Set<LxDetent>)
     .onAppear { draft = dislike.rules.canonical }
   }
 

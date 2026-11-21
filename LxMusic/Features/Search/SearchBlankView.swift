@@ -101,45 +101,79 @@ struct SearchBlankView: View {
   }
 }
 
-/// 流式换行布局（对照 RN flexDirection row + flexWrap wrap），iOS16 Layout。
-struct SearchFlowLayout: Layout {
+/// 流式换行布局（对照 RN flexDirection row + flexWrap wrap）。
+/// iOS 15 兼容：用 VariadicView 遍历子视图 + GeometryReader 测量 + FlowLayoutMath 计算排布。
+struct SearchFlowLayout<Content: View>: View {
   var spacing: CGFloat = 10
   var lineSpacing: CGFloat = 8
+  let content: Content
 
-  func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
-    let maxWidth = proposal.width ?? .infinity
-    var x: CGFloat = 0
-    var y: CGFloat = 0
-    var lineHeight: CGFloat = 0
-    var contentWidth: CGFloat = 0
-    for subview in subviews {
-      let size = subview.sizeThatFits(.unspecified)
-      if x > 0, x + size.width > maxWidth {
-        x = 0
-        y += lineHeight + lineSpacing
-        lineHeight = 0
-      }
-      x += size.width + spacing
-      lineHeight = max(lineHeight, size.height)
-      contentWidth = max(contentWidth, x - spacing)
-    }
-    return CGSize(width: proposal.width ?? contentWidth, height: y + lineHeight)
+  init(spacing: CGFloat = 10, lineSpacing: CGFloat = 8, @ViewBuilder content: () -> Content) {
+    self.spacing = spacing
+    self.lineSpacing = lineSpacing
+    self.content = content()
   }
 
-  func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
-    var x = bounds.minX
-    var y = bounds.minY
-    var lineHeight: CGFloat = 0
-    for subview in subviews {
-      let size = subview.sizeThatFits(.unspecified)
-      if x > bounds.minX, x + size.width > bounds.maxX {
-        x = bounds.minX
-        y += lineHeight + lineSpacing
-        lineHeight = 0
-      }
-      subview.place(at: CGPoint(x: x, y: y), proposal: ProposedViewSize(size))
-      x += size.width + spacing
-      lineHeight = max(lineHeight, size.height)
+  var body: some View {
+    _VariadicView.Tree(
+      FlowLayoutRoot(spacing: spacing, lineSpacing: lineSpacing)
+    ) {
+      content
     }
+  }
+}
+
+private struct FlowLayoutSizeKey: PreferenceKey {
+  static var defaultValue: [Int: CGSize] { [:] }
+  static func reduce(value: inout [Int: CGSize], nextValue: () -> [Int: CGSize]) {
+    value.merge(nextValue(), uniquingKeysWith: { _, new in new })
+  }
+}
+
+private struct FlowLayoutRoot: _VariadicView_ViewRoot {
+  var spacing: CGFloat
+  var lineSpacing: CGFloat
+
+  func body(children: _VariadicView.Children) -> some View {
+    GeometryReader { proxy in
+      FlowLayoutContent(
+        children: children,
+        availableWidth: proxy.size.width,
+        spacing: spacing,
+        lineSpacing: lineSpacing
+      )
+    }
+  }
+}
+
+private struct FlowLayoutContent: View {
+  let children: _VariadicView.Children
+  let availableWidth: CGFloat
+  let spacing: CGFloat
+  let lineSpacing: CGFloat
+
+  @State private var sizes: [Int: CGSize] = [:]
+
+  var body: some View {
+    let result = FlowLayoutMath.layout(
+      sizes: children.indices.map { sizes[$0] ?? .zero },
+      containerWidth: availableWidth,
+      spacing: spacing,
+      lineSpacing: lineSpacing
+    )
+
+    ZStack(alignment: .topLeading) {
+      ForEach(Array(children.indices), id: \.self) { index in
+        children[index]
+          .background(
+            GeometryReader { geo in
+              Color.clear.preference(key: FlowLayoutSizeKey.self, value: [index: geo.size])
+            }
+          )
+          .offset(x: result.placements[index].x, y: result.placements[index].y)
+      }
+    }
+    .frame(height: result.height, alignment: .top)
+    .onPreferenceChange(FlowLayoutSizeKey.self) { sizes = $0 }
   }
 }

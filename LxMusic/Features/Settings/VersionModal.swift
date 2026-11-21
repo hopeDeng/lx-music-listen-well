@@ -68,7 +68,7 @@ struct VersionModal: View {
       buttons
     }
     .background(themeManager.color("c-app-background").ignoresSafeArea())
-    .presentationDetents([.medium, .large])
+    .lxPresentationDetents([.medium, .large] as Set<LxDetent>)
   }
 
   // iOS18 模拟器 sheet 内禁用 NavigationView/.toolbar，纯 HStack header

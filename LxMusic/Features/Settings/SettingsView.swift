@@ -62,7 +62,7 @@ struct SettingsView: View {
         }
         // Android InputItem 点击外部即 onBlur 回写；iOS 以滚动收起键盘
         // 触发失焦提交（S6-T6），避免非法输入滞留输入框。
-        .scrollDismissesKeyboard(.immediately)
+        .lxScrollDismissesKeyboard()
       }
     }
     .background(themeManager.color("c-app-background").ignoresSafeArea())
