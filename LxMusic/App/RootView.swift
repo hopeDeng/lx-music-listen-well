@@ -57,7 +57,6 @@ struct RootView: View {
       }
     }
     .preferredColorScheme(appearance.theme.colorScheme)
-    .environment(\.lyricService, container.lyricService)
     .environment(\.onlineSourceService, container.onlineService)
     .task {
       await container.sourceManager.loadScript()

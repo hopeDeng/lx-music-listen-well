@@ -12,7 +12,6 @@ final class AppContainer: ObservableObject {
   let favorites = FavoriteSongListStore()
   let localMusic = LocalMusicStore()
   let appearance = AppearanceSettings()
-  let account = AccountStore()
   let sleepTimer = SleepTimer()
   let settings = LxSettings()
   let i18n: LxI18n

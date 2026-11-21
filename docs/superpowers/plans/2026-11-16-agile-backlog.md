@@ -275,3 +275,43 @@
 - 清理自建遗留（S7）：同步遗留三件套（设置段/服务/远程备份客户端）+SyncSettingsGroup 遗留同步段、HomeView/HomeViewModel/UserPlaylistDetailView/RecentSongsView、AccountBindingView（AccountStore 连带评估）、MiniPlayerView/LyricDetailView/LxSongBadge；CommentSheet/OnlineComment 由 Comment 页评估复用。
 - 桌面歌词机制、fontSize 全局应用、allowShowUpdateAlert 更新通道实测、Log 系统、横屏设置语义、useSystemFileSelector/alwaysKeepStatusbarHeight 语义。
 - toast 设施（现 alert 近似）。
+
+## 复刻 Sprint 7（评论+同步+不喜欢+Pact/Version，已完成）
+
+计划：`2026-11-21-sprint7-comment-sync-dislike.md`。
+
+- [x] T1 不喜欢规则：DislikeRules（行 split \n、@ split maxSplits 1、@→# lowercase trim、names/musicNames/singerNames 三集合精确匹配、canonical 去重保序）+ DislikeSkip 播放切歌过滤 + DislikeStore（@dislike_list）+ 歌曲菜单不喜欢/当前曲被 dislike 时 playNext(true) + Other 设置 DislikeEditSheet 规则编辑弹窗，TDD。
+- [x] T2 评论数据层：comment API limit 15（OnlineSourceService）+ OnlineComment 模型锁定 CommentModelTests（total/maxPage/replies/images 字段锁）。
+- [x] T3 评论页 UI：CommentView sheet（播放页 bubble.right 入口）、hot/new TabView pager、CommentPageModel 状态机（loading/refreshing/end/error/idle、page 从 1、失败重试≤2、按 id 去重、下拉刷新重置）、楼层（avatar 36 圆角 4、正文 3 行折叠、回复缩进 20+虚线、图片开关）、CommentProviding 注入；9 单测（时点 393 绿）。UI 未能模拟器 E2E（全音源 musicUrl 不可达），真机清单见 Backlog。
+- [x] T4 同步加密+协议：SyncCrypto（AES-128-ECB PKCS7、key=base64(md5hex(authCode).prefix(16) ASCII)、RSA-2048 OAEP-SHA1）+ SyncProtocol（helloMsg/idPrefix/authMsg/msgConnect、message2call、>1024 gzip cg_ 前缀），node 对照 fixture 验证；md5 互通键序以有序序列化锁定。
+- [x] T5 SyncClient：/hello /id /ah 握手（codeAuth/keyAuth、KeyInfo 按 serverId 持久化 sync.authKeys）、WS socket?i&t、message2call RPC、ping 31s、backoff 重连、list/dislike 双模块 merge/overwrite；Tools/sync-mock/server.mjs + SyncClientTests 集成。
+- [x] T6 同步设置 UI：SyncSettingsGroup status 绑 syncClient.status、enable→start/stop、missingAuthCode→ConfirmAlert 输 authCode；SyncModeModal（serverName+模块、sync__list_mode_*/sync__dislike_mode_* 双向 merge/overwrite）；删遗留同步三件套（设置段/服务/远程备份客户端）+ AppContainer.sync。
+- [x] T7 PactModal+VersionModal：Pact 首启 20s 倒计时接受/不接受退出、接受后免费开源提示（硬编码中文逐字）；VersionChecker 8 URL 回退（timeout 10s 重试≤3）、VersionModal checking/idle/error + isLatest/new/unknown + ignore_version；VersionSettingsGroup 按钮开更新窗口（删假「已是最新版本」alert）、About pact 入口启用；iOS update 按钮降级 openUrl Releases 页。
+- [x] T8 清理+收尾：删 14 死文件（HomeView/HomeViewModel/UserPlaylistDetailView/RecentSongsView/AccountBindingView/MiniPlayerView/LyricDetailView/CommentSheet/BoardDetailView/SongContextMenu/SongDetailView/AccountStore/PlatformAccountService/AccountStoreTests）；LxSongBadge.swift 实含活 LxQualityBadge 枚举→更名 LxQualityBadge.swift 保留；BoardDetailViewModel 保留（LeaderboardViewModelTests 仍覆盖分页）；移除 AppContainer.account/LxMusicApp environmentObject/RootView \.lyricService 注入；xcodegen+全量回归+IPA。
+- 全量 447 测试通过（1 环境守卫 skip；S6 366 + S7 新增 84 − 清理删 AccountStoreTests 3）；unsigned IPA 2.9M（2,956,999 字节，build/release/LxMusic-unsigned.ipa，sha256 88ccf4143a5fb1241ae0691f2597e385f297bbfb69e856091791d5f78bf3c626）。
+- 截图（iPhone 16 Pro 模拟器，逐张 Read 验证）：s7-state0–13/s7-menu/s7-menu2（不喜欢规则编辑+歌曲菜单）、s7-e2e-0–33（sync mock 握手/list/dislike 同步 E2E）、s7-t6-ui0–8/s7-s1-connected/s7-s2-settings（Sync 组无遗留段+模式弹窗）、s7-p1-pact/s7-p2-accept/s7-p3-freealert（首启协议倒计时/接受/免费提示）、s7-v1-modal/s7-v1-settings-group（更新窗口）、s7-f1-home/s7-f2-mylist（T8 壳/搜索/我的列表回归）；s7-f3-playdetail 跳过（本环境全音源 musicUrl 不可达，NowPlaying 需已解析播放 URL）。
+- 提交：df409e5、7e2de46、c3e4931、1de4cec、e6b4935、2e3700f、720472d、519208a、T8 收尾（本提交）。
+
+### 回顾
+- 本环境所有音源 musicUrl 不可达（wy/kg 超时、kw/mg 挂起）→评论页/播放详情无法模拟器 E2E，数据层/状态机以单测覆盖，真机手动清单沉淀 Backlog。
+- 本机 nginx 占用 9527→sync mock 与集成测试经 PORT/SYNC_E2E_PORT env 换空闲端口（720472d），不动 nginx。
+- 死代码清理须按「文件内定义的类型」grep 而非文件名：LxSongBadge.swift 实存活 LxQualityBadge（OnlineSongRow/MusicToggleSourceSheet/测试消费）→更名保留；SongDetailView 私有 \.lyricService 环境键由 RootView 注入→随删注入行。
+- 评论入口对齐 Android player-only：BoardDetailView 删后 SongContextMenu→SongDetailView 链零引用→连删；BoardDetailViewModel 因测试保留。
+- 播放错误提示为 RootView 模态 alert 且 autoNext 重试清空 errorMessage 致 alert 闪烁（Android 为 toast），见 Backlog。
+
+### Backlog
+- 桌面歌词机制。
+- fontSize 全局应用。
+- 横屏布局/横屏设置语义。
+- 罗马音歌词。
+- tempPlayList（试听列表语义对齐）。
+- 蓝牙/通知栏媒体按键。
+- 缓冲文案（buffering 提示字）。
+- version 更新按钮 iOS 降级为打开 Releases 页（无 APK 安装通道）。
+- md5 互通键序（已用有序序列化锁定，防回归）。
+- Log 系统。
+- toast 设施（现 alert 近似）。
+- 评论页 UI 未能模拟器 E2E（本环境所有音源 musicUrl 不可达：wy/kg 超时、kw/mg 挂起；需真机手动验证：播放页 bubble.right→热评/最新 pager→楼层展开/回复→图片开关→下拉刷新→到底加载）。
+- 播放错误提示为 RootView 模态 alert 且 autoNext 重试清空 errorMessage 导致 alert 闪烁（Android 为 toast，待改）。
+- 本机 nginx 占用 9527（sync mock 用 PORT env 换端口）。
+- OnlineListView 行无 loading 指示已核实与 Android ListItem 一致（非缺陷）。

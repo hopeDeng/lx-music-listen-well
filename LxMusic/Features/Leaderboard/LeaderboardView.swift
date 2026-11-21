@@ -9,7 +9,8 @@ import SwiftUI
 ///   BoardsDrawer 纯文字行，单击切榜（重载歌曲 + 保存设置 + 关抽屉），
 ///   长按 Menu「播放」「收藏」（收藏建本地列表记 sourceListId=board__{id}）。
 /// - 歌曲列表：复用 OnlineListView（boardSongs 分页/多选/菜单）。
-/// 注：原 BoardDetailView（NetEase 风格 push 详情）保留但不再接入，抽屉内切榜即可。
+/// 注：原 BoardDetailView（NetEase 风格 push 详情）已删除，抽屉内切榜即可；
+///   BoardDetailViewModel 保留（LeaderboardViewModelTests 仍覆盖其分页逻辑）。
 struct LeaderboardView: View {
   @ObservedObject var viewModel: LeaderboardViewModel
   @ObservedObject var playback: PlaybackController

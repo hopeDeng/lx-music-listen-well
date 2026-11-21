@@ -17,7 +17,6 @@ struct LxMusicApp: App {
         .environmentObject(container.localMusic)
         .environmentObject(container.downloads)
         .environmentObject(container.appearance)
-        .environmentObject(container.account)
         .environmentObject(container.sleepTimer)
         .environmentObject(container.dislike)
         .environmentObject(container.settings)
