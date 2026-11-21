@@ -3,15 +3,19 @@ import SwiftUI
 struct RootView: View {
   @ObservedObject var container: AppContainer
   @ObservedObject var playback: PlaybackController
+  @ObservedObject private var versionModel: VersionCheckModel
   @EnvironmentObject private var downloads: DownloadService
   @EnvironmentObject private var appearance: AppearanceSettings
 
   @State private var isPlayerPresented = false
   @State private var showQueue = false
+  @State private var showPact = false
+  @State private var showFreeAlert = false
 
   init(container: AppContainer) {
     self.container = container
     _playback = ObservedObject(wrappedValue: container.playback)
+    _versionModel = ObservedObject(wrappedValue: container.versionModel)
   }
 
   var body: some View {
@@ -35,11 +39,33 @@ struct RootView: View {
       }
     }
     .animation(.easeInOut(duration: 0.2), value: downloads.toast)
+    .overlay(alignment: .top) {
+      if let toast = versionModel.toast {
+        Text(toast)
+          .font(.system(size: 13, weight: .medium))
+          .foregroundColor(LxTheme.text)
+          .padding(.horizontal, 16)
+          .padding(.vertical, 10)
+          .background(LxTheme.surface2.opacity(0.96))
+          .clipShape(Capsule())
+          .overlay(Capsule().stroke(LxTheme.line, lineWidth: 1))
+          .padding(.top, 8)
+          .task {
+            try? await Task.sleep(nanoseconds: 3_000_000_000)
+            versionModel.toast = nil
+          }
+      }
+    }
     .preferredColorScheme(appearance.theme.colorScheme)
     .environment(\.lyricService, container.lyricService)
     .environment(\.onlineSourceService, container.onlineService)
     .task {
       await container.sourceManager.loadScript()
+    }
+    .onAppear {
+      if !container.settings.bool("common.isAgreePact") {
+        showPact = true
+      }
     }
     .alert("出错了", isPresented: Binding(
       get: { playback.errorMessage != nil },
@@ -54,6 +80,27 @@ struct RootView: View {
     }
     .sheet(isPresented: $showQueue) {
       PlayerQueueSheet(playback: playback)
+    }
+    .fullScreenCover(isPresented: $showPact) {
+      PactModal(
+        onDismiss: { showPact = false },
+        onFirstAccept: {
+          Task {
+            try? await Task.sleep(nanoseconds: 2_000_000_000)
+            showFreeAlert = true
+          }
+        }
+      )
+    }
+    .alert("", isPresented: $showFreeAlert) {
+      Button("好的 (OK)") {
+        Task { await versionModel.checkUpdate() }
+      }
+    } message: {
+      Text("本软件完全免费且开源，如果你是花钱购买的，请直接给差评！\n\nThis software is free and open source.")
+    }
+    .sheet(isPresented: $versionModel.showSheet) {
+      VersionModal(model: versionModel)
     }
   }
 }

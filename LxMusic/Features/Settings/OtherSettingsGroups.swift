@@ -456,12 +456,11 @@ struct OtherSettingsGroup: View {
 
 // MARK: - 软件更新（settings/Version.tsx）
 
-/// iOS 无更新通道（Backlog）：显示当前版本 + 检查更新 → 「已是最新版本」。
+/// 软件更新（settings/Version.tsx）：打开 VersionModal 真实检查更新（S7-T7）。
 struct VersionSettingsGroup: View {
   @EnvironmentObject private var i18n: LxI18n
   @EnvironmentObject private var themeManager: LxThemeManager
-
-  @State private var showLatestAlert = false
+  @EnvironmentObject private var versionModel: VersionCheckModel
 
   private var currentVersion: String {
     let short = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0.1.0"
@@ -476,7 +475,7 @@ struct VersionSettingsGroup: View {
           .font(.system(size: 14))
           .foregroundColor(themeManager.color("c-font"))
         Button {
-          showLatestAlert = true
+          versionModel.openFromSettings()
         } label: {
           Text(i18n.t("setting_version_show_ver_modal"))
             .font(.system(size: 14, weight: .medium))
@@ -489,11 +488,6 @@ struct VersionSettingsGroup: View {
         }
         .buttonStyle(.plain)
       }
-    }
-    .alert(i18n.t("version_title_latest"), isPresented: $showLatestAlert) {
-      Button(i18n.t("ok"), role: .cancel) {}
-    } message: {
-      Text(i18n.t("version_tip_latest"))
     }
   }
 }
@@ -764,6 +758,7 @@ struct AboutSettingsGroup: View {
   @EnvironmentObject private var themeManager: LxThemeManager
 
   @State private var showAboutPage = false
+  @State private var showPact = false
 
   var body: some View {
     LxSection(title: i18n.t("setting_about")) {
@@ -778,15 +773,21 @@ struct AboutSettingsGroup: View {
         link("提交 Issue", url: "https://github.com/lyswhut/lx-music-mobile/issues?q=is%3Aissue+")
         aboutText("目前本项目的原始发布地址只有 GitHub，其他渠道均为第三方转载发布，可信度请自行鉴别。")
 
-        // 许可协议：Pact 弹窗 S7 做，本 Sprint 先置灰 + 在线链接。
         HStack(spacing: 4) {
           Text("你已签署本软件的")
             .font(.system(size: 14))
             .foregroundColor(themeManager.color("c-font"))
-          Text("许可协议")
-            .font(.system(size: 14))
-            .foregroundColor(themeManager.color("c-font-label"))
-          Text("（S7 开放），协议的在线版本在")
+          Button {
+            showPact = true
+          } label: {
+            Text("许可协议")
+              .font(.system(size: 14))
+              .foregroundColor(themeManager.color("c-primary"))
+              .underline()
+              .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+          Text("，协议的在线版本在")
             .font(.system(size: 14))
             .foregroundColor(themeManager.color("c-font"))
           link("这里", url: "https://github.com/lyswhut/lx-music-mobile#%E9%A1%B9%E7%9B%AE%E5%8D%8F%E8%AE%AE")
@@ -818,6 +819,9 @@ struct AboutSettingsGroup: View {
           }
       }
       .navigationViewStyle(.stack)
+    }
+    .sheet(isPresented: $showPact) {
+      PactModal(onDismiss: { showPact = false }, onFirstAccept: {})
     }
   }
 

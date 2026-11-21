@@ -54,6 +54,8 @@ final class AppContainer: ObservableObject {
 
   let syncModeSelection = SyncModeSelection()
 
+  lazy var versionModel = VersionCheckModel(settings: settings, i18n: i18n)
+
   lazy var syncClient = SyncClient(
     transport: URLSessionSyncTransport(),
     library: library,

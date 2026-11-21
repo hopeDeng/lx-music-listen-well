@@ -23,6 +23,7 @@ struct LxMusicApp: App {
         .environmentObject(container.settings)
         .environmentObject(container.i18n)
         .environmentObject(container.themeManager)
+        .environmentObject(container.versionModel)
     }
   }
 
