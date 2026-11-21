@@ -141,8 +141,21 @@ final class OnlineSourceServiceTests: XCTestCase {
       return envelope(#"{"tags":[{"name":"语种","list":[{"id":"1","name":"华语"},{"id":"2","name":"欧美"}]},{"id":"9","name":"其它"}],"hotTag":[],"source":"kw"}"#)
     }
     let service = OnlineSourceService(runtime: caller, cache: OnlineSourceCache(ttl: 60))
-    let tags = try await service.songListTags(source: "kw")
-    XCTAssertEqual(tags.map(\.name), ["华语", "欧美", "其它"])
+    let info = try await service.songListTags(source: "kw")
+    XCTAssertEqual(info.tags.map(\.name), ["华语", "欧美", "其它"])
+    XCTAssertTrue(info.hotTag.isEmpty)
+  }
+
+  func testSongListTagsIncludesHotTag() async throws {
+    let caller = FakeCaller { _, module, method in
+      XCTAssertEqual(module, "songList")
+      XCTAssertEqual(method, "getTags")
+      return envelope(#"{"tags":[{"name":"语种","list":[{"id":"1","name":"华语"}]}],"hotTag":[{"id":"h1","name":"热门1"},{"id":"h2","name":"热门2"}],"source":"kw"}"#)
+    }
+    let service = OnlineSourceService(runtime: caller, cache: OnlineSourceCache(ttl: 60))
+    let info = try await service.songListTags(source: "kw")
+    XCTAssertEqual(info.tags.map(\.name), ["华语"])
+    XCTAssertEqual(info.hotTag.map(\.name), ["热门1", "热门2"])
   }
 
   func testCommentsInvokeHotEndpoint() async throws {

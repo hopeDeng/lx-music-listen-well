@@ -4,8 +4,6 @@ import SwiftUI
 /// ScrollView 多组——「默认」单项（无标题）+ 各分类按 parent_name 分组标题，
 /// 流式胶囊（圆角 4、字号 13、padding 12/8、间距 10、选中高亮），
 /// 点选回调由父视图关闭抽屉并重载列表。
-/// 注：「热门」hotTag 组尚未由 OnlineSourceService.songListTags 暴露（接口仅返回
-/// 扁平 tags），待服务扩展后补齐，见 backlog。
 struct SongListTagDrawer: View {
   let groups: [SongListCategoryViewModel.TagGroup]
   let activeId: String
@@ -23,8 +21,9 @@ struct SongListTagDrawer: View {
         }
 
         ForEach(groups) { group in
-          if !group.name.isEmpty {
-            Text(group.name)
+          let title = group.name == "__hot__" ? i18n.t("songlist_tag_hot") : group.name
+          if !title.isEmpty {
+            Text(title)
               .font(.system(size: 15))
               .foregroundColor(themeManager.color("c-font-label"))
               .padding(.top, 15)

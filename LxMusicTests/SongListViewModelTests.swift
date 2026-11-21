@@ -4,6 +4,7 @@ import XCTest
 private final class FakeSongListService: OnlineSongListProviding {
   var detailHandler: (String, String, Int) async throws -> OnlineSongListDetail
   var tagsHandler: (String) async throws -> [OnlineTag]
+  var hotTagHandler: (String) -> [OnlineTag] = { _ in [] }
   var byTagHandler: (String, String, Int) async throws -> OnlineSongListResult
   private(set) var detailCalls: [(String, Int)] = []
   private(set) var byTagCalls: [(String, String, Int)] = []
@@ -49,7 +50,12 @@ private final class FakeSongListService: OnlineSongListProviding {
   func songListSearch(source: String, text: String, page: Int, limit: Int) async throws -> OnlineSongListResult {
     try await byTagHandler(source, text, page)
   }
-  func songListTags(source: String) async throws -> [OnlineTag] { try await tagsHandler(source) }
+  func songListTags(source: String) async throws -> OnlineSongListTagInfo {
+    OnlineSongListTagInfo(
+      tags: try await tagsHandler(source),
+      hotTag: hotTagHandler(source)
+    )
+  }
   func songListByTag(source: String, sortId: String, tagId: String, page: Int, limit: Int) async throws -> OnlineSongListResult {
     byTagCalls.append((tagId, sortId, page))
     return try await byTagHandler(source, tagId, page)
@@ -128,5 +134,15 @@ final class SongListViewModelTests: XCTestCase {
     await viewModel.loadMore()
     XCTAssertEqual(viewModel.page, 2)
     XCTAssertEqual(viewModel.lists.count, 2)
+  }
+
+  func testTagGroupsIncludeHotGroupFirst() async {
+    let service = FakeSongListService()
+    service.tagsHandler = { _ in [OnlineTag(raw: ["id": .string("1"), "name": .string("华语"), "parent_name": .string("语种")], fallbackSource: "kw")] }
+    service.hotTagHandler = { _ in [OnlineTag(raw: ["id": .string("h1"), "name": .string("热门1")], fallbackSource: "kw")] }
+    let vm = SongListCategoryViewModel(service: service, source: "kw", defaults: UserDefaults(suiteName: #file)!)
+    await vm.load()
+    XCTAssertEqual(vm.tagGroups.map(\.name), ["__hot__", "语种"])
+    XCTAssertEqual(vm.tagGroups.first?.tags.map(\.id), ["h1"])
   }
 }

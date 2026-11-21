@@ -56,6 +56,7 @@ final class SongListCategoryViewModel: ObservableObject {
   @Published private(set) var source: String
   @Published private(set) var sortId: String
   @Published private(set) var tags: [OnlineTag] = []
+  @Published private(set) var hotTags: [OnlineTag] = []
   @Published private(set) var tagGroups: [TagGroup] = []
   @Published private(set) var lists: [OnlineSongList] = []
   @Published private(set) var selectedTagId: String?
@@ -121,7 +122,9 @@ final class SongListCategoryViewModel: ObservableObject {
     errorMessage = nil
     sortId = "hot"
     do {
-      tags = try await service.songListTags(source: source)
+      let info = try await service.songListTags(source: source)
+      tags = info.tags
+      hotTags = info.hotTag
       rebuildTagGroups()
       guard let first = tags.first else { return }
       selectedTagId = first.id
@@ -167,6 +170,7 @@ final class SongListCategoryViewModel: ObservableObject {
     selectedTagId = ""
     selectedTagName = ""
     tags = []
+    hotTags = []
     tagGroups = []
     saveSetting()
     isLoading = true
@@ -259,18 +263,24 @@ final class SongListCategoryViewModel: ObservableObject {
 
   private func loadTags() async {
     do {
-      tags = try await service.songListTags(source: source)
+      let info = try await service.songListTags(source: source)
+      tags = info.tags
+      hotTags = info.hotTag
     } catch {
       tags = []
+      hotTags = []
     }
     rebuildTagGroups()
   }
 
-  /// 按 parent_name 分组（保持首次出现顺序，对照 TagList 的 tags 分组标题）。
-  /// 注：hotTag（「热门」组）尚未由 OnlineSourceService.songListTags 暴露，见 backlog。
+  /// 分组顺序对齐 M/TagList/List.tsx:36-49：热门（可选）→ 按 parent_name 分组。
   private func rebuildTagGroups() {
     var groups: [TagGroup] = []
     var indexByName: [String: Int] = [:]
+    if !hotTags.isEmpty {
+      groups.append(TagGroup(name: "__hot__", tags: hotTags))
+      indexByName["__hot__"] = 0
+    }
     for tag in tags {
       let parent = tag.raw["parent_name"]?.stringValue ?? ""
       if let index = indexByName[parent] {

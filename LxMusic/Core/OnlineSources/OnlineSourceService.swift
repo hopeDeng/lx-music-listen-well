@@ -129,7 +129,7 @@ final class OnlineSourceService {
     )
   }
 
-  func songListTags(source: String) async throws -> [OnlineTag] {
+  func songListTags(source: String) async throws -> OnlineSongListTagInfo {
     let value = try await invoke(
       cacheKey: "songlist-tags|\(source)",
       source: source,
@@ -149,7 +149,10 @@ final class OnlineSourceService {
         tags.append(OnlineTag(raw: groupObject, fallbackSource: source))
       }
     }
-    return tags
+    let hotTag = (object["hotTag"]?.arrayValue ?? []).map {
+      OnlineTag(raw: $0.objectValue ?? [:], fallbackSource: source)
+    }
+    return OnlineSongListTagInfo(tags: tags, hotTag: hotTag)
   }
 
   func songListByTag(
@@ -315,7 +318,7 @@ protocol OnlineCommentProviding {
 
 protocol OnlineSongListProviding {
   func songListSearch(source: String, text: String, page: Int, limit: Int) async throws -> OnlineSongListResult
-  func songListTags(source: String) async throws -> [OnlineTag]
+  func songListTags(source: String) async throws -> OnlineSongListTagInfo
   func songListByTag(
     source: String, sortId: String, tagId: String, page: Int, limit: Int
   ) async throws -> OnlineSongListResult
