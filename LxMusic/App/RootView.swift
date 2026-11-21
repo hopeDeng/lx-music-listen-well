@@ -1,14 +1,20 @@
 import SwiftUI
+import UIKit
 
 struct RootView: View {
   @ObservedObject var container: AppContainer
   @ObservedObject var playback: PlaybackController
   @ObservedObject private var versionModel: VersionCheckModel
   @EnvironmentObject private var downloads: DownloadService
-  @EnvironmentObject private var appearance: AppearanceSettings
   @EnvironmentObject private var i18n: LxI18n
   @EnvironmentObject private var themeManager: LxThemeManager
-  @Environment(\.colorScheme) private var colorScheme
+  @Environment(\.scenePhase) private var scenePhase
+
+  /// 真实系统外观：UIScreen 是全局屏幕对象，不受本视图 preferredColorScheme
+  /// 覆盖影响，供 autoTheme 判断用；@Environment(\.colorScheme) 现在是主题明暗。
+  private var realSystemIsDark: Bool {
+    UIScreen.main.traitCollection.userInterfaceStyle == .dark
+  }
 
   @State private var isPlayerPresented = false
   @State private var showQueue = false
@@ -64,19 +70,23 @@ struct RootView: View {
           }
       }
     }
-    .preferredColorScheme(appearance.theme.colorScheme)
-    .onChange(of: colorScheme) { scheme in
-      themeManager.systemAppearanceChanged(isDark: scheme == .dark)
-    }
+    .preferredColorScheme(
+      ThemeDecision.prefersDarkAppearance(isDarkTheme: themeManager.active.isDark) ? .dark : .light
+    )
     .onReceive(container.settings.$revision) { _ in
       themeManager.settingsChanged()
+    }
+    .onChange(of: scenePhase) { phase in
+      if phase == .active {
+        themeManager.systemAppearanceChanged(isDark: realSystemIsDark)
+      }
     }
     .environment(\.onlineSourceService, container.onlineService)
     .task {
       await container.sourceManager.loadScript()
     }
     .onAppear {
-      themeManager.systemAppearanceChanged(isDark: colorScheme == .dark)
+      themeManager.systemAppearanceChanged(isDark: realSystemIsDark)
       if !container.settings.bool("common.isAgreePact") {
         showPact = true
       }

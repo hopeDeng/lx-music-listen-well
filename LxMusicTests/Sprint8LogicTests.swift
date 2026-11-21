@@ -30,6 +30,10 @@ final class Sprint8LogicTests: XCTestCase {
     XCTAssertFalse(ThemeDecision.hideBackgroundImage(isDarkTheme: true, hideBgDark: false))
     XCTAssertFalse(ThemeDecision.hideBackgroundImage(isDarkTheme: false, hideBgDark: true))
   }
+  func testPreferredAppearanceFollowsThemeNotSystem() {
+    XCTAssertFalse(ThemeDecision.prefersDarkAppearance(isDarkTheme: false))
+    XCTAssertTrue(ThemeDecision.prefersDarkAppearance(isDarkTheme: true))
+  }
 
   @MainActor
   func testThemeManagerSystemAppearanceChangedDrivesEffectiveID() {

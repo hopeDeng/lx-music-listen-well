@@ -10,4 +10,10 @@ enum ThemeDecision {
   static func hideBackgroundImage(isDarkTheme: Bool, hideBgDark: Bool) -> Bool {
     isDarkTheme && hideBgDark
   }
+
+  /// 界面明暗完全由主题决定（与 mobile 一致），不随系统外观，
+  /// 否则深色系统 + 亮色主题会出现深色底配深灰字而看不清。
+  static func prefersDarkAppearance(isDarkTheme: Bool) -> Bool {
+    isDarkTheme
+  }
 }
