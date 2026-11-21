@@ -27,7 +27,7 @@ enum LyricParser {
         let minute = Double(nsLine.substring(with: match.range(at: 1))) ?? 0
         let second = Double(nsLine.substring(with: match.range(at: 2))) ?? 0
         var milliseconds = 0.0
-        if match.range(at: 3).location != NSNotFound {
+        if match.range(at: 3).location != Int.max {
           let digits = nsLine.substring(with: match.range(at: 3))
           milliseconds = (Double(digits) ?? 0) / pow(10, Double(digits.count))
         }
