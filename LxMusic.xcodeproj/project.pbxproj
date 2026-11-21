@@ -141,7 +141,9 @@
 		C4109729D23637AC5D816A6CCB270F37 /* CommentPageModelTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = E6C5D297A31508938AF791E8984CEA53 /* CommentPageModelTests.swift */; };
 		C447F5E86421603169241326F06EA033 /* VersionCheckerTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 01845D04AB3D0D4EEF5ED3B21F9EA883 /* VersionCheckerTests.swift */; };
 		C93540DA7881B3B14007E941997C742C /* PlayerEngineTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9D92844E25F3E7FE7E4FF97D205095BA /* PlayerEngineTests.swift */; };
+		CACD704193A5A1D771DA92B00D91E070 /* LxScreenBackgroundTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = BE1D95B98D7F5701449B5D5C1AD6125F /* LxScreenBackgroundTests.swift */; };
 		CFB1899BD2A890F75B9A227ACB1C8EB6 /* ThemeGridPicker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 4526EA8F22A976C29D0444F43B5E106F /* ThemeGridPicker.swift */; };
+		D127C9BF59AC2D2159A4F23A9E34859D /* LxScreenBackground.swift in Sources */ = {isa = PBXBuildFile; fileRef = 99298359D44BE3710037A71B5A665EEF /* LxScreenBackground.swift */; };
 		D16918BB8AB82BD936FAE0ABFDA60B90 /* CryptoPrimitivesTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9A5A6276D370824B790736922869CA0A /* CryptoPrimitivesTests.swift */; };
 		D3C3416518A435458DCA05DB0DB2A8CA /* QualityResolver.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6CB95A68F32D3034A4D99E5D647D169F /* QualityResolver.swift */; };
 		D4139262B41DD373764F35B4D280F06C /* VersionModal.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7E53FF572FD65B29C0332B40288D40BA /* VersionModal.swift */; };
@@ -302,6 +304,7 @@
 		9598E9097A4DC0F893063D3563FB540A /* SearchView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchView.swift; sourceTree = "<group>"; };
 		96DB63FE2EF6D044C0B1F9A7C559CE8B /* ScriptStoreTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScriptStoreTests.swift; sourceTree = "<group>"; };
 		97AAF702E980BA1E4E649E5922205E38 /* LyricIndex.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LyricIndex.swift; sourceTree = "<group>"; };
+		99298359D44BE3710037A71B5A665EEF /* LxScreenBackground.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LxScreenBackground.swift; sourceTree = "<group>"; };
 		99DFBF399A034B095FBC170A7EEF14C8 /* ListOrganizeTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ListOrganizeTests.swift; sourceTree = "<group>"; };
 		9A5A6276D370824B790736922869CA0A /* CryptoPrimitivesTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CryptoPrimitivesTests.swift; sourceTree = "<group>"; };
 		9D6152DC97A5CC4828DAB62C2DD6A413 /* FavoriteSongListStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FavoriteSongListStore.swift; sourceTree = "<group>"; };
@@ -327,6 +330,7 @@
 		BB52C1EBF03CB78B876C60FC2B0C514B /* CommentView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CommentView.swift; sourceTree = "<group>"; };
 		BCC4B1D264D3CD6EAA0FBFE177E0794E /* OnlineModels.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnlineModels.swift; sourceTree = "<group>"; };
 		BD425067894942F0140385C3D99A502C /* MusicInfo.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MusicInfo.swift; sourceTree = "<group>"; };
+		BE1D95B98D7F5701449B5D5C1AD6125F /* LxScreenBackgroundTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LxScreenBackgroundTests.swift; sourceTree = "<group>"; };
 		BE85E5627F494BA53D3E24AE40B4E83D /* PlaylistNameSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaylistNameSheet.swift; sourceTree = "<group>"; };
 		BF0F5A8E3C953B8860C96F7133D43F24 /* LxmcCodec.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LxmcCodec.swift; sourceTree = "<group>"; };
 		C45AA076B210921CC1EE6826D86FA926 /* SearchBlankView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SearchBlankView.swift; sourceTree = "<group>"; };
@@ -581,6 +585,7 @@
 			children = (
 				A1BC74BD1860914A413A95FE6F8546D0 /* BrandMark.swift */,
 				E019F9517F8FCE42B85970EB5800176A /* Components.swift */,
+				99298359D44BE3710037A71B5A665EEF /* LxScreenBackground.swift */,
 				3F2C8E03D04A68DF1254DAB94AC683CC /* LxThemeManager.swift */,
 				047043D1DFD781EC0EAB69A68BC19F72 /* LxThemeModel.swift */,
 				EFB63FEA1A477FD0937ED467E8AEA6DF /* PagerScrollConfigurator.swift */,
@@ -631,6 +636,7 @@
 				42CCB6B7902A3F62BF0A5EB526DD3314 /* LxI18nTests.swift */,
 				4A75E0B0CD689E237CD46298BB1F6F1A /* LxmcCodecTests.swift */,
 				D0E8B9A99F42D184C98FFA026BAB1182 /* LxmcImporterTests.swift */,
+				BE1D95B98D7F5701449B5D5C1AD6125F /* LxScreenBackgroundTests.swift */,
 				4FC3A42BFAF34C3521D189C595A3B463 /* LxSettingsTests.swift */,
 				ADB75626985134B4EB063440F029D8EC /* LxThemeModelTests.swift */,
 				E5B9698B160ECB9A673283F6ECF97645 /* LyricIndexTests.swift */,
@@ -928,6 +934,7 @@
 				5D477958F7A3EEF3EC2FB57306AE18C5 /* LxMusicApp.swift in Sources */,
 				FB6BBB0F8CADC07025898D026DE11CC0 /* LxPlayerBar.swift in Sources */,
 				8898FC3194DF230422EA74E9DBC5245E /* LxQualityBadge.swift in Sources */,
+				D127C9BF59AC2D2159A4F23A9E34859D /* LxScreenBackground.swift in Sources */,
 				99D532EC377DFBBC341B6A6B1DA1F557 /* LxSettings.swift in Sources */,
 				5D60A9310324121ED51C09773733A82F /* LxThemeManager.swift in Sources */,
 				09E625B6235E6BC65A04354BB3BB7F40 /* LxThemeModel.swift in Sources */,
@@ -1030,6 +1037,7 @@
 				738DB172E1A550C2F18E5A8C60B100A4 /* ListOrganizeTests.swift in Sources */,
 				A6102D55CFC89109F263283A651274B6 /* LocalMusicStoreTests.swift in Sources */,
 				8F77AE334A9B4105FB5CF01C13BD8F1C /* LxI18nTests.swift in Sources */,
+				CACD704193A5A1D771DA92B00D91E070 /* LxScreenBackgroundTests.swift in Sources */,
 				64BD5B3BC96A70C077A19A9ED0D42032 /* LxSettingsTests.swift in Sources */,
 				33C7823BCF1E89534402F7DB6AAB86A7 /* LxThemeModelTests.swift in Sources */,
 				026B20B1BF36D987A835914976C4AFEC /* LxmcCodecTests.swift in Sources */,

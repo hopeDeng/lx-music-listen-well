@@ -39,10 +39,13 @@ struct LxActiveTheme {
   let id: String
   let name: String
   let isDark: Bool
+  let bgImageName: String?
   private let colors: [String: LxRGBA]
 
   init(raw: LxRawTheme) {
     id = raw.id; name = raw.name; isDark = raw.isDark
+    let bg = raw.config.extInfo["bg-image"] ?? ""
+    bgImageName = bg.isEmpty ? nil : bg
     var resolved = raw.config.themeColors
     // extInfo 中的 var(token) 引用解析
     for (k, v) in raw.config.extInfo {

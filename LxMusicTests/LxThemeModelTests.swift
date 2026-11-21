@@ -42,4 +42,13 @@ final class LxThemeModelTests: XCTestCase {
     // c-badge-primary = var(c-primary)
     XCTAssertEqual(active.color("c-badge-primary"), active.color("c-primary"))
   }
+
+  func testActiveThemeExposesBgImageName() throws {
+    let url = Bundle.main.url(forResource: "themes", withExtension: "json")!
+    let themes = try JSONDecoder().decode([LxRawTheme].self, from: Data(contentsOf: url))
+    let black = themes.first { $0.id == "black" }!
+    XCTAssertEqual(LxActiveTheme(raw: black).bgImageName, "landingMoon.png")
+    let green = themes.first { $0.id == "green" }!
+    XCTAssertNil(LxActiveTheme(raw: green).bgImageName)
+  }
 }

@@ -137,7 +137,8 @@ struct DrawerTabShell: View {
           .frame(width: 0, height: 0)
       )
     }
-    .background(themeManager.color("c-app-background").ignoresSafeArea())
+    .background(LxScreenBackground(player: container.player).ignoresSafeArea())
+    .modifier(LxFontShadow())
     .safeAreaInset(edge: .bottom, spacing: 0) {
       LxPlayerBar(
         player: container.player,
