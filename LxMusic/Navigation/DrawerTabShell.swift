@@ -154,6 +154,12 @@ struct DrawerTabShell: View {
 
   private var topBar: some View {
     HStack(spacing: 12) {
+      Text(i18n.t(selectedTab.titleKey))
+        .font(.system(size: 18, weight: .bold))
+        .foregroundColor(themeManager.color("c-font"))
+
+      Spacer()
+
       Button {
         setDrawer(open: true)
       } label: {
@@ -164,12 +170,6 @@ struct DrawerTabShell: View {
           .contentShape(Rectangle())
       }
       .buttonStyle(.plain)
-
-      Text(i18n.t(selectedTab.titleKey))
-        .font(.system(size: 18, weight: .bold))
-        .foregroundColor(themeManager.color("c-font"))
-
-      Spacer()
 
       Button(action: onOpenQueue) {
         Image("QueueList")
