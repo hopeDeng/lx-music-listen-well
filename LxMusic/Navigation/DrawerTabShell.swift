@@ -147,7 +147,8 @@ struct DrawerTabShell: View {
         onJumpList: {
           lastTabRaw = LxNavTab.love.rawValue
           onJumpList()
-        }
+        },
+        onOpenQueue: onOpenQueue
       )
     }
   }
@@ -166,18 +167,6 @@ struct DrawerTabShell: View {
         Image(systemName: "line.3.horizontal")
           .font(.system(size: 18, weight: .medium))
           .foregroundColor(themeManager.color("c-font"))
-          .frame(width: 36, height: 36)
-          .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-
-      Button(action: onOpenQueue) {
-        Image("QueueList")
-          .renderingMode(.template)
-          .resizable()
-          .scaledToFit()
-          .frame(width: 19, height: 19)
-          .foregroundColor(themeManager.color("c-font-label"))
           .frame(width: 36, height: 36)
           .contentShape(Rectangle())
       }

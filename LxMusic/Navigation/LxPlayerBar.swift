@@ -10,6 +10,7 @@ struct LxPlayerBar: View {
   @ObservedObject var playback: PlaybackController
   let onTap: () -> Void
   let onJumpList: (() -> Void)?
+  let onOpenQueue: () -> Void
 
   @EnvironmentObject private var themeManager: LxThemeManager
   @EnvironmentObject private var settings: LxSettings
@@ -48,9 +49,21 @@ struct LxPlayerBar: View {
             controlButton("forward.fill", size: 16, tint: themeManager.color("c-font")) {
               playback.playNext()
             }
+            Button(action: onOpenQueue) {
+              Image("QueueList")
+                .renderingMode(.template)
+                .resizable()
+                .scaledToFit()
+                .frame(width: 19, height: 19)
+                .foregroundColor(themeManager.color("c-font-label"))
+                .frame(width: 36, height: 36)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
           }
           .padding(.horizontal, 12)
           .padding(.vertical, 8)
+          .padding(.bottom, 14)
           .contentShape(Rectangle())
           .gesture(
             LongPressGesture(minimumDuration: 0.4)
@@ -63,6 +76,7 @@ struct LxPlayerBar: View {
         .background(
           themeManager.color("c-content-background").opacity(0.96)
             .background(.ultraThinMaterial)
+            .ignoresSafeArea(edges: .bottom)
         )
       }
     }
