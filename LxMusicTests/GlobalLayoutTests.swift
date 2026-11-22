@@ -11,15 +11,15 @@ final class GlobalLayoutTests: XCTestCase {
     return (try? String(contentsOf: url, encoding: .utf8)) ?? ""
   }
 
-  func testMenuButtonSitsAfterSpacerInTopBar() {
+  func testMenuButtonSitsAfterLeadingSpacerInTopBar() {
     let shell = source("LxMusic/Navigation/DrawerTabShell.swift")
     let topBar = shell.components(separatedBy: "private var topBar").last ?? ""
-    let spacer = topBar.range(of: "Spacer()")
+    let leadingPlaceholder = topBar.range(of: "Color.clear.frame(width: 32)")
     let menu = topBar.range(of: "line.3.horizontal")
-    XCTAssertNotNil(spacer)
+    XCTAssertNotNil(leadingPlaceholder)
     XCTAssertNotNil(menu)
-    XCTAssertEqual(menu!.lowerBound > spacer!.lowerBound, true,
-                   "菜单按钮应在 Spacer() 之后（即 topBar 右侧）")
+    XCTAssertEqual(menu!.lowerBound > leadingPlaceholder!.lowerBound, true,
+                   "菜单按钮应在左侧等宽占位之后（即 topBar 右侧）")
   }
 
   func testQueueButtonLivesInPlayerBarNotTopBar() {
@@ -112,5 +112,21 @@ final class GlobalLayoutTests: XCTestCase {
                   "OnlineListView 需支持隐藏内置头部")
     XCTAssertTrue(list.contains("if showsBuiltInHeader, let header"),
                   "内置头部渲染需受 showsBuiltInHeader 控制")
+  }
+
+  func testTitleBarsAvoidZStackSpacerThatInflatesHeightOnIOS15() {
+    let cases: [(String, String, String)] = [
+      ("LxMusic/Navigation/DrawerTabShell.swift", "private var topBar", "private func page<Content: View>"),
+      ("LxMusic/Features/Player/NowPlayingView.swift", "private var header", "// MARK: - 双页滑动"),
+      ("LxMusic/Features/SongList/SongListDetailView.swift", "private var detailNavBar", "// MARK: - 固定信息头部")
+    ]
+    for (file, marker, endMarker) in cases {
+      let tail = source(file).components(separatedBy: marker).last ?? ""
+      let fragment = tail.components(separatedBy: endMarker).first ?? ""
+      XCTAssertFalse(fragment.contains("ZStack"),
+                     "\(file) 标题栏不应使用 ZStack：iOS 15 下 Spacer 会填充其高度提案导致导航膨胀")
+      XCTAssertFalse(fragment.contains("Spacer"),
+                     "\(file) 标题栏不应使用 Spacer，改用等宽占位保证居中")
+    }
   }
 }

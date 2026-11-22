@@ -67,7 +67,7 @@ struct NowPlayingView: View {
   // MARK: - Header（对照 Vertical/components/Header.tsx:45-55）
 
   private var header: some View {
-    ZStack {
+    HStack(spacing: 0) {
       HStack(spacing: 4) {
         Button {
           dismiss()
@@ -80,8 +80,25 @@ struct NowPlayingView: View {
         }
         .buttonStyle(.plain)
 
-        Spacer(minLength: 0)
+        Color.clear.frame(width: 40)
+      }
+      .frame(width: 84)
 
+      VStack(spacing: 2) {
+        Text(currentSong?.name ?? "")
+          .font(.system(size: 16))
+          .foregroundColor(themeManager.color("c-font"))
+          .lineLimit(1)
+        Text(currentSong?.singer ?? "")
+          .font(.system(size: 12))
+          .foregroundColor(themeManager.color("c-font-label"))
+          .lineLimit(1)
+      }
+      .frame(maxWidth: .infinity)
+      .multilineTextAlignment(.center)
+      .allowsHitTesting(false)
+
+      HStack(spacing: 4) {
         Button {
           showTimeout = true
         } label: {
@@ -115,21 +132,7 @@ struct NowPlayingView: View {
         }
         .buttonStyle(.plain)
       }
-
-      VStack(spacing: 2) {
-        Text(currentSong?.name ?? "")
-          .font(.system(size: 16))
-          .foregroundColor(themeManager.color("c-font"))
-          .lineLimit(1)
-        Text(currentSong?.singer ?? "")
-          .font(.system(size: 12))
-          .foregroundColor(themeManager.color("c-font-label"))
-          .lineLimit(1)
-      }
-      .frame(maxWidth: .infinity)
-      .padding(.horizontal, 48)
-      .multilineTextAlignment(.center)
-      .allowsHitTesting(false)
+      .frame(width: 84)
     }
     .padding(.horizontal, 8)
   }

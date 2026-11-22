@@ -92,27 +92,27 @@ struct SongListDetailView: View {
   // MARK: - 顶部返回导航栏（固定，左侧系统返回 + 严格居中标题）
 
   private var detailNavBar: some View {
-    ZStack {
-      HStack(spacing: 0) {
-        Button { dismiss() } label: {
-          Image(systemName: "chevron.left")
-            .font(.system(size: 17, weight: .semibold))
-            .foregroundColor(themeManager.color("c-font"))
-            .frame(width: 38, height: 44)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        Spacer()
+    HStack(spacing: 0) {
+      Button { dismiss() } label: {
+        Image(systemName: "chevron.left")
+          .font(.system(size: 17, weight: .semibold))
+          .foregroundColor(themeManager.color("c-font"))
+          .frame(width: 38, height: 44)
+          .contentShape(Rectangle())
       }
+      .buttonStyle(.plain)
+
       Text(displayName)
         .font(.system(size: 17, weight: .semibold))
         .foregroundColor(themeManager.color("c-font"))
         .frame(maxWidth: .infinity)
         .multilineTextAlignment(.center)
-        .padding(.horizontal, 44)
-        .allowsHitTesting(false)
+        .lineLimit(1)
+
+      Color.clear.frame(width: 38)
     }
     .frame(height: 44)
+    .padding(.horizontal, 8)
     .background(themeManager.color("c-content-background"))
     .overlay(alignment: .bottom) {
       Rectangle()
