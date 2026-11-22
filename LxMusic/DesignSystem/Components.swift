@@ -100,7 +100,8 @@ struct AppBar<Trailing: View>: View {
       Text(title)
         .font(.system(size: 23, weight: .bold))
         .foregroundColor(LxTheme.text)
-        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(maxWidth: .infinity, alignment: .center)
+        .multilineTextAlignment(.center)
       trailing()
     }
     .padding(.horizontal, LxTheme.pagePadding)

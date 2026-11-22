@@ -67,17 +67,54 @@ struct NowPlayingView: View {
   // MARK: - Header（对照 Vertical/components/Header.tsx:45-55）
 
   private var header: some View {
-    HStack(spacing: 4) {
-      Button {
-        dismiss()
-      } label: {
-        Image(systemName: "chevron.left")
-          .font(.system(size: 17, weight: .semibold))
-          .foregroundColor(themeManager.color("c-font"))
+    ZStack {
+      HStack(spacing: 4) {
+        Button {
+          dismiss()
+        } label: {
+          Image(systemName: "chevron.left")
+            .font(.system(size: 17, weight: .semibold))
+            .foregroundColor(themeManager.color("c-font"))
+            .frame(width: 40, height: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+
+        Spacer(minLength: 0)
+
+        Button {
+          showTimeout = true
+        } label: {
+          VStack(spacing: 1) {
+            Image(systemName: "timer")
+              .font(.system(size: 17, weight: .medium))
+              .foregroundColor(
+                sleepTimer.isActive
+                  ? themeManager.color("c-primary")
+                  : themeManager.color("c-font")
+              )
+            if sleepTimer.isActive {
+              Text(sleepTimer.remainingText)
+                .font(.system(size: 9))
+                .foregroundColor(themeManager.color("c-primary"))
+            }
+          }
           .frame(width: 40, height: 44)
           .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+
+        Button {
+          showSetting = true
+        } label: {
+          Image(systemName: "slider.horizontal.3")
+            .font(.system(size: 17, weight: .medium))
+            .foregroundColor(themeManager.color("c-font"))
+            .frame(width: 40, height: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
       }
-      .buttonStyle(.plain)
 
       VStack(spacing: 2) {
         Text(currentSong?.name ?? "")
@@ -90,39 +127,9 @@ struct NowPlayingView: View {
           .lineLimit(1)
       }
       .frame(maxWidth: .infinity)
-
-      Button {
-        showTimeout = true
-      } label: {
-        VStack(spacing: 1) {
-          Image(systemName: "timer")
-            .font(.system(size: 17, weight: .medium))
-            .foregroundColor(
-              sleepTimer.isActive
-                ? themeManager.color("c-primary")
-                : themeManager.color("c-font")
-            )
-          if sleepTimer.isActive {
-            Text(sleepTimer.remainingText)
-              .font(.system(size: 9))
-              .foregroundColor(themeManager.color("c-primary"))
-          }
-        }
-        .frame(width: 40, height: 44)
-        .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-
-      Button {
-        showSetting = true
-      } label: {
-        Image(systemName: "slider.horizontal.3")
-          .font(.system(size: 17, weight: .medium))
-          .foregroundColor(themeManager.color("c-font"))
-          .frame(width: 40, height: 44)
-          .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
+      .padding(.horizontal, 48)
+      .multilineTextAlignment(.center)
+      .allowsHitTesting(false)
     }
     .padding(.horizontal, 8)
   }

@@ -154,23 +154,31 @@ struct DrawerTabShell: View {
   }
 
   private var topBar: some View {
-    HStack(spacing: 12) {
+    ZStack {
+      HStack(spacing: 12) {
+        Color.clear.frame(width: 32)
+
+        Spacer()
+
+        Button {
+          setDrawer(open: true)
+        } label: {
+          Image(systemName: "line.3.horizontal")
+            .font(.system(size: 18, weight: .medium))
+            .foregroundColor(themeManager.color("c-font"))
+            .frame(width: 36, height: 36)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .frame(width: 32)
+      }
+
       Text(i18n.t(selectedTab.titleKey))
         .font(.system(size: 18, weight: .bold))
         .foregroundColor(themeManager.color("c-font"))
-
-      Spacer()
-
-      Button {
-        setDrawer(open: true)
-      } label: {
-        Image(systemName: "line.3.horizontal")
-          .font(.system(size: 18, weight: .medium))
-          .foregroundColor(themeManager.color("c-font"))
-          .frame(width: 36, height: 36)
-          .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
+        .frame(maxWidth: .infinity)
+        .multilineTextAlignment(.center)
+        .allowsHitTesting(false)
     }
     .padding(.horizontal, 12)
     .padding(.vertical, 6)

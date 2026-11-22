@@ -11,10 +11,14 @@ struct PlayerQueueSheet: View {
 
       VStack(spacing: 0) {
         HStack {
+          Color.clear.frame(width: 32)
+
           Text("播放队列")
             .font(.system(size: 17, weight: .semibold))
             .foregroundColor(LxTheme.text)
-          Spacer()
+            .frame(maxWidth: .infinity)
+            .multilineTextAlignment(.center)
+
           Button {
             dismiss()
           } label: {
@@ -26,6 +30,7 @@ struct PlayerQueueSheet: View {
               .clipShape(Circle())
           }
           .buttonStyle(.plain)
+          .frame(width: 32)
         }
         .padding(.horizontal, LxTheme.pagePadding)
         .padding(.top, 18)
