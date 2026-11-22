@@ -22,7 +22,7 @@ final class LxSettings: ObservableObject {
       "common.shareType": "system",
       "common.isAgreePact": false,
       "common.autoHidePlayBar": true,
-      "common.drawerLayoutPosition": "left",
+      "common.drawerLayoutPosition": "right",
       "common.homePageScroll": true,
       "common.homePagination": true,
       "common.allowProgressBarSeek": true,

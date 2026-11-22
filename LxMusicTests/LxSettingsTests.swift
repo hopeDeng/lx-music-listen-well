@@ -11,7 +11,7 @@ final class LxSettingsTests: XCTestCase {
     let s = make()
     XCTAssertEqual(s.string("player.togglePlayMethod"), "listLoop")
     XCTAssertEqual(s.string("player.playQuality"), "128k")
-    XCTAssertEqual(s.string("common.drawerLayoutPosition"), "left")
+    XCTAssertEqual(s.string("common.drawerLayoutPosition"), "right")
     XCTAssertEqual(s.bool("list.isShowSource"), true)
     XCTAssertEqual(s.bool("search.isShowHotSearch"), false)
     XCTAssertEqual(s.double("player.volume"), 1)
