@@ -26,6 +26,8 @@ struct OnlineListView: View {
   var onRefresh: (() -> Void)? = nil
   /// 随列表滚动的头部（对照 Android OnlineList 的 ListHeaderComponent，歌单详情用）
   var header: AnyView? = nil
+  /// 是否渲染随列表滚动的头部（歌单详情固定头部时传 false）
+  var showsBuiltInHeader: Bool = true
 
   @EnvironmentObject private var themeManager: LxThemeManager
   @EnvironmentObject private var i18n: LxI18n
@@ -48,7 +50,7 @@ struct OnlineListView: View {
       ScrollViewReader { proxy in
         ScrollView {
           LazyVStack(spacing: 0) {
-            if let header {
+            if showsBuiltInHeader, let header {
               header
             }
             // 用 offset 作 id：我的列表允许重复歌曲（去重前同 id 共存），element.id 会冲突
