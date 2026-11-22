@@ -80,7 +80,7 @@ struct NowPlayingView: View {
         }
         .buttonStyle(.plain)
 
-        Color.clear.frame(width: 40)
+        Color.clear.frame(width: 40, height: 44)
       }
       .frame(width: 84)
 

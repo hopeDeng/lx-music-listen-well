@@ -14,7 +14,7 @@ final class GlobalLayoutTests: XCTestCase {
   func testMenuButtonSitsAfterLeadingSpacerInTopBar() {
     let shell = source("LxMusic/Navigation/DrawerTabShell.swift")
     let topBar = shell.components(separatedBy: "private var topBar").last ?? ""
-    let leadingPlaceholder = topBar.range(of: "Color.clear.frame(width: 32)")
+    let leadingPlaceholder = topBar.range(of: "Color.clear.frame(width: 32, height: 36)")
     let menu = topBar.range(of: "line.3.horizontal")
     XCTAssertNotNil(leadingPlaceholder)
     XCTAssertNotNil(menu)
@@ -127,6 +127,19 @@ final class GlobalLayoutTests: XCTestCase {
                      "\(file) 标题栏不应使用 ZStack：iOS 15 下 Spacer 会填充其高度提案导致导航膨胀")
       XCTAssertFalse(fragment.contains("Spacer"),
                      "\(file) 标题栏不应使用 Spacer，改用等宽占位保证居中")
+    }
+  }
+
+  func testTitleBarColorPlaceholdersConstrainHeight() {
+    let cases: [(String, String)] = [
+      ("LxMusic/Navigation/DrawerTabShell.swift", "Color.clear.frame(width: 32)"),
+      ("LxMusic/Features/Player/PlayerQueueSheet.swift", "Color.clear.frame(width: 32)"),
+      ("LxMusic/Features/Player/NowPlayingView.swift", "Color.clear.frame(width: 40)"),
+      ("LxMusic/Features/SongList/SongListDetailView.swift", "Color.clear.frame(width: 38)")
+    ]
+    for (file, unbounded) in cases {
+      XCTAssertFalse(source(file).contains(unbounded),
+                     "\(file) 的 Color.clear 占位缺少高度约束，iOS 15 上会撑满导航区域")
     }
   }
 }

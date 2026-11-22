@@ -109,7 +109,7 @@ struct SongListDetailView: View {
         .multilineTextAlignment(.center)
         .lineLimit(1)
 
-      Color.clear.frame(width: 38)
+      Color.clear.frame(width: 38, height: 44)
     }
     .frame(height: 44)
     .padding(.horizontal, 8)

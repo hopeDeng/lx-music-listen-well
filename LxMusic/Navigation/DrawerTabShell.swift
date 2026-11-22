@@ -155,7 +155,7 @@ struct DrawerTabShell: View {
 
   private var topBar: some View {
     HStack(spacing: 12) {
-      Color.clear.frame(width: 32)
+      Color.clear.frame(width: 32, height: 36)
 
       Text(i18n.t(selectedTab.titleKey))
         .font(.system(size: 18, weight: .bold))

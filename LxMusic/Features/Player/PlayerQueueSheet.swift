@@ -11,7 +11,7 @@ struct PlayerQueueSheet: View {
 
       VStack(spacing: 0) {
         HStack {
-          Color.clear.frame(width: 32)
+          Color.clear.frame(width: 32, height: 32)
 
           Text("播放队列")
             .font(.system(size: 17, weight: .semibold))
