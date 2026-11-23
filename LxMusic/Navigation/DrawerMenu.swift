@@ -126,3 +126,15 @@ struct DrawerMenu: View {
     .buttonStyle(.plain)
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  return DrawerMenu(
+    selected: .search,
+    onSelect: { _ in },
+    onSettings: {},
+    onExit: {}
+  )
+  .frame(width: 300, height: 700)
+  .previewEnvironment(container)
+}

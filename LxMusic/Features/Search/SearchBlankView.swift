@@ -177,3 +177,53 @@ private struct FlowLayoutContent: View {
     .onPreferenceChange(FlowLayoutSizeKey.self) { sizes = $0 }
   }
 }
+
+#Preview {
+  let settings = LxSettings(
+    defaults: UserDefaults(suiteName: "preview.blank.\(UUID().uuidString)") ?? .standard
+  )
+  return SearchBlankView(
+    hotKeywords: ["晴天", "稻香", "海阔天空"],
+    history: ["周杰伦", "Beyond"],
+    onSearch: { _ in },
+    onClearHistory: {},
+    onRemoveHistory: { _ in }
+  )
+  .environmentObject(settings)
+  .environmentObject(LxThemeManager(settings: settings))
+  .environmentObject(LxI18n(langId: "zh-cn"))
+}
+
+private struct FlowLayoutContentPreviewRoot: _VariadicView_ViewRoot {
+  func body(children: _VariadicView.Children) -> some View {
+    GeometryReader { proxy in
+      FlowLayoutContent(
+        children: children,
+        availableWidth: proxy.size.width,
+        spacing: 10,
+        lineSpacing: 8
+      )
+    }
+  }
+}
+
+#Preview("SearchFlowLayout") {
+  let container = PreviewContainer.make()
+  return SearchFlowLayout(spacing: 10, lineSpacing: 8) {
+    Text("晴天")
+    Text("稻香")
+    Text("海阔天空")
+  }
+  .previewEnvironment(container)
+}
+
+#Preview("FlowLayoutContent") {
+  let container = PreviewContainer.make()
+  return _VariadicView.Tree(FlowLayoutContentPreviewRoot()) {
+    Text("晴天")
+    Text("稻香")
+    Text("海阔天空")
+  }
+  .frame(width: 320)
+  .previewEnvironment(container)
+}

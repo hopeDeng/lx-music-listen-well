@@ -113,6 +113,12 @@ struct AboutView: View {
         .foregroundColor(LxTheme.dim)
     }
     .frame(maxWidth: .infinity)
-    .lxCard()
+      .lxCard()
   }
+}
+
+#Preview {
+  let container = PreviewContainer.make()
+  return AboutView()
+    .previewEnvironment(container)
 }

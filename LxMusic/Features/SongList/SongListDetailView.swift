@@ -1,13 +1,12 @@
 import SwiftUI
 
 /// 歌单详情，复刻 Android `screens/SonglistDetail`（Header + ActionBar + MusicList/listAction）：
-/// - 固定头部（不随列表滚动）：顶部 44pt 返回导航栏（左侧系统 chevron.left + 居中歌单名），
+/// - 固定头部（不随列表滚动）：顶部 44pt 返回导航栏（左侧 chevron.left + 居中歌单名），
 ///   下方信息区（对照 ListHeaderComponent）：
 ///   70×70 封面圆角 4 + 播放量底部黑色半透明条白字 12 覆盖；
-///   右侧歌单名 14 号 1 行 + 简介 13 号灰色最多 3 行（不显示作者）。
+///   右侧简介 13 号灰色最多 3 行（不显示标题/作者），下方「收藏歌单/播放全部」胶囊按钮。
 ///   数据优先传入 listInfo，详情接口回填 desc/playCount/img。
-/// - ActionBar：头部下方两等宽文字按钮「收藏歌单/播放全部」（返回在顶部导航栏左侧）
-///   （上下 padding 12 字号 13；详情未加载完成前两个点击无效）。
+/// - 操作按钮：并入封面右侧头部（详情未加载完成前不可操作）。
 /// - 播放全部：直接播已加载列表（Android setTempList+后台拉全量优化记 Backlog S5）。
 /// - 收藏：已有同 source+sourceListId 列表→确认弹窗后整单更新；
 ///   否则拉全量 createPlaylist+逐首 add 并记 source/sourceListId，toast 收藏成功
@@ -23,6 +22,7 @@ struct SongListDetailView: View {
   @EnvironmentObject private var library: UserLibraryStore
   @EnvironmentObject private var themeManager: LxThemeManager
   @EnvironmentObject private var i18n: LxI18n
+  @EnvironmentObject private var detailChrome: DetailChromeState
   @Environment(\.dismiss) private var dismiss
 
   @State private var isMultiSelect = false
@@ -51,7 +51,6 @@ struct SongListDetailView: View {
 
   var body: some View {
     VStack(spacing: 0) {
-      detailNavBar
       fixedHeader
       OnlineListView(
         songs: viewModel.songs,
@@ -73,6 +72,14 @@ struct SongListDetailView: View {
     }
     .background(themeManager.color("c-app-background").ignoresSafeArea())
     .navigationBarHidden(true)
+    .onAppear {
+      detailChrome.title = displayName
+      detailChrome.onBack = { dismiss() }
+    }
+    .onDisappear {
+      detailChrome.title = nil
+      detailChrome.onBack = nil
+    }
     .task {
       if viewModel.songs.isEmpty { await viewModel.load() }
     }
@@ -89,62 +96,31 @@ struct SongListDetailView: View {
     .overlay(alignment: .top) { toastView }
   }
 
-  // MARK: - 顶部返回导航栏（固定，左侧系统返回 + 严格居中标题）
-
-  private var detailNavBar: some View {
-    HStack(spacing: 0) {
-      Button { dismiss() } label: {
-        Image(systemName: "chevron.left")
-          .font(.system(size: 17, weight: .semibold))
-          .foregroundColor(themeManager.color("c-font"))
-          .frame(width: 38, height: 44)
-          .contentShape(Rectangle())
-      }
-      .buttonStyle(.plain)
-
-      Text(displayName)
-        .font(.system(size: 17, weight: .semibold))
-        .foregroundColor(themeManager.color("c-font"))
-        .frame(maxWidth: .infinity)
-        .multilineTextAlignment(.center)
-        .lineLimit(1)
-
-      Color.clear.frame(width: 38, height: 44)
-    }
-    .frame(height: 44)
-    .padding(.horizontal, 8)
-    .background(themeManager.color("c-content-background"))
-    .overlay(alignment: .bottom) {
-      Rectangle()
-        .fill(themeManager.color("c-border-background"))
-        .frame(height: 1)
-    }
-  }
-
-  // MARK: - 固定信息头部（对照 Header.tsx：padding 10 横排 封面 + 名字/简介，下接 ActionBar）
+  // MARK: - 固定信息头部
 
   private var fixedHeader: some View {
     VStack(spacing: 0) {
-      HStack(alignment: .top, spacing: 5) {
-        coverView
-        VStack(alignment: .leading, spacing: 4) {
-          Text(displayName)
-            .font(.system(size: 14))
-            .foregroundColor(themeManager.color("c-font"))
-            .lineLimit(1)
-          if !displayDescFlat.isEmpty {
-            Text(displayDescFlat)
-              .font(.system(size: 13))
-              .foregroundColor(themeManager.color("c-font-label"))
-              .lineLimit(3)
-              .multilineTextAlignment(.leading)
-          }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-      }
-      .padding(10)
+        HStack(alignment: .top, spacing: 5) {
+          coverView
+          ZStack(alignment: .bottomLeading) {
+            if !displayDescFlat.isEmpty {
+              Text(displayDescFlat)
+                .font(.system(size: 13))
+                .foregroundColor(themeManager.color("c-font-label"))
+                .lineLimit(3)
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+            }
 
-      actionBar
+            HStack(spacing: 6) {
+              collectButton
+              playAllButton
+            }
+          }
+          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+          .frame(height: 70)
+        }
+      .padding(10)
 
       Rectangle()
         .fill(themeManager.color("c-border-background"))
@@ -171,27 +147,49 @@ struct SongListDetailView: View {
       .clipShape(RoundedRectangle(cornerRadius: 4, style: .continuous))
   }
 
-  // MARK: - ActionBar（对照 ActionBar.tsx：两等宽 50%，上下 padding 12，字号 13）
+  // MARK: - 胶囊按钮（复用 DetailHeaderView 视觉语言）
 
-  private var actionBar: some View {
-    HStack(spacing: 0) {
-      actionButton(title: i18n.t("collect_songlist"), action: collect)
-      actionButton(title: i18n.t("play_all"), action: playAll)
-    }
-  }
-
-  private func actionButton(title: String, action: @escaping () -> Void) -> some View {
-    Button(action: action) {
-      Text(title)
-        .font(.system(size: 13))
-        .foregroundColor(themeManager.color("c-button-font"))
-        .lineLimit(1)
-        .frame(maxWidth: .infinity)
-        .padding(.vertical, 12)
-        .padding(.horizontal, 10)
-        .contentShape(Rectangle())
+  private var collectButton: some View {
+    Button(action: collect) {
+      HStack(spacing: 4) {
+        Image(systemName: "heart")
+          .font(.system(size: 10, weight: .bold))
+        Text(i18n.t("collect_songlist"))
+          .font(.system(size: 11, weight: .semibold))
+          .lineLimit(1)
+      }
+      .foregroundColor(themeManager.color("c-font"))
+      .padding(.horizontal, 10)
+      .frame(height: 28)
+      .background(themeManager.color("c-content-background"))
+      .clipShape(Capsule())
+      .overlay(
+        Capsule().stroke(themeManager.color("c-border-background"), lineWidth: 1)
+      )
     }
     .buttonStyle(.plain)
+    .disabled(!viewModel.hasDetail || isCollecting)
+    .opacity(viewModel.hasDetail && !isCollecting ? 1 : 0.5)
+  }
+
+  private var playAllButton: some View {
+    Button(action: playAll) {
+      HStack(spacing: 4) {
+        Image(systemName: "play.fill")
+          .font(.system(size: 10, weight: .bold))
+        Text(i18n.t("play_all"))
+          .font(.system(size: 11, weight: .semibold))
+          .lineLimit(1)
+      }
+      .foregroundColor(.white)
+      .padding(.horizontal, 10)
+      .frame(height: 28)
+      .background(LxTheme.gradient)
+      .clipShape(Capsule())
+    }
+    .buttonStyle(.plain)
+    .disabled(viewModel.songs.isEmpty)
+    .opacity(viewModel.songs.isEmpty ? 0.5 : 1)
   }
 
   // MARK: - 显示数据（优先传入 listInfo，详情接口回填 desc/playCount/img）
@@ -291,4 +289,17 @@ struct SongListDetailView: View {
       withAnimation(.easeInOut(duration: 0.2)) { toastText = nil }
     }
   }
+}
+
+#Preview {
+  let container = PreviewContainer.make()
+  return SongListDetailView(
+    service: PreviewFakeSongListService(),
+    source: "wy",
+    id: "l1",
+    title: "华语经典",
+    playback: container.playback
+  )
+  .previewEnvironment(container)
+  .environmentObject(DetailChromeState())
 }

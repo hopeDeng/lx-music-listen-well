@@ -173,3 +173,12 @@ struct SyncModeModal: View {
     .buttonStyle(.plain)
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  return SyncModeModal(
+    request: SyncModeRequest(serverName: "预览同步服务", module: "list"),
+    onSelect: { _ in }
+  )
+    .previewEnvironment(container)
+}

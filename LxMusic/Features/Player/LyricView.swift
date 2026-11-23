@@ -207,3 +207,16 @@ struct LyricView: View {
     DispatchQueue.main.asyncAfter(deadline: .now() + 3, execute: item)
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  return LyricView(
+    lyric: Lyric(lines: [
+      previewLyricLine("晴天", time: 0),
+      previewLyricLine("故事的小黄花", time: 5),
+    ]),
+    currentTime: 2,
+    onSeek: { _ in }
+  )
+    .previewEnvironment(container)
+}

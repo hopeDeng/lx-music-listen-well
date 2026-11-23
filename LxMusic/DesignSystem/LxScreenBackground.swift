@@ -60,3 +60,18 @@ struct LxFontShadow: ViewModifier {
 extension View {
   func lxFontShadow() -> some View { modifier(LxFontShadow()) }
 }
+
+#Preview("LxScreenBackground") {
+  let container = PreviewContainer.make()
+  return LxScreenBackground(player: container.player)
+    .previewEnvironment(container)
+}
+
+#Preview("LxFontShadow") {
+  let container = PreviewContainer.make()
+  return Text("预览文字")
+    .font(.system(size: 20, weight: .bold))
+    .foregroundColor(LxTheme.text)
+    .modifier(LxFontShadow())
+    .previewEnvironment(container)
+}

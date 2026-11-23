@@ -90,6 +90,17 @@ final class PlayerEngine: NSObject, ObservableObject {
     nowPlaying.update(title: music.name, artist: music.singer, duration: 0)
   }
 
+  /// 仅设置当前歌曲用于展示（恢复播放列表时调用，不加载音频、不播放）。
+  func restoreCurrent(_ music: MusicInfo) {
+    current = music
+    errorMessage = nil
+  }
+
+  /// 队列清空时清掉展示用的当前歌曲，播放条回到空态。
+  func clearCurrent() {
+    current = nil
+  }
+
   func play() {
     guard player.currentItem != nil else { return }
     player.rate = rate

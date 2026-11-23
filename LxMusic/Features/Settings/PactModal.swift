@@ -172,3 +172,9 @@ struct PactModal: View {
       .textSelection(.enabled)
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  return PactModal(onDismiss: {}, onFirstAccept: {})
+    .previewEnvironment(container)
+}

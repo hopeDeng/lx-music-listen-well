@@ -450,3 +450,21 @@ struct LxmcImportPicker: UIViewControllerRepresentable {
     }
   }
 }
+
+#Preview("管理菜单") {
+  let container = PreviewContainer.make()
+  return ListManageMenu(
+    listID: UserLibraryStore.defaultID,
+    playback: container.playback
+  )
+  .previewEnvironment(container)
+}
+
+#Preview("排序弹窗") {
+  let container = PreviewContainer.make()
+  return ListSortSheet(
+    listName: "华语经典",
+    onSort: { _, _ in }
+  )
+  .previewEnvironment(container)
+}

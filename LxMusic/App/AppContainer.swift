@@ -2,24 +2,33 @@ import Foundation
 
 @MainActor
 final class AppContainer: ObservableObject {
-  let scriptStore = ScriptStore()
-  let player = PlayerEngine()
-  let httpClient = HTTPClient()
+  let scriptStore: ScriptStore
+  let player: PlayerEngine
+  let httpClient: HTTPClient
   let sourceManager: ScriptSourceManager
   let onlineService: OnlineSourceService
   let lyricService: LyricService
-  let library = UserLibraryStore()
-  let favorites = FavoriteSongListStore()
-  let localMusic = LocalMusicStore()
-  let appearance = AppearanceSettings()
-  let sleepTimer = SleepTimer()
-  let settings = LxSettings()
+  let library: UserLibraryStore
+  let favorites: FavoriteSongListStore
+  let localMusic: LocalMusicStore
+  let appearance: AppearanceSettings
+  let sleepTimer: SleepTimer
+  let settings: LxSettings
   let i18n: LxI18n
   let themeManager: LxThemeManager
 
   init() {
-    self.i18n = LxI18n(langId: settings.string("common.langId"))
-    self.themeManager = LxThemeManager(settings: settings)
+    let settings = LxSettings()
+    let scriptStore = ScriptStore()
+    let httpClient = HTTPClient()
+    let player = PlayerEngine()
+    let library = UserLibraryStore()
+    let favorites = FavoriteSongListStore()
+    let localMusic = LocalMusicStore()
+    let appearance = AppearanceSettings()
+    let sleepTimer = SleepTimer()
+    let i18n = LxI18n(langId: settings.string("common.langId"))
+    let themeManager = LxThemeManager(settings: settings)
 
     let sourceManager = ScriptSourceManager(
       scriptStore: scriptStore,
@@ -27,7 +36,6 @@ final class AppContainer: ObservableObject {
       preloadScript: Self.loadPreloadScript(),
       bundledScript: Self.loadBundledDefaultScript()
     )
-    self.sourceManager = sourceManager
 
     let runtime: MusicSDKCalling
     if let created = try? MusicSDKRuntime(http: httpClient) {
@@ -35,14 +43,80 @@ final class AppContainer: ObservableObject {
     } else {
       runtime = UnavailableMusicSDK()
     }
-    onlineService = OnlineSourceService(
+    let onlineService = OnlineSourceService(
       runtime: runtime,
       cache: OnlineSourceCache()
     )
-    lyricService = LyricService(providers: [
+    let lyricService = LyricService(providers: [
       sourceManager,
       BuiltInLyricProvider(sdk: runtime),
     ])
+
+    self.settings = settings
+    self.scriptStore = scriptStore
+    self.httpClient = httpClient
+    self.player = player
+    self.library = library
+    self.favorites = favorites
+    self.localMusic = localMusic
+    self.appearance = appearance
+    self.sleepTimer = sleepTimer
+    self.i18n = i18n
+    self.themeManager = themeManager
+    self.sourceManager = sourceManager
+    self.onlineService = onlineService
+    self.lyricService = lyricService
+  }
+
+  /// 预览/测试专用构造器：所有持久化与网络依赖均隔离，不触碰 .standard、
+  /// Application Support、真实 JS SDK 或真实网络。
+  init(preview: Void = ()) {
+    let suite = "preview.\(UUID().uuidString)"
+    let defaults = UserDefaults(suiteName: suite) ?? UserDefaults.standard
+    let directory = FileManager.default.temporaryDirectory
+      .appendingPathComponent("lx-preview-\(UUID().uuidString)", isDirectory: true)
+    try? FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+
+    let settings = LxSettings(defaults: defaults)
+    let scriptStore = ScriptStore(directory: directory, defaults: defaults)
+    let httpClient = HTTPClient(session: URLSession(configuration: .ephemeral))
+    let player = PlayerEngine()
+    let library = UserLibraryStore(directory: directory)
+    let favorites = FavoriteSongListStore(directory: directory)
+    let localMusic = LocalMusicStore(directory: directory)
+    let appearance = AppearanceSettings(defaults: defaults)
+    let sleepTimer = SleepTimer()
+    let i18n = LxI18n(langId: "zh-cn")
+    let themeManager = LxThemeManager(settings: settings)
+
+    let sourceManager = ScriptSourceManager(
+      scriptStore: scriptStore,
+      httpClient: httpClient,
+      preloadScript: "",
+      bundledScript: nil,
+      defaults: defaults
+    )
+    let runtime = UnavailableMusicSDK()
+    let onlineService = OnlineSourceService(
+      runtime: runtime,
+      cache: OnlineSourceCache(ttl: 60)
+    )
+    let lyricService = LyricService(providers: [sourceManager])
+
+    self.settings = settings
+    self.scriptStore = scriptStore
+    self.httpClient = httpClient
+    self.player = player
+    self.library = library
+    self.favorites = favorites
+    self.localMusic = localMusic
+    self.appearance = appearance
+    self.sleepTimer = sleepTimer
+    self.i18n = i18n
+    self.themeManager = themeManager
+    self.sourceManager = sourceManager
+    self.onlineService = onlineService
+    self.lyricService = lyricService
   }
 
   lazy var downloads = DownloadService(

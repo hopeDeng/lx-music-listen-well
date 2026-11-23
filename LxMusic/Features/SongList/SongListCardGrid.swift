@@ -136,3 +136,18 @@ struct SongListCardGrid: View {
     }
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  return SongListCardGrid(
+    lists: [
+      previewList("l1", "华语经典"),
+      previewList("l2", "深夜单曲"),
+      previewList("l3", "周末推荐"),
+    ],
+    status: .end,
+    service: PreviewFakeSongListService(),
+    playback: container.playback
+  )
+  .previewEnvironment(container)
+}

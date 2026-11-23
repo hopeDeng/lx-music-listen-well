@@ -128,3 +128,9 @@ struct PlayerQueueSheet: View {
     .contentShape(Rectangle())
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  return PlayerQueueSheet(playback: container.playback)
+    .previewEnvironment(container)
+}

@@ -67,35 +67,55 @@ final class GlobalLayoutTests: XCTestCase {
                   "播放页 header 标题需居中")
   }
 
-  func testSongListDetailHasFixedHeaderAndSystemBack() {
+  func testSongListDetailHasFixedHeaderAndShellTopBar() {
     let detail = source("LxMusic/Features/SongList/SongListDetailView.swift")
     XCTAssertTrue(detail.contains("showsBuiltInHeader: false"),
                   "歌单详情需关闭 OnlineListView 内置头部")
 
     let bodyTail = detail.components(separatedBy: "var body: some View").last ?? ""
-    let body = bodyTail.components(separatedBy: "// MARK: - 顶部返回导航栏").first ?? ""
-    let nav = body.range(of: "detailNavBar")
+    let body = bodyTail.components(separatedBy: "// MARK: - 固定信息头部").first ?? ""
     let header = body.range(of: "fixedHeader")
     let list = body.range(of: "OnlineListView")
-    XCTAssertNotNil(nav)
     XCTAssertNotNil(header)
     XCTAssertNotNil(list)
-    if let nav, let header, let list {
-      XCTAssertEqual(nav.lowerBound < header.lowerBound, true,
-                     "detailNavBar 应位于 fixedHeader 之前")
+    if let header, let list {
       XCTAssertEqual(header.lowerBound < list.lowerBound, true,
                      "fixedHeader 应位于 OnlineListView 之前")
     }
 
-    XCTAssertTrue(detail.contains("Image(systemName: \"chevron.left\")"),
-                  "顶部导航栏需使用系统 chevron.left 返回图标")
-    XCTAssertTrue(detail.contains("dismiss()"),
-                  "顶部返回按钮需调用 dismiss()")
+    XCTAssertTrue(detail.contains(".navigationBarHidden(true)"),
+                  "系统导航栏需保持隐藏")
+    XCTAssertTrue(detail.contains("detailChrome.title = displayName"),
+                  "详情页需把标题交给 shell 顶栏")
+    XCTAssertTrue(detail.contains("detailChrome.onBack = { dismiss() }"),
+                  "详情页需把返回交给 shell 顶栏")
+    XCTAssertFalse(detail.contains("private var detailNavBar"),
+                   "详情页不应再自绘返回导航栏，避免与 shell 顶栏重复")
 
-    let actionTail = detail.components(separatedBy: "private var actionBar").last ?? ""
-    let actionBar = actionTail.components(separatedBy: "private func actionButton").first ?? ""
-    XCTAssertFalse(actionBar.contains("i18n.t(\"back\")"),
-                   "actionBar 不应再有返回按钮")
+    let shell = source("LxMusic/Navigation/DrawerTabShell.swift")
+    XCTAssertTrue(shell.contains("if let onBack = detailChrome.onBack"),
+                  "shell 顶栏需在详情页显示返回按钮")
+    XCTAssertTrue(shell.contains("Text(detailChrome.title ?? i18n.t(selectedTab.titleKey))"),
+                  "shell 顶栏需在详情页显示详情标题")
+    XCTAssertTrue(shell.contains("Image(systemName: \"chevron.left\")"),
+                  "shell 顶栏返回按钮使用 chevron.left")
+    XCTAssertTrue(shell.contains("Image(systemName: \"line.3.horizontal\")"),
+                  "shell 顶栏保留右侧汉堡按钮")
+
+    XCTAssertTrue(detail.contains("private var collectButton"),
+                  "收藏按钮应并入封面右侧头部")
+    XCTAssertTrue(detail.contains("private var playAllButton"),
+                  "播放全部按钮应并入封面右侧头部")
+  }
+
+  func testFixedHeaderRightColumnHasBoundedHeight() {
+    let detail = source("LxMusic/Features/SongList/SongListDetailView.swift")
+    XCTAssertFalse(detail.contains("minHeight: 70"),
+                   "封面右侧列不能用 minHeight，否则会吸收额外高度导致头部膨胀")
+    XCTAssertTrue(detail.contains("ZStack(alignment: .bottomLeading)"),
+                  "封面右侧按钮需用底部对齐 ZStack 贴住封面底部")
+    XCTAssertTrue(detail.contains(".frame(height: 70)"),
+                  "封面右侧列需固定 70pt")
   }
 
   func testDescriptionFlattensNewlinesAndLimitsToThreeLines() {
@@ -117,8 +137,7 @@ final class GlobalLayoutTests: XCTestCase {
   func testTitleBarsAvoidZStackSpacerThatInflatesHeightOnIOS15() {
     let cases: [(String, String, String)] = [
       ("LxMusic/Navigation/DrawerTabShell.swift", "private var topBar", "private func page<Content: View>"),
-      ("LxMusic/Features/Player/NowPlayingView.swift", "private var header", "// MARK: - 双页滑动"),
-      ("LxMusic/Features/SongList/SongListDetailView.swift", "private var detailNavBar", "// MARK: - 固定信息头部")
+      ("LxMusic/Features/Player/NowPlayingView.swift", "private var header", "// MARK: - 双页滑动")
     ]
     for (file, marker, endMarker) in cases {
       let tail = source(file).components(separatedBy: marker).last ?? ""

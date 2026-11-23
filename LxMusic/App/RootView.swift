@@ -134,3 +134,9 @@ struct RootView: View {
     }
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  return RootView(container: container)
+    .previewEnvironment(container)
+}

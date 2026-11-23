@@ -149,3 +149,9 @@ struct PlayerSettingPopup: View {
     }
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  return PlayerSettingPopup(playback: container.playback)
+    .previewEnvironment(container)
+}

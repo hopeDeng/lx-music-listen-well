@@ -229,3 +229,13 @@ struct SongListCategoryView: View {
     return i18n.t("source_\(type)_\(id)")
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  return SongListCategoryView(
+    service: PreviewFakeSongListService(),
+    source: "wy",
+    playback: container.playback
+  )
+  .previewEnvironment(container)
+}

@@ -404,3 +404,13 @@ struct MusicToggleSourceSheet: View {
     return info.singer
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  return MusicToggleSourceSheet(
+    song: previewSong("p1", "晴天", "周杰伦"),
+    listID: UserLibraryStore.defaultID,
+    playback: container.playback
+  )
+  .previewEnvironment(container)
+}

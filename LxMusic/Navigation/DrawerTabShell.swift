@@ -1,5 +1,11 @@
 import SwiftUI
 
+/// 详情页接管 shell 顶栏：非 nil 时 topBar 显示返回按钮与详情标题。
+final class DetailChromeState: ObservableObject {
+  @Published var title: String?
+  @Published var onBack: (() -> Void)?
+}
+
 /// 导航壳，复刻 Android `src/screens/Home/`：
 /// 侧边抽屉（左/右由 `common.drawerLayoutPosition` 决定）+ 横向分页 5 Tab
 /// （TabView page 样式）+ 顶部栏（菜单按钮 + 当前 Tab 标题）+ 底部 PlayerBar。
@@ -17,6 +23,7 @@ struct DrawerTabShell: View {
 
   @AppStorage(LxNavTab.lastTabKey) private var lastTabRaw = 0
   @State private var isDrawerOpen = false
+  @StateObject private var detailChrome = DetailChromeState()
 
   let onOpenPlayer: () -> Void
   let onOpenQueue: () -> Void
@@ -89,6 +96,7 @@ struct DrawerTabShell: View {
       }
     }
     .animation(.easeInOut(duration: 0.25), value: isDrawerOpen)
+    .environmentObject(detailChrome)
   }
 
   // MARK: - 主内容
@@ -155,9 +163,22 @@ struct DrawerTabShell: View {
 
   private var topBar: some View {
     HStack(spacing: 12) {
-      Color.clear.frame(width: 32, height: 36)
+      if let onBack = detailChrome.onBack {
+        Button {
+          onBack()
+        } label: {
+          Image(systemName: "chevron.left")
+            .font(.system(size: 18, weight: .semibold))
+            .foregroundColor(themeManager.color("c-font"))
+            .frame(width: 32, height: 36)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+      } else {
+        Color.clear.frame(width: 32, height: 36)
+      }
 
-      Text(i18n.t(selectedTab.titleKey))
+      Text(detailChrome.title ?? i18n.t(selectedTab.titleKey))
         .font(.system(size: 18, weight: .bold))
         .foregroundColor(themeManager.color("c-font"))
         .frame(maxWidth: .infinity)
@@ -178,6 +199,12 @@ struct DrawerTabShell: View {
     }
     .padding(.horizontal, 12)
     .padding(.vertical, 6)
+    .background(themeManager.color("c-content-background"))
+    .overlay(alignment: .bottom) {
+      Rectangle()
+        .fill(themeManager.color("c-border-background"))
+        .frame(height: 1)
+    }
   }
 
   /// 每页包一层 NavigationView（stack），保留各 Feature 视图内部的
@@ -195,4 +222,16 @@ struct DrawerTabShell: View {
       isDrawerOpen = open
     }
   }
+}
+
+#Preview {
+  let container = PreviewContainer.make()
+  return DrawerTabShell(
+    container: container,
+    onOpenPlayer: {},
+    onOpenQueue: {},
+    onExit: {},
+    onJumpList: {}
+  )
+  .previewEnvironment(container)
 }

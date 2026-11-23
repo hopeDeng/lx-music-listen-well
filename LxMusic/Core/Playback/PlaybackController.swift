@@ -11,6 +11,8 @@ protocol AudioPlaying: AnyObject {
   var volume: Float { get set }
 
   func play(_ music: MusicInfo, url: URL)
+  func restoreCurrent(_ music: MusicInfo)
+  func clearCurrent()
   func play()
   func pause()
   func toggle()
@@ -287,6 +289,7 @@ final class PlaybackController: ObservableObject {
     if queue.isEmpty {
       currentIndex = nil
       player.pause()
+      player.clearCurrent()
       clearSavedPlayInfo()
       return
     }
@@ -373,22 +376,22 @@ final class PlaybackController: ObservableObject {
     }
   }
 
-  // MARK: - 进度保存/恢复（对照 Android playProgress.ts，键 player.isSavePlayTime 默认 false）
+  // MARK: - 进度保存/恢复（播放列表始终持久化，启动时自动恢复）
 
   private func settingBool(_ key: String, default fallback: Bool) -> Bool {
     defaults.object(forKey: key) as? Bool ?? fallback
   }
 
-  /// init 恢复：设置开启且存档有效 → 恢复 queue/index（paused），seek 存档进度；
-  /// 引擎就绪加载后再应用一次（pendingRestoreTime）。关闭时不恢复也不动存档。
+  /// init 恢复：存档有效 → 恢复 queue/index（paused），seek 存档进度；
+  /// 引擎就绪加载后再应用一次（pendingRestoreTime）。
   private func restorePlayInfoIfEnabled() {
-    guard settingBool(Self.isSavePlayTimeKey, default: false),
-          let data = defaults.data(forKey: Self.savedPlayInfoKey),
+    guard let data = defaults.data(forKey: Self.savedPlayInfoKey),
           let info = try? JSONDecoder().decode(SavedPlayInfo.self, from: data),
           !info.songs.isEmpty,
           info.songs.indices.contains(info.index) else { return }
     queue = info.songs
     currentIndex = info.index
+    player.restoreCurrent(info.songs[info.index])
     pendingRestoreTime = info.time
     player.seek(to: info.time)
   }
@@ -405,7 +408,6 @@ final class PlaybackController: ObservableObject {
   }
 
   private func savePlayInfoIfEnabled() {
-    guard settingBool(Self.isSavePlayTimeKey, default: false) else { return }
     guard let currentIndex, queue.indices.contains(currentIndex) else { return }
     let info = SavedPlayInfo(songs: queue, index: currentIndex, time: player.state.currentTime)
     if let data = try? JSONEncoder().encode(info) {
@@ -413,9 +415,8 @@ final class PlaybackController: ObservableObject {
     }
   }
 
-  /// 队列清空时清存档；设置关闭时保留存档（不写不清）。
+  /// 队列清空时清存档。
   private func clearSavedPlayInfo() {
-    guard settingBool(Self.isSavePlayTimeKey, default: false) else { return }
     defaults.removeObject(forKey: Self.savedPlayInfoKey)
   }
 }

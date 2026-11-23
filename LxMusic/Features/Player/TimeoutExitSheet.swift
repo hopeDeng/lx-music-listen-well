@@ -124,3 +124,9 @@ struct TimeoutExitSheet: View {
     dismiss()
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  return TimeoutExitSheet(timer: container.sleepTimer)
+    .previewEnvironment(container)
+}

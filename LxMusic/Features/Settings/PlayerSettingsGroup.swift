@@ -110,3 +110,9 @@ struct PlayerSettingsGroup: View {
     }
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  return PlayerSettingsGroup()
+    .previewEnvironment(container)
+}

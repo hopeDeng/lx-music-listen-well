@@ -236,3 +236,55 @@ struct LxSliderRow: View {
     .padding(.leading, 25)
   }
 }
+
+#Preview("LxSection") {
+  let container = PreviewContainer.make()
+  return LxSection(title: "预览分组") {
+    Text("预览内容")
+      .font(.system(size: 14))
+  }
+  .previewEnvironment(container)
+}
+
+#Preview("LxSubTitle") {
+  let container = PreviewContainer.make()
+  return LxSubTitle(title: "预览子标题") {
+    Text("预览内容")
+      .font(.system(size: 13))
+  }
+  .previewEnvironment(container)
+}
+
+#Preview("LxCheckRow") {
+  let container = PreviewContainer.make()
+  return LxCheckRow(title: "预览开关", key: "preview.checkRow", tip: "预览说明文字")
+    .previewEnvironment(container)
+}
+
+#Preview("LxRadioGroup") {
+  let container = PreviewContainer.make()
+  return LxRadioGroup(
+    options: [
+      LxRadioOption(id: "a", label: "选项 A"),
+      LxRadioOption(id: "b", label: "选项 B"),
+      LxRadioOption(id: "c", label: "选项 C"),
+    ],
+    selected: "b"
+  ) { _ in }
+    .previewEnvironment(container)
+}
+
+#Preview("LxInputRow") {
+  let container = PreviewContainer.make()
+  return LxInputRow(label: "预览输入", value: "预览内容", placeholder: "请输入内容") { text, callback in
+    callback(text)
+  }
+  .previewEnvironment(container)
+}
+
+#Preview("LxSliderRow") {
+  let container = PreviewContainer.make()
+  @State var value = 50.0
+  return LxSliderRow(title: "预览滑块", value: $value, range: 0...100, step: 1)
+    .previewEnvironment(container)
+}

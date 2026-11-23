@@ -80,3 +80,18 @@ struct BoardsDrawer: View {
     }
   }
 }
+
+// MARK: - Preview
+
+#Preview {
+  let container = PreviewContainer.make()
+  let board = previewBoard()
+  return BoardsDrawer(
+    boards: [board],
+    activeId: LeaderboardViewModel.androidId(board),
+    onSelect: { _ in },
+    onPlay: { _ in },
+    onCollect: { _ in }
+  )
+  .previewEnvironment(container)
+}

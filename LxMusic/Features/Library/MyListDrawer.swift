@@ -78,3 +78,14 @@ struct MyListDrawer: View {
     .padding(.trailing, 5)
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  return MyListDrawer(
+    activeListID: UserLibraryStore.defaultID,
+    playback: container.playback,
+    onSelect: { _ in },
+    onManage: { _ in }
+  )
+  .previewEnvironment(container)
+}

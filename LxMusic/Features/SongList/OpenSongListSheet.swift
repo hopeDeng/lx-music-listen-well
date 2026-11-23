@@ -110,3 +110,9 @@ enum SongListIdParser {
     return text
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  return OpenSongListSheet(source: "wy") { _ in }
+    .previewEnvironment(container)
+}

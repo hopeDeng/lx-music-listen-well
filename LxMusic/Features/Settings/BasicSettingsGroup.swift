@@ -181,3 +181,14 @@ struct BasicSettingsGroup: View {
     }
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  @State var showSourceManager = false
+  return BasicSettingsGroup(
+    container: container,
+    sourceManager: container.sourceManager,
+    showSourceManager: $showSourceManager
+  )
+    .previewEnvironment(container)
+}

@@ -136,3 +136,9 @@ struct SettingsView: View {
     }
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  return SettingsView(container: container, sourceManager: container.sourceManager)
+    .previewEnvironment(container)
+}

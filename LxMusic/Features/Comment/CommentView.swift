@@ -545,3 +545,71 @@ private struct DashedLine: Shape {
     return path
   }
 }
+
+// MARK: - Previews
+
+#Preview {
+  let container = PreviewContainer.make()
+  let song = MusicInfo(id: "p1", name: "晴天", singer: "周杰伦", source: "wy",
+                       interval: "04:29", albumName: "叶惠美")
+  return CommentView(song: song, service: PreviewFakeCommentService())
+    .previewEnvironment(container)
+}
+
+#Preview {
+  let container = PreviewContainer.make()
+  let song = MusicInfo(id: "p1", name: "晴天", singer: "周杰伦", source: "wy",
+                       interval: "04:29", albumName: "叶惠美")
+  return CommentPager(
+    song: song,
+    service: PreviewFakeCommentService(),
+    activeTab: .constant(0),
+    hotTotal: .constant(0),
+    newTotal: .constant(0)
+  )
+  .previewEnvironment(container)
+}
+
+#Preview {
+  let container = PreviewContainer.make()
+  let song = MusicInfo(id: "p1", name: "晴天", singer: "周杰伦", source: "wy",
+                       interval: "04:29", albumName: "叶惠美")
+  let model = CommentPageModel(song: song, hot: true, service: PreviewFakeCommentService())
+  return LazyCommentPage(model: model, isActive: true)
+    .previewEnvironment(container)
+}
+
+#Preview {
+  let container = PreviewContainer.make()
+  let song = MusicInfo(id: "p1", name: "晴天", singer: "周杰伦", source: "wy",
+                       interval: "04:29", albumName: "叶惠美")
+  let model = CommentPageModel(song: song, hot: false, service: PreviewFakeCommentService())
+  return CommentListPage(model: model)
+    .previewEnvironment(container)
+}
+
+#Preview {
+  let container = PreviewContainer.make()
+  return CommentFloorView(comment: previewOnlineComment(), isLast: true)
+    .previewEnvironment(container)
+}
+
+#Preview {
+  let container = PreviewContainer.make()
+  let reply = previewOnlineComment().replies[0]
+  return CommentReplyFloor(reply: reply, isLast: true)
+    .previewEnvironment(container)
+}
+
+#Preview {
+  let container = PreviewContainer.make()
+  let text = String(repeating: previewOnlineComment().text, count: 10)
+  return CommentTextView(text: text)
+    .previewEnvironment(container)
+}
+
+#Preview {
+  let container = PreviewContainer.make()
+  return CommentImageView(url: "preview-image")
+    .previewEnvironment(container)
+}

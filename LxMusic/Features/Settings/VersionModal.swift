@@ -146,3 +146,9 @@ struct VersionModal: View {
       .padding(.leading, 10)
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  return VersionModal(model: container.versionModel)
+    .previewEnvironment(container)
+}

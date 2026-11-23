@@ -198,3 +198,9 @@ struct MineView: View {
     }
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  return MineView(container: container, playback: container.playback)
+    .previewEnvironment(container)
+}

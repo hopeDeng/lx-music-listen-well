@@ -269,3 +269,9 @@ struct SourceManagerView: View {
     }
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  return SourceManagerView(store: container.scriptStore, manager: container.sourceManager)
+    .previewEnvironment(container)
+}

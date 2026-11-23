@@ -80,3 +80,10 @@ struct ThemeGridPicker: View {
     return active.color("c-theme") ?? active.color("c-primary") ?? .gray
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  container.settings.set("theme.id", "green")
+  return ThemeGridPicker()
+    .previewEnvironment(container)
+}

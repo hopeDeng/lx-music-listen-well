@@ -68,3 +68,11 @@ struct MultipleModeBar: View {
     .buttonStyle(.plain)
   }
 }
+
+// MARK: - Preview
+
+#Preview {
+  let container = PreviewContainer.make()
+  return MultipleModeBar(model: .constant(MultiSelectModel()), count: 3)
+    .previewEnvironment(container)
+}

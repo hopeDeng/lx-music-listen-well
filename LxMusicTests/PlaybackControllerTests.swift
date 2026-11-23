@@ -18,6 +18,8 @@ private final class FakePlayer: AudioPlaying {
     current = music
     played.append((music, url))
   }
+  func restoreCurrent(_ music: MusicInfo) { current = music }
+  func clearCurrent() { current = nil }
   func play() { state.isPlaying = true }
   func pause() {
     state.isPlaying = false
@@ -795,37 +797,32 @@ final class PlaybackControllerTests: XCTestCase {
     XCTAssertEqual(player.seeks.last, 42) // 加载后再次 seek 到存档进度
   }
 
-  func testSaveDisabledDoesNotRestoreArchive() {
-    let defaults = freshDefaults() // isSavePlayTime 默认 false
+  func testRestoreArchiveWithoutSaveSetting() {
+    let defaults = freshDefaults() // 无 isSavePlayTime 也应恢复
     let info = PlaybackController.SavedPlayInfo(songs: [song("a")], index: 0, time: 10)
     defaults.set(try! JSONEncoder().encode(info), forKey: PlaybackController.savedPlayInfoKey)
 
     let player = FakePlayer()
     let controller = PlaybackController(player: player, sources: FakeSource(), defaults: defaults)
 
-    XCTAssertTrue(controller.queue.isEmpty)
-    XCTAssertNil(controller.currentIndex)
-    XCTAssertTrue(player.seeks.isEmpty)
-    XCTAssertNotNil(defaults.data(forKey: PlaybackController.savedPlayInfoKey)) // 存档保留
+    XCTAssertEqual(controller.queue.map(\.id), ["a"])
+    XCTAssertEqual(controller.currentIndex, 0)
+    XCTAssertEqual(player.current?.id, "a") // 恢复当前歌曲用于展示播放条（paused）
+    XCTAssertEqual(player.seeks, [10])
   }
 
-  func testSaveDisabledDoesNotWriteOrClearArchive() async {
+  func testSaveWritesAndClearsArchiveWithoutSetting() async {
     let defaults = freshDefaults()
-    let info = PlaybackController.SavedPlayInfo(songs: [song("x")], index: 0, time: 10)
-    let original = try! JSONEncoder().encode(info)
-    defaults.set(original, forKey: PlaybackController.savedPlayInfoKey)
-
     let player = FakePlayer()
     let controller = PlaybackController(
       player: player, sources: FakeSource(), defaults: defaults, saveInterval: 0
     )
     controller.play(queue: [song("a")], startingAt: 0)
     await waitUntil { player.played.count == 1 }
-    try? await Task.sleep(nanoseconds: 150_000_000)
-    XCTAssertEqual(defaults.data(forKey: PlaybackController.savedPlayInfoKey), original) // 不写
+    await waitUntil { self.savedInfo(defaults) != nil } // 无条件写
 
     controller.removeFromQueue(at: 0)
-    XCTAssertEqual(defaults.data(forKey: PlaybackController.savedPlayInfoKey), original) // 不清
+    XCTAssertNil(defaults.data(forKey: PlaybackController.savedPlayInfoKey)) // 无条件清
   }
 
   func testEmptyQueueClearsSavedArchive() async {

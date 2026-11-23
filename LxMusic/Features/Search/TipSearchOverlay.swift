@@ -43,3 +43,13 @@ struct TipSearchOverlay: View {
     }
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  return TipSearchOverlay(
+    tips: ["晴天", "稻香", "海阔天空"],
+    onSelect: { _ in },
+    onDismiss: {}
+  )
+  .previewEnvironment(container)
+}

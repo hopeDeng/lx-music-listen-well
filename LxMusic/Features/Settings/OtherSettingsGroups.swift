@@ -847,3 +847,54 @@ struct AboutSettingsGroup: View {
     .buttonStyle(.plain)
   }
 }
+
+#Preview("列表设置") {
+  let container = PreviewContainer.make()
+  return ListSettingsGroup()
+    .previewEnvironment(container)
+}
+
+#Preview("搜索设置") {
+  let container = PreviewContainer.make()
+  return SearchSettingsGroup()
+    .previewEnvironment(container)
+}
+
+#Preview("桌面歌词设置") {
+  let container = PreviewContainer.make()
+  return LyricDesktopSettingsGroup()
+    .previewEnvironment(container)
+}
+
+#Preview("备份设置") {
+  let container = PreviewContainer.make()
+  return BackupSettingsGroup()
+    .previewEnvironment(container)
+}
+
+#Preview("其他设置") {
+  let container = PreviewContainer.make()
+  return OtherSettingsGroup(container: container)
+    .previewEnvironment(container)
+}
+
+#Preview("版本设置") {
+  let container = PreviewContainer.make()
+  return VersionSettingsGroup()
+    .previewEnvironment(container)
+}
+
+#Preview("同步设置") {
+  let container = PreviewContainer.make()
+  return SyncSettingsGroup(
+    syncClient: container.syncClient,
+    modeSelection: container.syncModeSelection
+  )
+    .previewEnvironment(container)
+}
+
+#Preview("关于设置") {
+  let container = PreviewContainer.make()
+  return AboutSettingsGroup()
+    .previewEnvironment(container)
+}

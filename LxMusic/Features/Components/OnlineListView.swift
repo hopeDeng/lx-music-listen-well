@@ -196,3 +196,24 @@ private struct OptionalRefresh: ViewModifier {
     }
   }
 }
+
+// MARK: - Previews
+
+#Preview {
+  let container = PreviewContainer.make()
+  return OnlineListView(
+    songs: [
+      previewSong("s1", "晴天", "周杰伦"),
+      previewSong("s2", "稻香", "周杰伦"),
+    ],
+    isMultiSelect: .constant(false),
+    playback: container.playback
+  )
+  .previewEnvironment(container)
+}
+
+#Preview {
+  let container = PreviewContainer.make()
+  return Text("预览").modifier(OptionalRefresh(onRefresh: {}))
+    .previewEnvironment(container)
+}

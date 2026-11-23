@@ -98,3 +98,11 @@ struct OnlineSongRow: View {
     .background(isSelected ? themeManager.color("c-primary-background-hover") : Color.clear)
   }
 }
+
+// MARK: - Preview
+
+#Preview {
+  let container = PreviewContainer.make()
+  return OnlineSongRow(song: previewSong("s1", "晴天", "周杰伦"), index: 0)
+    .previewEnvironment(container)
+}

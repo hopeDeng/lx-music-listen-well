@@ -56,3 +56,14 @@ struct PlaylistNameSheet: View {
     .onAppear { name = initialName }
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  return PlaylistNameSheet(
+    title: "新建歌单",
+    initialName: "我的歌单",
+    commitTitle: "确定",
+    onCommit: { _ in }
+  )
+  .previewEnvironment(container)
+}

@@ -72,3 +72,9 @@ struct DislikeEditSheet: View {
     dismiss()
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  return DislikeEditSheet()
+    .previewEnvironment(container)
+}

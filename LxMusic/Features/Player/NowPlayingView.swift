@@ -178,10 +178,15 @@ struct NowPlayingView: View {
     }
   }
 
-  /// 内置回退封面：song.picUrl（user-api 未激活或 pic 失败时使用）。
+  /// 内置回退封面：picUrl → meta.img → meta.picUrl（user-api 未激活或 pic 失败时使用）。
   private var fallbackCoverURL: URL? {
-    guard let picUrl = currentSong?.picUrl, !picUrl.isEmpty else { return nil }
-    return URL(string: picUrl)
+    guard let song = currentSong else { return nil }
+    let candidates = [song.picUrl, song.meta["img"]?.stringValue, song.meta["picUrl"]?.stringValue]
+    for value in candidates {
+      guard let value, !value.isEmpty else { continue }
+      if let url = URL(string: value) { return url }
+    }
+    return nil
   }
 
   private var currentSongKey: String {
@@ -370,4 +375,14 @@ struct NowPlayingView: View {
     let total = Int(time.rounded())
     return String(format: "%02d:%02d", total / 60, total % 60)
   }
+}
+
+#Preview {
+  let container = PreviewContainer.make()
+  return NowPlayingView(
+    playback: container.playback,
+    player: container.player,
+    sourceManager: container.sourceManager
+  )
+  .previewEnvironment(container)
 }

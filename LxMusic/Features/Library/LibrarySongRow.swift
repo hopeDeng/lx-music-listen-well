@@ -92,3 +92,22 @@ struct LibrarySongRow: View {
     }
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  let song = MusicInfo(
+    id: "p1", name: "晴天", singer: "周杰伦", source: "wy",
+    interval: "04:29", albumName: "叶惠美"
+  )
+  return LibrarySongRow(
+    song: song,
+    index: 1,
+    isCurrent: false,
+    isLoved: true,
+    onPlay: {},
+    onPlayNext: {},
+    onToggleLove: {},
+    onRemove: {}
+  )
+  .previewEnvironment(container)
+}

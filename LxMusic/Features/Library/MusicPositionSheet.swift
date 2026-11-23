@@ -67,3 +67,12 @@ struct MusicPositionSheet: View {
     dismiss()
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  return MusicPositionSheet(
+    song: previewSong("p1", "晴天", "周杰伦"),
+    listID: UserLibraryStore.defaultID
+  )
+  .previewEnvironment(container)
+}

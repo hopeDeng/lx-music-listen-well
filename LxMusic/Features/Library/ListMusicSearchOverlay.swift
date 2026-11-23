@@ -150,3 +150,13 @@ struct ListMusicSearchOverlay: View {
     }
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  return ListMusicSearchOverlay(
+    songs: container.library.defaultList.songs,
+    onSelect: { _ in },
+    onDismiss: {}
+  )
+  .previewEnvironment(container)
+}

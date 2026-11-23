@@ -21,3 +21,9 @@ struct BrandMark: View {
     "\(suffix) · \(name)"
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  return BrandMark()
+    .previewEnvironment(container)
+}

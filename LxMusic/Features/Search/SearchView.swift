@@ -324,3 +324,14 @@ struct SearchView: View {
     return i18n.t("source_\(type)_\(id)")
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  let viewModel = SearchViewModel(service: PreviewFakeSearchService())
+  return SearchView(
+    viewModel: viewModel,
+    playback: container.playback,
+    songListService: PreviewFakeSongListService()
+  )
+  .previewEnvironment(container)
+}

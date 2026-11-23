@@ -256,3 +256,13 @@ struct LeaderboardView: View {
     }
   }
 }
+
+// MARK: - Preview
+
+#Preview {
+  let container = PreviewContainer.make()
+  let defaults = UserDefaults(suiteName: "preview.leaderboard") ?? .standard
+  let viewModel = LeaderboardViewModel(service: PreviewFakeBoardService(), defaults: defaults)
+  return LeaderboardView(viewModel: viewModel, playback: container.playback)
+    .previewEnvironment(container)
+}

@@ -678,3 +678,151 @@ struct ChartPreviewCard: View {
     }
   }
 }
+
+#Preview("CoverImage") {
+  let container = PreviewContainer.make()
+  return CoverImage(url: nil, size: 80, seed: "preview-cover")
+    .previewEnvironment(container)
+}
+
+#Preview("CoverArt") {
+  let container = PreviewContainer.make()
+  return CoverArt(url: nil, seed: "preview-art")
+    .frame(width: 160)
+    .previewEnvironment(container)
+}
+
+#Preview("AppBar") {
+  let container = PreviewContainer.make()
+  return AppBar(title: "推荐") {
+    Image(systemName: "gearshape")
+  }
+  .previewEnvironment(container)
+}
+
+#Preview("NavBackButton") {
+  let container = PreviewContainer.make()
+  return NavBackButton()
+    .previewEnvironment(container)
+}
+
+#Preview("RoundIconButton") {
+  let container = PreviewContainer.make()
+  return RoundIconButton(systemImage: "heart", action: {})
+    .previewEnvironment(container)
+}
+
+#Preview("AvatarBadge") {
+  let container = PreviewContainer.make()
+  return AvatarBadge(text: "动", action: {})
+    .previewEnvironment(container)
+}
+
+#Preview("SectionTitleView") {
+  let container = PreviewContainer.make()
+  return SectionTitleView(title: "为你推荐", actionTitle: "更多", action: {})
+    .previewEnvironment(container)
+}
+
+#Preview("Chip") {
+  let container = PreviewContainer.make()
+  return Chip(title: "华语", selected: true)
+    .previewEnvironment(container)
+}
+
+#Preview("PrimaryButton") {
+  let container = PreviewContainer.make()
+  return PrimaryButton(title: "播放全部", action: {})
+    .previewEnvironment(container)
+}
+
+#Preview("CircleIconButton") {
+  let container = PreviewContainer.make()
+  return CircleIconButton(systemImage: "play.fill", filled: true, action: {})
+    .previewEnvironment(container)
+}
+
+#Preview("EmptyStateView") {
+  let container = PreviewContainer.make()
+  return EmptyStateView(
+    systemImage: "music.note",
+    title: "暂无歌曲",
+    message: "去搜索页发现好音乐"
+  )
+  .previewEnvironment(container)
+}
+
+#Preview("LoadingRow") {
+  let container = PreviewContainer.make()
+  return LoadingRow()
+    .previewEnvironment(container)
+}
+
+#Preview("SourceBadge") {
+  let container = PreviewContainer.make()
+  return SourceBadge(source: "wy")
+    .previewEnvironment(container)
+}
+
+#Preview("DetailHeaderView") {
+  let container = PreviewContainer.make()
+  return DetailHeaderView(
+    title: "华语经典",
+    subtitle: "周杰伦 · Beyond · 经典重现",
+    songCount: 10,
+    coverIcon: "music.note.list",
+    isFavorite: false,
+    onToggleFavorite: {},
+    onPlayAll: {}
+  )
+  .previewEnvironment(container)
+}
+
+#Preview("SongRowView") {
+  let container = PreviewContainer.make()
+  return SongRowView(
+    song: previewSong("s1", "晴天", "周杰伦"),
+    index: 1,
+    isCurrent: true
+  )
+  .previewEnvironment(container)
+}
+
+#Preview("SongListCard") {
+  let container = PreviewContainer.make()
+  return SongListCard(list: previewOnlineList())
+    .frame(width: 160)
+    .previewEnvironment(container)
+}
+
+#Preview("SongListRowView") {
+  let container = PreviewContainer.make()
+  return SongListRowView(list: previewOnlineList())
+    .previewEnvironment(container)
+}
+
+#Preview("QuickEntryButton") {
+  let container = PreviewContainer.make()
+  return QuickEntryButton(
+    title: "排行榜",
+    systemImage: "chart.bar.fill",
+    colors: [.pink, .purple],
+    action: {}
+  )
+  .previewEnvironment(container)
+}
+
+#Preview("ChartPreviewCard") {
+  let container = PreviewContainer.make()
+  return ChartPreviewCard(
+    board: previewBoard(),
+    songs: [
+      previewSong("s1", "晴天", "周杰伦"),
+      previewSong("s2", "稻香", "周杰伦"),
+    ],
+    isCurrent: { _ in false },
+    onPlay: { _ in },
+    onOpen: {}
+  )
+  .previewEnvironment(container)
+}

@@ -83,3 +83,23 @@ struct SongListTagDrawer: View {
       .contentShape(Rectangle())
   }
 }
+
+#Preview {
+  let container = PreviewContainer.make()
+  let groups: [SongListCategoryViewModel.TagGroup] = [
+    .init(name: "__hot__", tags: [
+      OnlineTag(raw: ["name": .string("流行"), "id": .string("t1")], fallbackSource: "wy"),
+      OnlineTag(raw: ["name": .string("摇滚"), "id": .string("t2")], fallbackSource: "wy"),
+    ]),
+    .init(name: "语种", tags: [
+      OnlineTag(raw: ["name": .string("华语"), "id": .string("t3")], fallbackSource: "wy"),
+      OnlineTag(raw: ["name": .string("英语"), "id": .string("t4")], fallbackSource: "wy"),
+    ]),
+  ]
+  return SongListTagDrawer(
+    groups: groups,
+    activeId: "t1",
+    onSelect: { _, _ in }
+  )
+  .previewEnvironment(container)
+}

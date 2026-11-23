@@ -2,9 +2,9 @@ import SwiftUI
 
 /// 底部迷你播放条，复刻 Android `src/components/player/PlayerBar/`：
 /// 顶部 2pt 细进度线（c-primary，`common.allowProgressBarSeek` 决定可拖/只读），
-/// 左封面（圆角）、中歌名/歌手（点击进详情）、右播放暂停+下一曲
+/// 左封面（圆角）、中歌名/歌手 + 当前时间/总时长（点击进详情）、右播放暂停+下一曲
 /// （对照 PlayerBar/components/ControlBtn.tsx：竖屏仅 Toggle+Next）。
-/// 无歌曲时隐藏。
+/// 始终显示；无歌曲时显示友好提示。
 struct LxPlayerBar: View {
   @ObservedObject var player: PlayerEngine
   @ObservedObject var playback: PlaybackController
@@ -16,75 +16,106 @@ struct LxPlayerBar: View {
   @EnvironmentObject private var settings: LxSettings
 
   @State private var dragFraction: Double?
-  @State private var keyboardShown = false
 
   var body: some View {
-    Group {
-      if settings.bool("common.autoHidePlayBar") && keyboardShown {
-        EmptyView()
-      } else if let current = player.current {
-        VStack(spacing: 0) {
-          progressBar
+    VStack(spacing: 0) {
+      if player.current != nil { progressBar }
 
-          HStack(spacing: 10) {
-            cover(current)
+      if let current = player.current {
+        HStack(spacing: 10) {
+          Button {
+            onTap()
+          } label: {
+            HStack(spacing: 10) {
+              cover(current)
 
-            Text(MusicNameFormatter.title(
-              template: settings.string("download.fileName").isEmpty
-                ? "歌名 - 歌手" : settings.string("download.fileName"),
-              song: current
-            ))
-            .font(.system(size: 14, weight: .medium))
+              VStack(alignment: .leading, spacing: 2) {
+                Text(MusicNameFormatter.title(
+                  template: settings.string("download.fileName").isEmpty
+                    ? "歌名 - 歌手" : settings.string("download.fileName"),
+                  song: current
+                ))
+                .font(.system(size: 14, weight: .medium))
+                .foregroundColor(themeManager.color("c-font-label"))
+                .lineLimit(1)
+
+                Text("\(formatTime(player.state.currentTime))/\(durationText(current))")
+                  .font(.system(size: 11))
+                  .foregroundColor(themeManager.color("c-font-label").opacity(0.75))
+                  .lineLimit(1)
+              }
+              .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+
+          controlButton(
+            player.state.isPlaying ? "pause.fill" : "play.fill",
+            size: 22,
+            tint: themeManager.color("c-primary")
+          ) {
+            player.toggle()
+          }
+          controlButton("forward.fill", size: 22, tint: themeManager.color("c-primary")) {
+            playback.playNext()
+          }
+          Button(action: onOpenQueue) {
+            Image("QueueList")
+              .renderingMode(.template)
+              .resizable()
+              .scaledToFit()
+              .frame(width: 19, height: 19)
+              .foregroundColor(themeManager.color("c-font-label"))
+              .frame(width: 36, height: 36)
+              .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+        }
+        .padding(.horizontal, 12)
+      } else {
+        HStack(spacing: 10) {
+          Image(systemName: "music.note")
+            .font(.system(size: 18))
             .foregroundColor(themeManager.color("c-font-label"))
-            .lineLimit(1)
+            .frame(width: 40, height: 40)
+
+          Text("暂无播放歌曲，去挑选喜欢的音乐吧")
+            .font(.system(size: 13))
+            .foregroundColor(themeManager.color("c-font-label"))
             .frame(maxWidth: .infinity, alignment: .leading)
 
-            controlButton(
-              player.state.isPlaying ? "pause.fill" : "play.fill",
-              size: 22,
-              tint: themeManager.color("c-primary")
-            ) {
-              player.toggle()
-            }
-            controlButton("forward.fill", size: 16, tint: themeManager.color("c-font")) {
-              playback.playNext()
-            }
-            Button(action: onOpenQueue) {
-              Image("QueueList")
-                .renderingMode(.template)
-                .resizable()
-                .scaledToFit()
-                .frame(width: 19, height: 19)
-                .foregroundColor(themeManager.color("c-font-label"))
-                .frame(width: 36, height: 36)
-                .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
+          controlButton("play.fill", size: 22, tint: themeManager.color("c-font-label").opacity(0.5)) {}
+            .disabled(true)
+          controlButton("forward.fill", size: 22, tint: themeManager.color("c-font-label").opacity(0.5)) {}
+            .disabled(true)
+          Button(action: onOpenQueue) {
+            Image("QueueList")
+              .renderingMode(.template)
+              .resizable()
+              .scaledToFit()
+              .frame(width: 19, height: 19)
+              .foregroundColor(themeManager.color("c-font-label").opacity(0.5))
+              .frame(width: 36, height: 36)
+              .contentShape(Rectangle())
           }
-          .padding(.horizontal, 12)
-          .padding(.vertical, 8)
-          .padding(.bottom, 14)
-          .contentShape(Rectangle())
-          .gesture(
-            LongPressGesture(minimumDuration: 0.4)
-              .onEnded { _ in
-                if playback.currentListID != nil { onJumpList?() }
-              }
-              .exclusively(before: TapGesture().onEnded { onTap() })
-          )
+          .buttonStyle(.plain)
         }
-        .background(
-          themeManager.color("c-content-background").opacity(0.96)
-            .background(.ultraThinMaterial)
-            .ignoresSafeArea(edges: .bottom)
-        )
+        .padding(.horizontal, 12)
       }
     }
-    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
-      keyboardShown = true
-    }
-    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
-      keyboardShown = false
+    .padding(.vertical, 6)
+    .padding(.bottom, 14)
+    .background(
+      themeManager.color("c-content-background").opacity(0.96)
+      .background(.ultraThinMaterial)
+      .ignoresSafeArea(edges: .bottom)
+    )
+    .overlay(alignment: .top) {
+      Rectangle()
+        .fill(themeManager.color("c-border-background"))
+        .frame(height: 0.5)
     }
   }
 
@@ -150,25 +181,48 @@ struct LxPlayerBar: View {
     .buttonStyle(.plain)
   }
 
+  /// 统一走 CoverArt 的封面回退逻辑（picUrl → meta.img → 占位），避免直接用 AsyncImage 时封面空白。
   private func cover(_ song: MusicInfo) -> some View {
-    ZStack {
-      if let url = song.picUrl, let parsed = URL(string: url), !url.isEmpty {
-        AsyncImage(url: parsed) { phase in
-          if case .success(let image) = phase {
-            image.resizable().scaledToFill()
-          } else {
-            LxTheme.placeholderGradient(for: song.id)
-          }
-        }
-      } else {
-        LxTheme.placeholderGradient(for: song.id)
-      }
-    }
-    .frame(width: 40, height: 40)
-    .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-    .overlay(
-      RoundedRectangle(cornerRadius: 8, style: .continuous)
-        .stroke(themeManager.color("c-font-label").opacity(0.15), lineWidth: 0.5)
-    )
+    CoverArt(url: coverURL(for: song), seed: song.id, radius: 8)
+      .frame(width: 40, height: 40)
   }
+
+  private func coverURL(for song: MusicInfo) -> String? {
+    if let pic = song.picUrl, !pic.isEmpty { return pic }
+    if let img = song.meta["img"]?.stringValue, !img.isEmpty { return img }
+    return song.meta["picUrl"]?.stringValue
+  }
+
+  private func durationText(_ song: MusicInfo) -> String {
+    if player.state.duration > 0 { return formatTime(player.state.duration) }
+    if let interval = song.interval, !interval.isEmpty { return interval }
+    return "00:00"
+  }
+
+  private func formatTime(_ seconds: Double) -> String {
+    guard seconds.isFinite, seconds > 0 else { return "00:00" }
+    let total = Int(seconds)
+    return String(format: "%02d:%02d", total / 60, total % 60)
+  }
+}
+
+#Preview {
+  let container = PreviewContainer.make()
+  let song = MusicInfo(
+    id: "preview-1",
+    name: "晴天",
+    singer: "周杰伦",
+    source: "wy",
+    interval: "04:29",
+    albumName: "叶惠美"
+  )
+  container.player.play(song, url: URL(fileURLWithPath: "/tmp/lx-preview.mp3"))
+  return LxPlayerBar(
+    player: container.player,
+    playback: container.playback,
+    onTap: {},
+    onJumpList: {},
+    onOpenQueue: {}
+  )
+  .previewEnvironment(container)
 }

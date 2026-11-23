@@ -468,3 +468,17 @@ struct AddToPlaylistSheet: View {
     dismiss()
   }
 }
+
+// MARK: - Previews
+
+#Preview {
+  let container = PreviewContainer.make()
+  return SongMenuSheet(song: previewSong("s1", "晴天", "周杰伦"), playback: container.playback)
+    .previewEnvironment(container)
+}
+
+#Preview {
+  let container = PreviewContainer.make()
+  return AddToPlaylistSheet(songs: [previewSong("s1", "晴天", "周杰伦")])
+    .previewEnvironment(container)
+}
