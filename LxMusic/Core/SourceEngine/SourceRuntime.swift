@@ -398,9 +398,11 @@ final class SourceRuntime {
         failRequest(requestKey, SourceRuntimeError.invalidResponse)
         return
       }
+      let roma = payload["rlyric"] as? String ?? payload["romalrc"] as? String
       let payloadValue = LyricPayload(
         lyric: lyric,
-        translation: payload["tlyric"] as? String
+        translation: payload["tlyric"] as? String,
+        roma: roma?.isEmpty == false ? roma : nil
       )
       finishRequest(requestKey, pendingRequest, .success(payloadValue))
     case .pic:

@@ -1,5 +1,26 @@
 import SwiftUI
 
+private enum DrawerEntry: Hashable {
+  case tab(LxNavTab)
+  case about
+
+  static let allCases: [DrawerEntry] = LxNavTab.allCases.map(DrawerEntry.tab) + [.about]
+
+  var titleKey: String {
+    switch self {
+    case .tab(let tab): return tab.titleKey
+    case .about: return "nav_about"
+    }
+  }
+
+  var icon: String {
+    switch self {
+    case .tab(let tab): return tab.icon
+    case .about: return "info.circle"
+    }
+  }
+}
+
 /// 导航 Tab 定义，复刻 Android `src/config/constant.ts` NAV_MENUS：
 /// 搜索 / 歌单 / 排行榜 / 我的列表 / 设置。
 enum LxNavTab: Int, CaseIterable, Identifiable {
@@ -35,16 +56,14 @@ enum LxNavTab: Int, CaseIterable, Identifiable {
   }
 }
 
-/// 抽屉菜单：列出 5 个导航项（图标 + 本地化标题），点击切 Tab。
+/// 抽屉菜单：列出 5 个导航项与关于入口（图标 + 本地化标题），点击切页或打开关于。
 struct DrawerMenu: View {
   @EnvironmentObject private var i18n: LxI18n
   @EnvironmentObject private var themeManager: LxThemeManager
-  @EnvironmentObject private var settings: LxSettings
 
   let selected: LxNavTab
   let onSelect: (LxNavTab) -> Void
-  let onSettings: () -> Void
-  let onExit: () -> Void
+  let onAbout: () -> Void
 
   var body: some View {
     VStack(alignment: .leading, spacing: 4) {
@@ -54,20 +73,25 @@ struct DrawerMenu: View {
         .padding(.bottom, 50)
         .background(themeManager.color("c-primary-light-700-alpha-500"))
 
-      ForEach(LxNavTab.allCases) { tab in
+      ForEach(DrawerEntry.allCases, id: \.self) { entry in
         Button {
-          onSelect(tab)
+          switch entry {
+          case .tab(let tab):
+            onSelect(tab)
+          case .about:
+            onAbout()
+          }
         } label: {
           HStack(spacing: 14) {
-            Image(systemName: tab.icon)
+            Image(systemName: entry.icon)
               .font(.system(size: 16, weight: .medium))
               .frame(width: 22)
-            Text(i18n.t(tab.titleKey))
-              .font(.system(size: 15, weight: selected == tab ? .semibold : .regular))
+            Text(i18n.t(entry.titleKey))
+              .font(.system(size: 15, weight: isSelected(entry) ? .semibold : .regular))
             Spacer()
           }
           .foregroundColor(
-            selected == tab
+            isSelected(entry)
               ? themeManager.color("c-primary")
               : themeManager.color("c-font")
           )
@@ -76,7 +100,7 @@ struct DrawerMenu: View {
           .background(
             RoundedRectangle(cornerRadius: 10, style: .continuous)
               .fill(
-                selected == tab
+                isSelected(entry)
                   ? themeManager.color("c-primary").opacity(0.12)
                   : Color.clear
               )
@@ -86,44 +110,14 @@ struct DrawerMenu: View {
         .buttonStyle(.plain)
         .padding(.horizontal, 10)
       }
-
-      Spacer(minLength: 0)
-
-      drawerAction(icon: "music.note.list", title: i18n.t("drawer_music_manage")) {
-        onSelect(.love)
-      }
-      drawerAction(icon: "gearshape", title: i18n.t("nav_setting")) {
-        onSettings()
-      }
-      if settings.bool("common.showExitBtn") {
-        drawerAction(
-          icon: "rectangle.portrait.and.arrow.right",
-          title: i18n.t("common.exit_app")
-        ) {
-          onExit()
-        }
-      }
     }
     .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
     .background(themeManager.color("c-content-background").ignoresSafeArea())
   }
 
-  private func drawerAction(icon: String, title: String, action: @escaping () -> Void) -> some View {
-    Button(action: action) {
-      HStack(spacing: 14) {
-        Image(systemName: icon)
-          .font(.system(size: 16, weight: .medium))
-          .frame(width: 22)
-        Text(title)
-          .font(.system(size: 15))
-        Spacer(minLength: 0)
-      }
-      .foregroundColor(themeManager.color("c-font"))
-      .padding(.horizontal, 18)
-      .padding(.vertical, 13)
-      .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
+  private func isSelected(_ entry: DrawerEntry) -> Bool {
+    guard case .tab(let tab) = entry else { return false }
+    return tab == selected
   }
 }
 
@@ -132,8 +126,7 @@ struct DrawerMenu: View {
   return DrawerMenu(
     selected: .search,
     onSelect: { _ in },
-    onSettings: {},
-    onExit: {}
+    onAbout: {}
   )
   .frame(width: 300, height: 700)
   .previewEnvironment(container)

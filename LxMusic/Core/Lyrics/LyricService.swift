@@ -21,7 +21,8 @@ final class LyricService {
       }
       let lyric = LyricParser.parse(
         lyric: payload.lyric,
-        translation: payload.translation
+        translation: payload.translation,
+        roma: payload.roma
       )
       if !lyric.isEmpty { return lyric }
     }
@@ -78,9 +79,11 @@ final class BuiltInLyricProvider: RawLyricProviding {
       throw OnlineSourceError.invalidResponse
     }
     let translation = object["tlyric"]?.stringValue
+    let roma = object["rlyric"]?.stringValue ?? object["romalrc"]?.stringValue
     return LyricPayload(
       lyric: lyric,
-      translation: translation?.isEmpty == false ? translation : nil
+      translation: translation?.isEmpty == false ? translation : nil,
+      roma: roma?.isEmpty == false ? roma : nil
     )
   }
 

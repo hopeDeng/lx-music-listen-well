@@ -25,6 +25,7 @@ struct SongMenuSheet: View {
   @EnvironmentObject private var i18n: LxI18n
   @EnvironmentObject private var library: UserLibraryStore
   @EnvironmentObject private var dislike: DislikeStore
+  @EnvironmentObject private var settings: LxSettings
   @Environment(\.dismiss) private var dismiss
 
   @State private var showAddPicker = false
@@ -37,6 +38,7 @@ struct SongMenuSheet: View {
   @State private var pendingRemoval: [OnlineSong] = []
   @State private var showDislikeConfirm = false
   @State private var showDislikeAdded = false
+  @State private var showShareCopied = false
 
   private var isBatch: Bool { !selectedSongs.isEmpty }
   private var targetSongs: [OnlineSong] { isBatch ? selectedSongs : [song] }
@@ -72,7 +74,7 @@ struct SongMenuSheet: View {
           showAddPicker = true
         }
         menuItem(title: i18n.t("copy_name")) {
-          showShare = true
+          performShare()
         }
         menuItem(title: i18n.t("music_source_detail")) {
           if let url = Self.detailPageURL(for: song) {
@@ -99,7 +101,7 @@ struct SongMenuSheet: View {
       }
     }
     .sheet(isPresented: $showShare) {
-      ShareSheet(items: ["\(song.name) - \(song.singer)"])
+      ShareSheet(items: [shareText])
     }
     .sheet(isPresented: $showMovePicker) {
       AddToPlaylistSheet(
@@ -145,6 +147,9 @@ struct SongMenuSheet: View {
     }
     // toast 设施缺失：沿用 OtherSettingsGroup 的 alert 提示模式（Backlog toast）
     .alert(i18n.t("lists_dislike_music_add_tip"), isPresented: $showDislikeAdded) {
+      Button(i18n.t("ok"), role: .cancel) { dismiss() }
+    }
+    .alert(i18n.t("copy_name_tip"), isPresented: $showShareCopied) {
       Button(i18n.t("ok"), role: .cancel) { dismiss() }
     }
   }
@@ -213,6 +218,24 @@ struct SongMenuSheet: View {
       menuItem(title: i18n.t("dislike"), disabled: dislike.hasDislike(info)) {
         showDislikeConfirm = true
       }
+    }
+  }
+
+  private var shareText: String {
+    let format = settings.string("download.fileName")
+    let title = format
+      .replacingOccurrences(of: "歌手", with: song.singer)
+      .replacingOccurrences(of: "歌名", with: song.name)
+    let detail = Self.detailPageURL(for: song).map(\.absoluteString) ?? ""
+    return detail.isEmpty ? title : "\(title)\n\(detail)"
+  }
+
+  private func performShare() {
+    if settings.string("common.shareType") == "clipboard" {
+      UIPasteboard.general.string = shareText
+      showShareCopied = true
+    } else {
+      showShare = true
     }
   }
 

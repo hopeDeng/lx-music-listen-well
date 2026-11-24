@@ -54,4 +54,18 @@ final class FlowLayoutMathTests: XCTestCase {
     XCTAssertEqual(result.placements.map(\.y), [0, 0, 28, 28])
     XCTAssertEqual(result.height, 48)
   }
+
+  func testZeroWidthKeepsSingleLineWithoutHeightExplosion() {
+    let result = FlowLayoutMath.layout(
+      sizes: [
+        CGSize(width: 60, height: 20),
+        CGSize(width: 60, height: 20),
+      ],
+      containerWidth: 0,
+      spacing: 10,
+      lineSpacing: 8
+    )
+    XCTAssertEqual(result.placements.map(\.y), [0, 0])
+    XCTAssertEqual(result.height, 20)
+  }
 }

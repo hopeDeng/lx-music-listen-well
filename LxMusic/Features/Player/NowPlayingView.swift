@@ -1,30 +1,30 @@
 import SwiftUI
-import UIKit
 
-/// 播放详情页（对照 Android `screens/PlayDetail/Vertical/index.tsx:73-94`）：
-/// Header（返回/歌名歌手/定时/设置）+ PagerView 双页（0 封面 Pic / 1 歌词 Lyric）
+/// 播放详情页（中间区恢复自 79cf0fa）：
+/// Header（返回/歌名歌手/定时/设置）+ 旋转黑胶唱片 + 固定高度歌词
 /// + 底部 Player（PlayInfo 进度 → ControlBtn 三大按钮 → MoreBtn 四按钮）。
-/// 歌词页 keepAwake（isIdleTimerDisabled），离开恢复。
-/// 歌词页内容沿用现有 LyricView（T5 重建）；桌面歌词/评论置灰（Backlog）。
+/// 歌词内容沿用现有 LyricView；底部入口含全屏歌词与评论页。
 struct NowPlayingView: View {
   @ObservedObject var playback: PlaybackController
   @ObservedObject var player: PlayerEngine
   @ObservedObject var sourceManager: ScriptSourceManager
+  let onlineService: OnlineSourceService
   @Environment(\.dismiss) private var dismiss
-  @Environment(\.onlineSourceService) private var onlineSourceService
+  @EnvironmentObject private var settings: LxSettings
   @EnvironmentObject private var themeManager: LxThemeManager
   @EnvironmentObject private var i18n: LxI18n
   @EnvironmentObject private var sleepTimer: SleepTimer
 
-  @State private var pageIndex = 0
   @State private var isSeeking = false
   @State private var seekTime: Double = 0
   @State private var showSetting = false
   @State private var showTimeout = false
   @State private var showAddTo = false
   @State private var showComments = false
-  /// user-api pic action 解析出的封面；nil 时回退 song.picUrl。
-  @State private var coverURL: URL?
+  @State private var showLyricDetail = false
+  @State private var angle: Double = 0
+
+  private let ticker = Timer.publish(every: 0.05, on: .main, in: .common).autoconnect()
 
   private var currentSong: MusicInfo? {
     playback.current ?? player.current
@@ -33,16 +33,16 @@ struct NowPlayingView: View {
   var body: some View {
     VStack(spacing: 0) {
       header
-      pager
+      middleStage
       playerSection
     }
     .background(themeManager.color("c-app-background").ignoresSafeArea())
-    .onChange(of: pageIndex) { index in
-      // 对照 Android Vertical/index.tsx onPageSelected：歌词页 keepAwake
-      UIApplication.shared.isIdleTimerDisabled = index == 1
+    .onReceive(ticker) { _ in
+      guard player.state.isPlaying else { return }
+      angle = (angle + 0.3).truncatingRemainder(dividingBy: 360)
     }
-    .onDisappear {
-      UIApplication.shared.isIdleTimerDisabled = false
+    .onChange(of: player.current?.id) { _ in
+      angle = 0
     }
     .sheet(isPresented: $showSetting) {
       PlayerSettingPopup(playback: playback)
@@ -56,11 +56,17 @@ struct NowPlayingView: View {
       }
     }
     .sheet(isPresented: $showComments) {
-      if let service = onlineSourceService, let song = currentSong {
-        CommentView(song: song, service: service, playbackSong: { currentSong })
+      if let song = currentSong {
+        CommentView(song: song, service: onlineService, playbackSong: { currentSong })
           .environmentObject(themeManager)
           .environmentObject(i18n)
       }
+    }
+    .fullScreenCover(isPresented: $showLyricDetail) {
+      LyricDetailView(playback: playback, player: player)
+        .environmentObject(settings)
+        .environmentObject(themeManager)
+        .environmentObject(i18n)
     }
   }
 
@@ -137,91 +143,88 @@ struct NowPlayingView: View {
     .padding(.horizontal, 8)
   }
 
-  // MARK: - 双页滑动（0 封面 / 1 歌词）
+  // MARK: - 中间展示区（黑胶 + 歌词）
 
-  private var pager: some View {
-    TabView(selection: $pageIndex) {
-      coverPage
-        .tag(0)
-      lyricPage
-        .tag(1)
+  private var middleStage: some View {
+    GeometryReader { geometry in
+      let side = min(geometry.size.width - 100, 300)
+      let lyricHeight = max(100, min(140, geometry.size.height * 0.17))
+
+      VStack(spacing: 0) {
+        disc(side: side)
+
+        Spacer(minLength: 20)
+
+        LyricView(
+          lyric: playback.lyric,
+          currentTime: player.state.currentTime,
+          offset: playback.lyricOffset
+        ) { time in
+          player.seek(to: time)
+        }
+        .frame(height: lyricHeight)
+        .clipped()
+
+        Spacer(minLength: 20)
+      }
+      .padding(.horizontal, 24)
     }
-    .tabViewStyle(.page(indexDisplayMode: .never))
   }
 
-  /// 封面页（对照 Vertical/Pic.tsx：大图居中，圆角，上下留白）
-  private var coverPage: some View {
-    GeometryReader { geometry in
-      let side = min(geometry.size.width * 0.8, geometry.size.height * 0.86)
+  private func disc(side: CGFloat) -> some View {
+    ZStack {
+      Circle()
+        .stroke(Color.white.opacity(0.07), lineWidth: 1)
+        .frame(width: side + 32, height: side + 32)
+
       ZStack {
-        if let url = coverURL ?? fallbackCoverURL {
-          AsyncImage(url: url) { phase in
-            switch phase {
-            case .success(let image):
+        if let song = currentSong,
+           let url = song.picUrl,
+           let parsed = URL(string: url),
+           !url.isEmpty
+        {
+          AsyncImage(url: parsed) { phase in
+            if case .success(let image) = phase {
               image.resizable().scaledToFill()
-            default:
-              coverPlaceholder
+            } else {
+              LxTheme.placeholderGradient(for: song.id)
             }
           }
         } else {
-          coverPlaceholder
+          LxTheme.placeholderGradient(for: currentSong?.id ?? "")
         }
+
+        VinylGrooves()
+
+        Circle()
+          .fill(
+            RadialGradient(
+              colors: [Color.black.opacity(0.15), Color.black.opacity(0.4)],
+              center: .center,
+              startRadius: side * 0.1,
+              endRadius: side * 0.5
+            )
+          )
+
+        Circle()
+          .fill(Color(hex: 0x14141F))
+          .frame(width: side * 0.34, height: side * 0.34)
+          .overlay(
+            Circle().stroke(Color.white.opacity(0.06), lineWidth: 5)
+          )
+          .overlay(
+            Image(systemName: "music.note")
+              .font(.system(size: side * 0.1, weight: .medium))
+              .foregroundColor(Color(hex: 0xA78BFA))
+          )
       }
       .frame(width: side, height: side)
-      .clipShape(RoundedRectangle(cornerRadius: 8, style: .continuous))
-      .shadow(color: Color.black.opacity(0.18), radius: 12, x: 0, y: 6)
-      .frame(width: geometry.size.width, height: geometry.size.height)
+      .clipShape(Circle())
+      .shadow(color: Color.black.opacity(0.55), radius: 26, x: 0, y: 14)
+      .rotationEffect(.degrees(angle))
     }
-    .padding(.horizontal, 16)
-    .task(id: currentSongKey) {
-      await resolveCover()
-    }
-  }
-
-  /// 内置回退封面：picUrl → meta.img → meta.picUrl（user-api 未激活或 pic 失败时使用）。
-  private var fallbackCoverURL: URL? {
-    guard let song = currentSong else { return nil }
-    let candidates = [song.picUrl, song.meta["img"]?.stringValue, song.meta["picUrl"]?.stringValue]
-    for value in candidates {
-      guard let value, !value.isEmpty else { continue }
-      if let url = URL(string: value) { return url }
-    }
-    return nil
-  }
-
-  private var currentSongKey: String {
-    currentSong.map { "\($0.source)_\($0.id)" } ?? ""
-  }
-
-  /// 切歌时先清旧封面（立即显示回退图），有激活用户脚本才尝试 pic action；
-  /// 内置源路径零开销（hasUserScript=false 直接返回）。
-  private func resolveCover() async {
-    coverURL = nil
-    guard let song = currentSong, sourceManager.hasUserScript else { return }
-    let url = await sourceManager.picURL(for: song)
-    guard !Task.isCancelled else { return }
-    coverURL = url
-  }
-
-  private var coverPlaceholder: some View {
-    ZStack {
-      themeManager.color("c-content-background")
-      Image(systemName: "music.note")
-        .font(.system(size: 56, weight: .light))
-        .foregroundColor(themeManager.color("c-font-label"))
-    }
-  }
-
-  /// 歌词页：T5 重建内容，本任务沿用现有 LyricView 接口
-  private var lyricPage: some View {
-    LyricView(
-      lyric: playback.lyric,
-      currentTime: player.state.currentTime,
-      offset: playback.lyricOffset
-    ) { time in
-      player.seek(to: time)
-    }
-    .padding(.horizontal, 16)
+    .frame(width: side + 32, height: side + 32)
+    .padding(.top, 12)
   }
 
   // MARK: - 底部 Player（对照 Vertical/Player/index.tsx:14-18）
@@ -334,11 +337,11 @@ struct NowPlayingView: View {
     .padding(.vertical, 18)
   }
 
-  /// MoreBtn（对照 MoreBtn/index.tsx:10-15）：桌面歌词(置灰)/收藏到/模式/评论(置灰)
+  /// MoreBtn：全屏歌词/收藏到/模式/评论
   private var moreButtons: some View {
     HStack(spacing: 0) {
-      moreButton(icon: "text.alignleft", disabled: true) {
-        // 桌面歌词 Backlog（iOS 无悬浮窗，S6+）
+      moreButton(icon: "text.alignleft") {
+        showLyricDetail = true
       }
       moreButton(icon: "text.badge.plus") {
         showAddTo = true
@@ -347,7 +350,7 @@ struct NowPlayingView: View {
         // 按序循环 5 模式（didSet 写 player.togglePlayMethod）
         playback.playMode = playback.playMode.next
       }
-      moreButton(icon: "bubble.right", disabled: onlineSourceService == nil) {
+      moreButton(icon: "bubble.right") {
         showComments = true
       }
     }
@@ -377,12 +380,43 @@ struct NowPlayingView: View {
   }
 }
 
+struct VinylGrooves: View {
+  var body: some View {
+    Canvas { context, size in
+      let center = CGPoint(x: size.width / 2, y: size.height / 2)
+      let maxRadius = min(size.width, size.height) / 2
+      var radius: CGFloat = 4
+      while radius < maxRadius {
+        let rect = CGRect(
+          x: center.x - radius,
+          y: center.y - radius,
+          width: radius * 2,
+          height: radius * 2
+        )
+        context.stroke(
+          Path(ellipseIn: rect),
+          with: .color(Color.black.opacity(0.12)),
+          lineWidth: 0.6
+        )
+        radius += 4
+      }
+    }
+    .allowsHitTesting(false)
+  }
+}
+
 #Preview {
   let container = PreviewContainer.make()
   return NowPlayingView(
     playback: container.playback,
     player: container.player,
-    sourceManager: container.sourceManager
+    sourceManager: container.sourceManager,
+    onlineService: container.onlineService
   )
   .previewEnvironment(container)
+}
+
+#Preview("黑胶纹理") {
+  VinylGrooves()
+    .frame(width: 246, height: 246)
 }

@@ -25,40 +25,96 @@ final class DrawerMenuTests: XCTestCase {
     XCTAssertFalse(drawer.contains("动听音悦"))
   }
 
-  func testDrawerFooterHasMusicAndSettings() {
-    let i18n = LxI18n(langId: "zh-cn")
-    XCTAssertEqual(i18n.t("drawer_music_manage"), "音乐管理")
-    XCTAssertEqual(i18n.t("nav_setting"), "设置")
+  func testDrawerShowsAboutAfterSettings() {
+    let zh = LxI18n(langId: "zh-cn")
+    XCTAssertEqual(zh.t("nav_about"), "关于")
+    let tw = LxI18n(langId: "zh-tw")
+    XCTAssertEqual(tw.t("nav_about"), "關於")
+    let en = LxI18n(langId: "en-us")
+    XCTAssertEqual(en.t("nav_about"), "About")
+
     let drawer = source("LxMusic/Navigation/DrawerMenu.swift")
-    XCTAssertTrue(drawer.contains("i18n.t(\"drawer_music_manage\")"))
-    XCTAssertTrue(drawer.contains("i18n.t(\"nav_setting\")"))
-    XCTAssertTrue(drawer.contains("onSelect(.love)"))
-    XCTAssertTrue(drawer.contains("onSettings()"))
+    XCTAssertTrue(drawer.contains("LxNavTab.allCases.map(DrawerEntry.tab) + [.about]"))
+    XCTAssertTrue(drawer.contains("case .about"))
+    XCTAssertTrue(drawer.contains("return \"nav_about\""))
   }
 
-  func testDrawerFooterPinnedWithSpacer() {
+  func testAboutKeepsInfoIcon() {
     let drawer = source("LxMusic/Navigation/DrawerMenu.swift")
-    guard let spacer = drawer.range(of: "Spacer(minLength: 0)"),
-          let music = drawer.range(of: "i18n.t(\"drawer_music_manage\")"),
-          let settings = drawer.range(of: "i18n.t(\"nav_setting\")") else {
-      XCTFail("抽屉应包含 Spacer(minLength: 0) 与音乐管理/设置按钮")
-      return
+    XCTAssertTrue(drawer.contains("case .about: return \"info.circle\""))
+  }
+
+  func testDrawerHasNoBottomActions() {
+    let drawer = source("LxMusic/Navigation/DrawerMenu.swift")
+    let removed = [
+      "drawer_music_manage",
+      "back_home",
+      "common.exit_app",
+      "setting_about",
+      "onSettings()",
+      "onBackHome()",
+      "onExit()",
+      "Spacer(minLength: 0)",
+      "drawerAction("
+    ]
+    for token in removed {
+      XCTAssertFalse(drawer.contains(token), "抽屉不应再包含 \(token)")
     }
-    XCTAssertLessThan(spacer.lowerBound, music.lowerBound)
-    XCTAssertLessThan(music.lowerBound, settings.lowerBound)
-    XCTAssertFalse(drawer.contains("\n      Spacer()\n"))
   }
 
-  func testExitButtonUsesSuspendSemantics() {
-    let i18n = LxI18n(langId: "zh-cn")
-    XCTAssertEqual(i18n.t("common.exit_app"), "退出应用")
-    let drawer = source("LxMusic/Navigation/DrawerMenu.swift")
-    XCTAssertTrue(drawer.contains("i18n.t(\"common.exit_app\")"))
-    XCTAssertTrue(drawer.contains("onExit()"))
+  func testShellAndRootHaveNoExitOrBackHomeCallbacks() {
+    let shell = source("LxMusic/Navigation/DrawerTabShell.swift")
+    for token in ["onBackHome", "onExit", "onSettings"] {
+      XCTAssertFalse(shell.contains(token), "导航壳不应再包含 \(token)")
+    }
+
     let root = source("LxMusic/App/RootView.swift")
-    XCTAssertTrue(root.contains("showExitConfirm"))
-    XCTAssertTrue(root.contains(".alert("))
-    XCTAssertTrue(root.contains("UIApplication.shared.perform(Selector((\"suspend\")))"))
-    XCTAssertTrue(root.contains("i18n.t(\"common.exit_app\")"))
+    for token in [
+      "showExitConfirm",
+      "exit_app_tip",
+      "common.exit_app",
+      "Selector((\"suspend\"))"
+    ] {
+      XCTAssertFalse(root.contains(token), "RootView 不应再包含 \(token)")
+    }
+  }
+
+  func testRemovedSettingDefaultsAreGone() {
+    let settings = source("LxMusic/Core/Settings/LxSettings.swift")
+    XCTAssertFalse(settings.contains("common.showBackBtn"))
+    XCTAssertFalse(settings.contains("common.showExitBtn"))
+
+    let basic = source("LxMusic/Features/Settings/BasicSettingsGroup.swift")
+    XCTAssertFalse(basic.contains("setting_basic_show_back_btn"))
+    XCTAssertFalse(basic.contains("common.showBackBtn"))
+    XCTAssertFalse(basic.contains("setting_basic_show_exit_btn"))
+    XCTAssertFalse(basic.contains("common.showExitBtn"))
+  }
+
+  func testRemovedI18nKeysAreGoneFromAllLanguages() throws {
+    let langDir = URL(fileURLWithPath: #filePath)
+      .deletingLastPathComponent()
+      .deletingLastPathComponent()
+      .appendingPathComponent("LxMusic/Resources/lang")
+    let removedKeys = [
+      "common.exit_app",
+      "drawer_music_manage",
+      "back_home",
+      "exit_app_tip",
+      "nav_exit",
+      "setting_about",
+      "setting_basic_show_back_btn",
+      "setting_basic_show_exit_btn"
+    ]
+
+    for name in ["zh-cn", "zh-tw", "en-us"] {
+      let url = langDir.appendingPathComponent("\(name).json")
+      let json = try JSONSerialization.jsonObject(with: try Data(contentsOf: url)) as? [String: String]
+      XCTAssertNotNil(json, "\(name).json 应是字符串字典")
+      for key in removedKeys {
+        XCTAssertNil(json?[key], "\(name).json 不应包含 \(key)")
+      }
+      XCTAssertNotNil(json?["nav_about"], "\(name).json 应包含 nav_about")
+    }
   }
 }

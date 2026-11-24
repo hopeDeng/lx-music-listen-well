@@ -26,8 +26,6 @@ final class LxSettings: ObservableObject {
       "common.homePageScroll": true,
       "common.homePagination": true,
       "common.allowProgressBarSeek": true,
-      "common.showBackBtn": false,
-      "common.showExitBtn": true,
       "common.useSystemFileSelector": true,
       "common.alwaysKeepStatusbarHeight": false,
 
@@ -102,6 +100,8 @@ final class LxSettings: ObservableObject {
     }
     defaultsMap = m
   }
+
+  var backingDefaults: UserDefaults { defaults }
 
   func value(_ key: String) -> Any? { defaults.object(forKey: key) ?? defaultsMap[key] }
   func string(_ key: String) -> String { (value(key) as? String) ?? (defaultsMap[key] as? String) ?? "" }

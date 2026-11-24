@@ -4,21 +4,25 @@ struct LyricLine: Equatable {
   let time: TimeInterval
   let text: String
   let translation: String?
+  let roma: String?
 
-  init(time: TimeInterval, text: String, translation: String? = nil) {
+  init(time: TimeInterval, text: String, translation: String? = nil, roma: String? = nil) {
     self.time = time
     self.text = text
     self.translation = translation
+    self.roma = roma
   }
 }
 
 struct LyricPayload: Equatable {
   let lyric: String
   let translation: String?
+  let roma: String?
 
-  init(lyric: String, translation: String? = nil) {
+  init(lyric: String, translation: String? = nil, roma: String? = nil) {
     self.lyric = lyric
     self.translation = translation
+    self.roma = roma
   }
 }
 

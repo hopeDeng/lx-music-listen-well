@@ -105,18 +105,11 @@ struct LxPlayerBar: View {
         .padding(.horizontal, 12)
       }
     }
-    .padding(.vertical, 6)
-    .padding(.bottom, 14)
     .background(
       themeManager.color("c-content-background").opacity(0.96)
       .background(.ultraThinMaterial)
       .ignoresSafeArea(edges: .bottom)
     )
-    .overlay(alignment: .top) {
-      Rectangle()
-        .fill(themeManager.color("c-border-background"))
-        .frame(height: 0.5)
-    }
   }
 
   // MARK: - 进度条

@@ -24,7 +24,7 @@ enum FlowLayoutMath {
     var lineHeight: CGFloat = 0
 
     for size in sizes {
-      if x > 0, x + size.width > containerWidth {
+      if containerWidth > 0, x > 0, x + size.width > containerWidth {
         x = 0
         y += lineHeight + lineSpacing
         lineHeight = 0

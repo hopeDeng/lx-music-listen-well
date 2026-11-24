@@ -92,6 +92,7 @@ final class PlaybackController: ObservableObject {
   static let volumeRange: ClosedRange<Double> = 0...1
   static let timeoutExitPlayedKey = "player.timeoutExitPlayed"
   static let isSavePlayTimeKey = "player.isSavePlayTime"
+  static let isAutoCleanPlayedListKey = "player.isAutoCleanPlayedList"
   static let savedPlayInfoKey = "playback.savedPlayInfo"
 
   /// 进度存档（对照 Android savePlayInfo；songs 全量以便跨启动恢复队列）。
@@ -174,6 +175,12 @@ final class PlaybackController: ObservableObject {
     }
   }
 
+  /// 启动自动播放：存档队列恢复后重新走 URL 解析并播放。
+  func startupAutoPlayIfNeeded() {
+    guard current != nil, loadingSongID == nil, !player.state.isPlaying else { return }
+    loadAndPlayCurrent()
+  }
+
   func adjustLyricOffset(by delta: TimeInterval) {
     lyricOffset = lyricOffset + delta
   }
@@ -189,9 +196,11 @@ final class PlaybackController: ObservableObject {
 
   func play(queue: [MusicInfo], startingAt index: Int, listID: String? = nil) {
     guard !queue.isEmpty else { return }
+    let shouldClearPlayedList = settingBool(Self.isAutoCleanPlayedListKey, default: false)
+      || currentListID != listID
     self.queue = queue
     self.currentListID = listID
-    playedList = []
+    if shouldClearPlayedList { playedList = [] }
     currentIndex = min(max(index, 0), queue.count - 1)
     loadAndPlayCurrent()
   }
@@ -392,8 +401,9 @@ final class PlaybackController: ObservableObject {
     queue = info.songs
     currentIndex = info.index
     player.restoreCurrent(info.songs[info.index])
-    pendingRestoreTime = info.time
-    player.seek(to: info.time)
+    let time = settingBool(Self.isSavePlayTimeKey, default: false) ? info.time : 0
+    pendingRestoreTime = time
+    player.seek(to: time)
   }
 
   /// 节流保存（saveInterval 默认 2s；注入 0 时用 0.05s 快拍供测试）。
@@ -409,7 +419,8 @@ final class PlaybackController: ObservableObject {
 
   private func savePlayInfoIfEnabled() {
     guard let currentIndex, queue.indices.contains(currentIndex) else { return }
-    let info = SavedPlayInfo(songs: queue, index: currentIndex, time: player.state.currentTime)
+    let time = settingBool(Self.isSavePlayTimeKey, default: false) ? player.state.currentTime : 0
+    let info = SavedPlayInfo(songs: queue, index: currentIndex, time: time)
     if let data = try? JSONEncoder().encode(info) {
       defaults.set(data, forKey: Self.savedPlayInfoKey)
     }

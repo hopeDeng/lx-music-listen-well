@@ -32,10 +32,12 @@ final class GlobalLayoutTests: XCTestCase {
     XCTAssertFalse(topBar.contains("QueueList"), "顶栏不应再有队列按钮")
   }
 
-  func testPlayerBarButtonsRaisedAboveHomeIndicator() {
+  func testPlayerBarSitsFlushAtBottom() {
     let playerBar = source("LxMusic/Navigation/LxPlayerBar.swift")
-    XCTAssertTrue(playerBar.contains(".padding(.bottom, 14)"),
-                  "按钮行需底部 padding 抬高避开 Home Indicator")
+    XCTAssertTrue(playerBar.contains(".padding(.top, 6)"),
+                  "播放条保留顶部间距，去掉底部 padding 使整体下移 20 紧贴屏幕底部")
+    XCTAssertFalse(playerBar.contains(".padding(.bottom, 14)"),
+                   "不再用底部 padding 抬高播放条")
     XCTAssertTrue(playerBar.contains(".ignoresSafeArea(edges: .bottom)"),
                   "背景需延伸覆盖 Home Indicator 区域")
   }
@@ -62,7 +64,7 @@ final class GlobalLayoutTests: XCTestCase {
 
     let playingTail = source("LxMusic/Features/Player/NowPlayingView.swift")
       .components(separatedBy: "private var header").last ?? ""
-    let header = playingTail.components(separatedBy: "private var pager").first ?? ""
+    let header = playingTail.components(separatedBy: "private var middleStage").first ?? ""
     XCTAssertTrue(header.contains(".multilineTextAlignment(.center)"),
                   "播放页 header 标题需居中")
   }
@@ -137,7 +139,7 @@ final class GlobalLayoutTests: XCTestCase {
   func testTitleBarsAvoidZStackSpacerThatInflatesHeightOnIOS15() {
     let cases: [(String, String, String)] = [
       ("LxMusic/Navigation/DrawerTabShell.swift", "private var topBar", "private func page<Content: View>"),
-      ("LxMusic/Features/Player/NowPlayingView.swift", "private var header", "// MARK: - 双页滑动")
+      ("LxMusic/Features/Player/NowPlayingView.swift", "private var header", "// MARK: - 中间展示区")
     ]
     for (file, marker, endMarker) in cases {
       let tail = source(file).components(separatedBy: marker).last ?? ""
@@ -152,7 +154,7 @@ final class GlobalLayoutTests: XCTestCase {
   func testTitleBarColorPlaceholdersConstrainHeight() {
     let cases: [(String, String)] = [
       ("LxMusic/Navigation/DrawerTabShell.swift", "Color.clear.frame(width: 32)"),
-      ("LxMusic/Features/Player/PlayerQueueSheet.swift", "Color.clear.frame(width: 32)"),
+      ("LxMusic/Navigation/PlayerQueueSheet.swift", "Color.clear.frame(width: 32)"),
       ("LxMusic/Features/Player/NowPlayingView.swift", "Color.clear.frame(width: 40)"),
       ("LxMusic/Features/SongList/SongListDetailView.swift", "Color.clear.frame(width: 38)")
     ]
@@ -160,5 +162,16 @@ final class GlobalLayoutTests: XCTestCase {
       XCTAssertFalse(source(file).contains(unbounded),
                      "\(file) 的 Color.clear 占位缺少高度约束，iOS 15 上会撑满导航区域")
     }
+  }
+
+  func testCommentEntryUsesInjectedOnlineService() {
+    let nowPlaying = source("LxMusic/Features/Player/NowPlayingView.swift")
+    XCTAssertTrue(nowPlaying.contains("let onlineService: OnlineSourceService"),
+                  "播放页需直接注入在线音源服务")
+    XCTAssertTrue(nowPlaying.contains("moreButton(icon: \"bubble.right\") {"),
+                  "评论按钮不应因环境服务缺失而置灰")
+    let root = source("LxMusic/App/RootView.swift")
+    XCTAssertTrue(root.contains("onlineService: container.onlineService"),
+                  "根视图需把在线服务传给播放页")
   }
 }

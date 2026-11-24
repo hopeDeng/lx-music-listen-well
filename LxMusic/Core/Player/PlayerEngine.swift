@@ -43,11 +43,12 @@ final class PlayerEngine: NSObject, ObservableObject {
   }
 
   private let player = AVPlayer()
-  private let nowPlaying = NowPlayingController()
+  private let nowPlaying: NowPlayingController
   private var timeObserver: Any?
   private var endObserver: NSObjectProtocol?
 
-  override init() {
+  init(defaults: UserDefaults = .standard) {
+    nowPlaying = NowPlayingController(defaults: defaults)
     super.init()
     configureAudioSession()
     nowPlaying.onPlay = { [weak self] in self?.play() }
@@ -87,7 +88,12 @@ final class PlayerEngine: NSObject, ObservableObject {
     player.replaceCurrentItem(with: item)
     player.rate = rate
     state.isPlaying = true
-    nowPlaying.update(title: music.name, artist: music.singer, duration: 0)
+    nowPlaying.update(
+      title: music.name,
+      artist: music.singer,
+      duration: 0,
+      artworkURL: music.picUrl
+    )
   }
 
   /// 仅设置当前歌曲用于展示（恢复播放列表时调用，不加载音频、不播放）。

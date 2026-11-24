@@ -5,7 +5,8 @@ import SwiftUI
 /// - 对齐 `playDetail.style.align` left|center|right
 /// - 激活行 c-primary 加粗，其余 c-font-label（:72-83）
 /// - 翻译行 0.8 倍字号 c-font-label，开关 `player.isShowLyricTranslation`（:100-106）
-///   罗马音未建模（Lyric 无 roma 字段）→ Backlog
+/// - 罗马音行 0.75 倍字号 c-font-label，开关 `player.isShowLyricRoma`
+/// - 简繁转换开关 `player.isS2t`（正文/翻译/罗马音）
 /// - 自动滚动激活行到 42% 高度（viewPosition 0.42, :155,168）
 /// - 手动拖动暂停自动滚动 3s（:198-208，DispatchWorkItem 重置）
 /// - 点击行 seek；`playDetail.isShowLyricProgressSetting` 开启时激活行下
@@ -30,6 +31,8 @@ struct LyricView: View {
   private static let fontSizeKey = "playDetail.vertical.style.lrcFontSize"
   private static let alignKey = "playDetail.style.align"
   private static let translationKey = "player.isShowLyricTranslation"
+  private static let romaKey = "player.isShowLyricRoma"
+  private static let s2tKey = "player.isS2t"
   private static let lineProgressKey = "playDetail.isShowLyricProgressSetting"
   /// 自动滚动锚点（Android viewPosition 0.42）
   private static let scrollAnchor = UnitPoint(x: 0.5, y: 0.42)
@@ -55,10 +58,29 @@ struct LyricView: View {
   }
 
   private var showTranslation: Bool { settings.bool(Self.translationKey) }
+  private var showRoma: Bool { settings.bool(Self.romaKey) }
+  private var useS2T: Bool { settings.bool(Self.s2tKey) }
   private var showLineProgress: Bool { settings.bool(Self.lineProgressKey) }
+
+  private func displayText(_ text: String) -> String {
+    useS2T ? ChineseTextConverter.toTraditional(text) : text
+  }
 
   private var activeIndex: Int? {
     LyricIndex.activeIndex(lines: lyric?.lines ?? [], time: currentTime, offset: offset)
+  }
+
+  private var fadeMask: some View {
+    LinearGradient(
+      stops: [
+        .init(color: .clear, location: 0),
+        .init(color: .black, location: 0.3),
+        .init(color: .black, location: 0.7),
+        .init(color: .clear, location: 1)
+      ],
+      startPoint: .top,
+      endPoint: .bottom
+    )
   }
 
   var body: some View {
@@ -74,7 +96,7 @@ struct LyricView: View {
                   .onTapGesture { onSeek(max(0, line.time - offset)) }
               }
             } else if let plainText = lyric?.plainText, !plainText.isEmpty {
-              Text(plainText)
+              Text(displayText(plainText))
                 .font(.system(size: fontSize))
                 .foregroundColor(themeManager.color("c-font"))
                 .multilineTextAlignment(textAlignment)
@@ -124,6 +146,7 @@ struct LyricView: View {
             proxy.scrollTo(index, anchor: Self.scrollAnchor)
           }
         }
+        .mask(fadeMask)
       }
     }
   }
@@ -132,13 +155,19 @@ struct LyricView: View {
 
   private func lineView(_ line: LyricLine, index: Int, isActive: Bool) -> some View {
     VStack(alignment: horizontalAlignment, spacing: 4) {
-      Text(line.text)
-        .font(.system(size: fontSize, weight: isActive ? .bold : .regular))
+      Text(displayText(line.text))
+        .font(.system(size: isActive ? fontSize + 2 : fontSize, weight: isActive ? .bold : .regular))
         .foregroundColor(themeManager.color(isActive ? "c-primary" : "c-font-label"))
         .multilineTextAlignment(textAlignment)
       if showTranslation, let translation = line.translation, !translation.isEmpty {
-        Text(translation)
+        Text(displayText(translation))
           .font(.system(size: fontSize * 0.8))
+          .foregroundColor(themeManager.color("c-font-label"))
+          .multilineTextAlignment(textAlignment)
+      }
+      if showRoma, let roma = line.roma, !roma.isEmpty {
+        Text(displayText(roma))
+          .font(.system(size: fontSize * 0.75))
           .foregroundColor(themeManager.color("c-font-label"))
           .multilineTextAlignment(textAlignment)
       }

@@ -123,6 +123,13 @@ struct SearchFlowLayout<Content: View>: View {
   }
 }
 
+private struct FlowLayoutWidthKey: PreferenceKey {
+  static var defaultValue: CGFloat = 0
+  static func reduce(value: inout CGFloat, nextValue: () -> CGFloat) {
+    value = max(value, nextValue())
+  }
+}
+
 private struct FlowLayoutSizeKey: PreferenceKey {
   static var defaultValue: [Int: CGSize] { [:] }
   static func reduce(value: inout [Int: CGSize], nextValue: () -> [Int: CGSize]) {
@@ -135,45 +142,50 @@ private struct FlowLayoutRoot: _VariadicView_ViewRoot {
   var lineSpacing: CGFloat
 
   func body(children: _VariadicView.Children) -> some View {
-    GeometryReader { proxy in
-      FlowLayoutContent(
-        children: children,
-        availableWidth: proxy.size.width,
-        spacing: spacing,
-        lineSpacing: lineSpacing
-      )
-    }
+    FlowLayoutContent(children: children, spacing: spacing, lineSpacing: lineSpacing)
   }
 }
 
 private struct FlowLayoutContent: View {
   let children: _VariadicView.Children
-  let availableWidth: CGFloat
   let spacing: CGFloat
   let lineSpacing: CGFloat
 
+  @State private var width: CGFloat = 0
   @State private var sizes: [Int: CGSize] = [:]
 
-  var body: some View {
-    let result = FlowLayoutMath.layout(
+  private var result: FlowLayoutMath.Result {
+    FlowLayoutMath.layout(
       sizes: children.indices.map { sizes[$0] ?? .zero },
-      containerWidth: availableWidth,
+      containerWidth: width,
       spacing: spacing,
       lineSpacing: lineSpacing
     )
+  }
 
-    ZStack(alignment: .topLeading) {
-      ForEach(Array(children.indices), id: \.self) { index in
-        children[index]
-          .background(
-            GeometryReader { geo in
-              Color.clear.preference(key: FlowLayoutSizeKey.self, value: [index: geo.size])
-            }
-          )
-          .offset(x: result.placements[index].x, y: result.placements[index].y)
+  var body: some View {
+    GeometryReader { proxy in
+      ZStack(alignment: .topLeading) {
+        ForEach(Array(children.indices.enumerated()), id: \.offset) { offset, index in
+          children[index]
+            .fixedSize()
+            .background(
+              GeometryReader { geo in
+                Color.clear.preference(key: FlowLayoutSizeKey.self, value: [index: geo.size])
+              }
+            )
+            .offset(x: result.placements[offset].x, y: result.placements[offset].y)
+        }
       }
+      .frame(width: proxy.size.width, alignment: .topLeading)
     }
-    .frame(height: result.height, alignment: .top)
+    .frame(height: result.height)
+    .background(
+      GeometryReader { geo in
+        Color.clear.preference(key: FlowLayoutWidthKey.self, value: geo.size.width)
+      }
+    )
+    .onPreferenceChange(FlowLayoutWidthKey.self) { width = $0 }
     .onPreferenceChange(FlowLayoutSizeKey.self) { sizes = $0 }
   }
 }
@@ -196,14 +208,7 @@ private struct FlowLayoutContent: View {
 
 private struct FlowLayoutContentPreviewRoot: _VariadicView_ViewRoot {
   func body(children: _VariadicView.Children) -> some View {
-    GeometryReader { proxy in
-      FlowLayoutContent(
-        children: children,
-        availableWidth: proxy.size.width,
-        spacing: 10,
-        lineSpacing: 8
-      )
-    }
+    FlowLayoutContent(children: children, spacing: 10, lineSpacing: 8)
   }
 }
 

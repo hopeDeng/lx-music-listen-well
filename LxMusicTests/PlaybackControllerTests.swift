@@ -327,7 +327,7 @@ final class PlaybackControllerTests: XCTestCase {
   func testEmptyQueueDoesNothing() {
     let player = FakePlayer()
     let source = FakeSource()
-    let controller = PlaybackController(player: player, sources: source)
+    let controller = PlaybackController(player: player, sources: source, defaults: freshDefaults())
     controller.play(queue: [], startingAt: 0)
     XCTAssertNil(controller.currentIndex)
     XCTAssertTrue(controller.queue.isEmpty)
@@ -508,6 +508,22 @@ final class PlaybackControllerTests: XCTestCase {
 
   func testPlayQueueClearsPlayedList() async {
     let player = FakePlayer()
+    let defaults = freshDefaults()
+    defaults.set(true, forKey: PlaybackController.isAutoCleanPlayedListKey)
+    let controller = PlaybackController(player: player, sources: FakeSource(), defaults: defaults)
+    controller.play(queue: [song("a"), song("b")], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+    controller.playNext()
+    await waitUntil { player.played.count == 2 }
+    XCTAssertEqual(controller.playedList, [0, 1])
+
+    controller.play(queue: [song("c"), song("d")], startingAt: 1)
+    await waitUntil { player.played.count == 3 }
+    XCTAssertEqual(controller.playedList, [1])
+  }
+
+  func testPlayQueueKeepsPlayedListWhenAutoCleanDisabled() async {
+    let player = FakePlayer()
     let controller = PlaybackController(player: player, sources: FakeSource(), defaults: freshDefaults())
     controller.play(queue: [song("a"), song("b")], startingAt: 0)
     await waitUntil { player.played.count == 1 }
@@ -516,6 +532,20 @@ final class PlaybackControllerTests: XCTestCase {
     XCTAssertEqual(controller.playedList, [0, 1])
 
     controller.play(queue: [song("c"), song("d")], startingAt: 1)
+    await waitUntil { player.played.count == 3 }
+    XCTAssertEqual(controller.playedList, [0, 1])
+  }
+
+  func testPlayQueueClearsPlayedListWhenListChanges() async {
+    let player = FakePlayer()
+    let controller = PlaybackController(player: player, sources: FakeSource(), defaults: freshDefaults())
+    controller.play(queue: [song("a"), song("b")], startingAt: 0, listID: "list-a")
+    await waitUntil { player.played.count == 1 }
+    controller.playNext()
+    await waitUntil { player.played.count == 2 }
+    XCTAssertEqual(controller.playedList, [0, 1])
+
+    controller.play(queue: [song("c"), song("d")], startingAt: 1, listID: "list-b")
     await waitUntil { player.played.count == 3 }
     XCTAssertEqual(controller.playedList, [1])
   }
@@ -808,7 +838,7 @@ final class PlaybackControllerTests: XCTestCase {
     XCTAssertEqual(controller.queue.map(\.id), ["a"])
     XCTAssertEqual(controller.currentIndex, 0)
     XCTAssertEqual(player.current?.id, "a") // 恢复当前歌曲用于展示播放条（paused）
-    XCTAssertEqual(player.seeks, [10])
+    XCTAssertEqual(player.seeks, [0]) // 记住进度关闭 → 从 0 开始
   }
 
   func testSaveWritesAndClearsArchiveWithoutSetting() async {

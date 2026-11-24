@@ -1,12 +1,11 @@
 import SwiftUI
 
 /// 对照 Android navigation/components/VersionModal.tsx：checking/idle/error + isLatest/new/unknown。
-/// iOS 无 APK 安装通道：更新按钮降级为打开 GitHub Releases 页（Backlog）。
+/// iOS 无应用内安装通道，「更新」按钮已移除；保留检查、忽略、关闭。
 struct VersionModal: View {
   @ObservedObject var model: VersionCheckModel
   @EnvironmentObject private var i18n: LxI18n
   @EnvironmentObject private var themeManager: LxThemeManager
-  @Environment(\.openURL) private var openURL
 
   private var title: String {
     if model.status == .checking { return i18n.t("version_title_checking") }
@@ -104,12 +103,6 @@ struct VersionModal: View {
       button(i18n.t("version_btn_close")) { model.showSheet = false }
       if model.isUnknown {
         button(i18n.t("version_btn_failed")) { Task { await model.checkUpdate() } }
-      } else if model.status == .idle, !model.isLatest, model.newVersion != nil {
-        button(i18n.t("version_btn_new")) {
-          if let url = URL(string: "https://github.com/lyswhut/lx-music-mobile/releases") {
-            openURL(url)
-          }
-        }
       }
     }
     .padding(.horizontal, 15)

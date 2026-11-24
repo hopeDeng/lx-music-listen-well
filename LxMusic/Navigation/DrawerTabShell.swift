@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// 详情页接管 shell 顶栏：非 nil 时 topBar 显示返回按钮与详情标题。
 final class DetailChromeState: ObservableObject {
@@ -23,11 +24,12 @@ struct DrawerTabShell: View {
 
   @AppStorage(LxNavTab.lastTabKey) private var lastTabRaw = 0
   @State private var isDrawerOpen = false
+  @State private var isKeyboardVisible = false
   @StateObject private var detailChrome = DetailChromeState()
 
   let onOpenPlayer: () -> Void
   let onOpenQueue: () -> Void
-  let onExit: () -> Void
+  let onAbout: () -> Void
   let onJumpList: () -> Void
   var jumpListRequest: Int = 0
 
@@ -35,7 +37,7 @@ struct DrawerTabShell: View {
     container: AppContainer,
     onOpenPlayer: @escaping () -> Void,
     onOpenQueue: @escaping () -> Void,
-    onExit: @escaping () -> Void,
+    onAbout: @escaping () -> Void,
     onJumpList: @escaping () -> Void,
     jumpListRequest: Int = 0
   ) {
@@ -45,7 +47,7 @@ struct DrawerTabShell: View {
     _leaderboard = StateObject(wrappedValue: LeaderboardViewModel(service: container.onlineService))
     self.onOpenPlayer = onOpenPlayer
     self.onOpenQueue = onOpenQueue
-    self.onExit = onExit
+    self.onAbout = onAbout
     self.onJumpList = onJumpList
     self.jumpListRequest = jumpListRequest
   }
@@ -65,6 +67,10 @@ struct DrawerTabShell: View {
     settings.string("common.drawerLayoutPosition") == "right" ? .trailing : .leading
   }
 
+  private var shouldHidePlayerBar: Bool {
+    settings.bool("common.autoHidePlayBar") && isKeyboardVisible
+  }
+
   var body: some View {
     ZStack(alignment: drawerEdge == .leading ? .leading : .trailing) {
       mainContent
@@ -81,13 +87,9 @@ struct DrawerTabShell: View {
             lastTabRaw = tab.rawValue
             setDrawer(open: false)
           },
-          onSettings: {
-            lastTabRaw = LxNavTab.setting.rawValue
+          onAbout: {
             setDrawer(open: false)
-          },
-          onExit: {
-            setDrawer(open: false)
-            onExit()
+            onAbout()
           }
         )
         .frame(width: min(300, UIScreen.main.bounds.width * 0.78))
@@ -96,6 +98,12 @@ struct DrawerTabShell: View {
       }
     }
     .animation(.easeInOut(duration: 0.25), value: isDrawerOpen)
+    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillShowNotification)) { _ in
+      isKeyboardVisible = true
+    }
+    .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in
+      isKeyboardVisible = false
+    }
     .environmentObject(detailChrome)
   }
 
@@ -148,16 +156,18 @@ struct DrawerTabShell: View {
     .background(LxScreenBackground(player: container.player).ignoresSafeArea())
     .modifier(LxFontShadow())
     .safeAreaInset(edge: .bottom, spacing: 0) {
-      LxPlayerBar(
-        player: container.player,
-        playback: playback,
-        onTap: onOpenPlayer,
-        onJumpList: {
-          lastTabRaw = LxNavTab.love.rawValue
-          onJumpList()
-        },
-        onOpenQueue: onOpenQueue
-      )
+      if !shouldHidePlayerBar {
+        LxPlayerBar(
+          player: container.player,
+          playback: playback,
+          onTap: onOpenPlayer,
+          onJumpList: {
+            lastTabRaw = LxNavTab.love.rawValue
+            onJumpList()
+          },
+          onOpenQueue: onOpenQueue
+        )
+      }
     }
   }
 
@@ -230,7 +240,7 @@ struct DrawerTabShell: View {
     container: container,
     onOpenPlayer: {},
     onOpenQueue: {},
-    onExit: {},
+    onAbout: {},
     onJumpList: {}
   )
   .previewEnvironment(container)

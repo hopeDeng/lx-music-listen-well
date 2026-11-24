@@ -8,6 +8,7 @@ struct RootView: View {
   @EnvironmentObject private var downloads: DownloadService
   @EnvironmentObject private var i18n: LxI18n
   @EnvironmentObject private var themeManager: LxThemeManager
+  @EnvironmentObject private var settings: LxSettings
   @Environment(\.scenePhase) private var scenePhase
 
   /// 真实系统外观：UIScreen 是全局屏幕对象，不受本视图 preferredColorScheme
@@ -20,7 +21,7 @@ struct RootView: View {
   @State private var showQueue = false
   @State private var showPact = false
   @State private var showFreeAlert = false
-  @State private var showExitConfirm = false
+  @State private var showAbout = false
   @State private var jumpListToken = 0
 
   init(container: AppContainer) {
@@ -34,7 +35,7 @@ struct RootView: View {
       container: container,
       onOpenPlayer: { isPlayerPresented = true },
       onOpenQueue: { showQueue = true },
-      onExit: { showExitConfirm = true },
+      onAbout: { showAbout = true },
       onJumpList: { jumpListToken += 1 },
       jumpListRequest: jumpListToken
     )
@@ -84,6 +85,12 @@ struct RootView: View {
     .environment(\.onlineSourceService, container.onlineService)
     .task {
       await container.sourceManager.loadScript()
+      if settings.bool("player.startupAutoPlay") {
+        playback.startupAutoPlayIfNeeded()
+      }
+      if settings.bool("player.startupPushPlayDetailScreen"), playback.current != nil {
+        isPlayerPresented = true
+      }
     }
     .onAppear {
       themeManager.systemAppearanceChanged(isDark: realSystemIsDark)
@@ -99,14 +106,13 @@ struct RootView: View {
     } message: {
       Text(playback.errorMessage ?? "")
     }
-    .alert(i18n.t("exit_app_tip"), isPresented: $showExitConfirm) {
-      Button(i18n.t("common.exit_app"), role: .destructive) {
-        _ = UIApplication.shared.perform(Selector(("suspend")))
-      }
-      Button(i18n.t("cancel"), role: .cancel) {}
-    }
     .fullScreenCover(isPresented: $isPlayerPresented) {
-      NowPlayingView(playback: playback, player: container.player, sourceManager: container.sourceManager)
+      NowPlayingView(
+        playback: playback,
+        player: container.player,
+        sourceManager: container.sourceManager,
+        onlineService: container.onlineService
+      )
     }
     .sheet(isPresented: $showQueue) {
       PlayerQueueSheet(playback: playback)
@@ -131,6 +137,9 @@ struct RootView: View {
     }
     .sheet(isPresented: $versionModel.showSheet) {
       VersionModal(model: versionModel)
+    }
+    .sheet(isPresented: $showAbout) {
+      AboutView()
     }
   }
 }

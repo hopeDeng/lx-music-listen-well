@@ -16,18 +16,6 @@ struct PlayerSettingsGroup: View {
         key: "player.isAutoCleanPlayedList",
         tip: i18n.t("setting_play_auto_clean_played_list_tip")
       )
-      LxCheckRow(
-        title: i18n.t("setting_play_handle_audio_focus"),
-        key: "player.isHandleAudioFocus",
-        tip: i18n.t("setting_play_handle_audio_focus_tip")
-      )
-      LxCheckRow(
-        title: i18n.t("setting_play_audio_offload"),
-        key: "player.isEnableAudioOffload",
-        tip: i18n.t("setting_play_audio_offload_tip")
-      )
-      LxCheckRow(title: i18n.t("setting_play_show_bluetooth_lyric"), key: "player.isShowBluetoothLyric")
-      LxCheckRow(title: i18n.t("setting_play_show_bluetooth_full_lyric"), key: "player.isShowBluetoothFullLyric")
       LxCheckRow(title: i18n.t("setting_play_show_notification_image"), key: "player.isShowNotificationImage")
       LxCheckRow(title: i18n.t("setting_play_show_translation"), key: "player.isShowLyricTranslation")
       LxCheckRow(title: i18n.t("setting_play_show_roma"), key: "player.isShowLyricRoma")

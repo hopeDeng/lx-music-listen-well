@@ -1,10 +1,10 @@
 import SwiftUI
 
 /// 设置页壳，重建对照 Android `screens/Home/Views/Setting/`：
-/// 顶部横向 ScrollView Tab 导航（Vertical/NavList.tsx，高 50，10 分组，
+/// 顶部横向 ScrollView Tab 导航（Vertical/NavList.tsx，高 50，
 /// 选中 c-primary 背景白字圆角）+ 下方单页 ScrollView 渲染全部组
 /// （Vertical/Main.tsx），Tab 点击 scrollTo 组锚点 + 高亮。
-/// 10 组全部装配（S6-T3 Basic/Player + S6-T4 其余八组）。
+/// iOS 不支持桌面歌词，该分组整体移除；关于入口置于抽屉菜单。
 struct SettingsView: View {
   @ObservedObject var container: AppContainer
   @ObservedObject var sourceManager: ScriptSourceManager
@@ -19,18 +19,16 @@ struct SettingsView: View {
   @State private var showSourceManager = false
 
   /// 分组序对照 Horizontal/Main.tsx:14-25（无独立 lyric 组，
-  /// 翻译/罗马音开关在 player）。
+  /// 翻译/罗马音开关在 player；桌面歌词 iOS 不支持已移除）。
   enum LxSettingGroup: String, CaseIterable, Identifiable {
     case basic
     case player
-    case lyricDesktop = "lyric_desktop"
     case search
     case list
     case sync
     case backup
     case other
     case version
-    case about
 
     var id: String { rawValue }
     var titleKey: String { "setting_\(rawValue)" }
@@ -117,8 +115,6 @@ struct SettingsView: View {
       BasicSettingsGroup(container: container, sourceManager: sourceManager, showSourceManager: $showSourceManager)
     case .player:
       PlayerSettingsGroup()
-    case .lyricDesktop:
-      LyricDesktopSettingsGroup()
     case .search:
       SearchSettingsGroup()
     case .list:
@@ -131,8 +127,6 @@ struct SettingsView: View {
       OtherSettingsGroup(container: container)
     case .version:
       VersionSettingsGroup()
-    case .about:
-      AboutSettingsGroup()
     }
   }
 }

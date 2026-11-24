@@ -1,5 +1,6 @@
 import Foundation
 import MediaPlayer
+import UIKit
 
 @MainActor
 final class NowPlayingController {
@@ -10,19 +11,28 @@ final class NowPlayingController {
   var onPrevious: (() -> Void)?
   var onSeek: ((Double) -> Void)?
 
+  private let defaults: UserDefaults
   private var title = ""
   private var artist = ""
   private var duration: Double = 0
+  private var artwork: MPMediaItemArtwork?
+  private var artworkURL: String?
+  private var artworkTask: Task<Void, Never>?
 
-  init() {
+  init(defaults: UserDefaults = .standard) {
+    self.defaults = defaults
     registerCommands()
   }
 
-  func update(title: String, artist: String, duration: Double) {
+  func update(title: String, artist: String, duration: Double, artworkURL: String? = nil) {
     self.title = title
     self.artist = artist
     self.duration = duration
+    self.artworkURL = artworkURL
+    self.artwork = nil
+    artworkTask?.cancel()
     refresh(elapsed: 0)
+    loadArtworkIfNeeded()
   }
 
   func updateProgress(current: Double, duration: Double) {
@@ -40,7 +50,25 @@ final class NowPlayingController {
       info[MPMediaItemPropertyPlaybackDuration] = duration
       info[MPNowPlayingInfoPropertyElapsedPlaybackTime] = elapsed
     }
+    if let artwork { info[MPMediaItemPropertyArtwork] = artwork }
     MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+  }
+
+  private func loadArtworkIfNeeded() {
+    guard defaults.object(forKey: "player.isShowNotificationImage") as? Bool ?? true,
+          let artworkURL,
+          !artworkURL.isEmpty,
+          let url = URL(string: artworkURL) else { return }
+    artworkTask?.cancel()
+    artworkTask = Task { [weak self] in
+      guard let data = try? await URLSession.shared.data(from: url).0,
+            let image = UIImage(data: data),
+            !Task.isCancelled else { return }
+      let artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
+      guard !Task.isCancelled else { return }
+      self?.artwork = artwork
+      self?.refresh(elapsed: 0)
+    }
   }
 
   private func registerCommands() {

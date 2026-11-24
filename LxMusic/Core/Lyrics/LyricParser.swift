@@ -5,9 +5,10 @@ enum LyricParser {
     pattern: #"\[(\d{1,3}):(\d{1,2})(?:[.:](\d{1,3}))?\]"#
   )
 
-  static func parse(lyric: String, translation: String? = nil) -> Lyric {
+  static func parse(lyric: String, translation: String? = nil, roma: String? = nil) -> Lyric {
     let rawLines = lyric.components(separatedBy: .newlines)
-    let translations = translationMap(translation)
+    let translations = lineTextMap(translation)
+    let romas = lineTextMap(roma)
     var lines: [LyricLine] = []
     var untimed: [String] = []
 
@@ -42,7 +43,8 @@ enum LyricParser {
           LyricLine(
             time: time,
             text: text,
-            translation: translations[key(for: time)]
+            translation: translations[key(for: time)],
+            roma: romas[key(for: time)]
           )
         )
       }
@@ -53,9 +55,9 @@ enum LyricParser {
     return Lyric(lines: lines, plainText: plainText, raw: lyric)
   }
 
-  private static func translationMap(_ translation: String?) -> [String: String] {
-    guard let translation, !translation.isEmpty else { return [:] }
-    let parsed = parse(lyric: translation)
+  private static func lineTextMap(_ text: String?) -> [String: String] {
+    guard let text, !text.isEmpty else { return [:] }
+    let parsed = parse(lyric: text)
     var map: [String: String] = [:]
     for line in parsed.lines {
       map[key(for: line.time)] = line.text

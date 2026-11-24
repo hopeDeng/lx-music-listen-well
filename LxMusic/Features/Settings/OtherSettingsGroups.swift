@@ -1,9 +1,9 @@
 import SwiftUI
 import UIKit
 
-/// 设置页其余八分组中的六组（List/Search/LyricDesktop/Backup/Other/Version）
-/// + Sync/About 装配组，对照 Android `settings/` 同名目录（S6-T4）。
-/// Sync 接 lx-sync 客户端（S7-T6）；About 四链接对照 About.tsx:24-40。
+/// 设置页其余分组（List/Search/Backup/Other/Version）+ Sync 装配组，
+/// 对照 Android `settings/` 同名目录（S6-T4）。
+/// Sync 接 lx-sync 客户端（S7-T6）；桌面歌词 iOS 不支持已移除。
 
 // MARK: - 列表设置（settings/List/index.tsx）
 
@@ -46,104 +46,6 @@ struct SearchSettingsGroup: View {
     LxSection(title: i18n.t("setting_search")) {
       LxCheckRow(title: i18n.t("setting_search_show_hot_search"), key: "search.isShowHotSearch")
       LxCheckRow(title: i18n.t("setting_search_show_history_search"), key: "search.isShowHistorySearch")
-    }
-  }
-}
-
-// MARK: - 桌面歌词（settings/LyricDesktop/index.tsx）
-
-/// iOS 无桌面歌词机制：整组控件置灰（.disabled 传播），仍显示键当前值。
-/// Backlog(S6)：桌面歌词整组功能。键名以 defaultSetting.ts 为准
-/// （isLock/width/style.fontSize/style.opacity，非计划草稿中的别名）。
-struct LyricDesktopSettingsGroup: View {
-  @EnvironmentObject private var settings: LxSettings
-  @EnvironmentObject private var i18n: LxI18n
-  @EnvironmentObject private var themeManager: LxThemeManager
-
-  /// Theme.tsx 九色预设（playedColor, shadowColor）。
-  private static let themePresets: [UInt] = [
-    0x08E664, 0xFFFA12, 0x019CE4, 0xFF1222, 0xEF6976,
-    0xC851D4, 0xFFA600, 0x000000, 0xFFFFFF,
-  ]
-
-  var body: some View {
-    LxSection(title: i18n.t("setting_lyric_desktop")) {
-      VStack(alignment: .leading, spacing: 10) {
-        Text("iOS 暂不支持桌面歌词，以下设置仅展示。")
-          .font(.system(size: 12))
-          .foregroundColor(themeManager.color("c-font-label"))
-          .padding(.leading, 25)
-
-        LxCheckRow(title: i18n.t("setting_lyric_desktop_enable"), key: "desktopLyric.enable")
-        LxCheckRow(title: i18n.t("setting_lyric_desktop_lock"), key: "desktopLyric.isLock")
-        LxCheckRow(title: i18n.t("setting_lyric_desktop_toggle_anima"), key: "desktopLyric.showToggleAnima")
-        LxCheckRow(title: i18n.t("setting_lyric_desktop_single_line"), key: "desktopLyric.isSingleLine")
-
-        themeColors
-        slider(title: i18n.t("setting_lyric_desktop_text_size"), key: "desktopLyric.style.fontSize", range: 100...500, step: 2)
-        slider(title: i18n.t("setting_lyric_desktop_view_width"), key: "desktopLyric.width", range: 10...100, step: 1)
-        slider(title: i18n.t("setting_lyric_desktop_maxlineNum"), key: "desktopLyric.maxLineNum", range: 1...8, step: 1)
-        slider(title: i18n.t("setting_lyric_desktop_text_opacity"), key: "desktopLyric.style.opacity", range: 10...100, step: 2)
-        textPosition(
-          title: i18n.t("setting_lyric_desktop_text_x"),
-          key: "desktopLyric.textPosition.x",
-          labelPrefix: "setting_lyric_desktop_text_x",
-          ids: ["left", "center", "right"]
-        )
-        textPosition(
-          title: i18n.t("setting_lyric_desktop_text_y"),
-          key: "desktopLyric.textPosition.y",
-          labelPrefix: "setting_lyric_desktop_text_y",
-          ids: ["top", "center", "bottom"]
-        )
-      }
-      .disabled(true)
-    }
-  }
-
-  private var themeColors: some View {
-    LxSubTitle(title: i18n.t("setting_lyric_desktop_theme")) {
-      HStack(spacing: 15) {
-        ForEach(Self.themePresets, id: \.self) { hex in
-          RoundedRectangle(cornerRadius: 4, style: .continuous)
-            .fill(Color(hex: hex))
-            .frame(width: 20, height: 20)
-            .overlay(
-              RoundedRectangle(cornerRadius: 4, style: .continuous)
-                .stroke(themeManager.color("c-border-background"), lineWidth: 1)
-            )
-        }
-      }
-    }
-  }
-
-  private func slider(
-    title: String,
-    key: String,
-    range: ClosedRange<Double>,
-    step: Double
-  ) -> some View {
-    LxSliderRow(
-      title: title,
-      value: Binding(
-        get: { settings.double(key) },
-        set: { settings.set(key, $0) }
-      ),
-      range: range,
-      step: step
-    )
-  }
-
-  private func textPosition(title: String, key: String, labelPrefix: String, ids: [String]) -> some View {
-    LxSubTitle(title: title) {
-      LxRadioGroup(
-        options: ids.map { id in
-          LxRadioOption(id: id, label: i18n.t("\(labelPrefix)_\(id)"))
-        },
-        selected: settings.string(key)
-      ) { id in
-        settings.set(key, id)
-      }
     }
   }
 }
@@ -751,102 +653,6 @@ struct SyncSettingsGroup: View {
   }
 }
 
-// MARK: - 关于（settings/About.tsx:24-40 四链接 + 许可协议入口）
-
-struct AboutSettingsGroup: View {
-  @EnvironmentObject private var i18n: LxI18n
-  @EnvironmentObject private var themeManager: LxThemeManager
-
-  @State private var showAboutPage = false
-  @State private var showPact = false
-
-  var body: some View {
-    LxSection(title: i18n.t("setting_about")) {
-      VStack(alignment: .leading, spacing: 10) {
-        aboutText("本软件完全免费，代码已开源。开源地址：")
-        link("https://github.com/lyswhut/lx-music-mobile", url: "https://github.com/lyswhut/lx-music-mobile#readme")
-        aboutText("最新版下载地址：")
-        link("GitHub Releases", url: "https://github.com/lyswhut/lx-music-mobile/releases")
-        aboutText("软件的常见问题可转至：")
-        link("移动版常见问题", url: "https://lyswhut.github.io/lx-music-doc/mobile/faq")
-        aboutText("本软件没有客服，仔细、仔细、仔细地阅读常见问题后，仍有问题可到 GitHub 提交 Issue：")
-        link("提交 Issue", url: "https://github.com/lyswhut/lx-music-mobile/issues?q=is%3Aissue+")
-        aboutText("目前本项目的原始发布地址只有 GitHub，其他渠道均为第三方转载发布，可信度请自行鉴别。")
-
-        HStack(spacing: 4) {
-          Text("你已签署本软件的")
-            .font(.system(size: 14))
-            .foregroundColor(themeManager.color("c-font"))
-          Button {
-            showPact = true
-          } label: {
-            Text("许可协议")
-              .font(.system(size: 14))
-              .foregroundColor(themeManager.color("c-primary"))
-              .underline()
-              .contentShape(Rectangle())
-          }
-          .buttonStyle(.plain)
-          Text("，协议的在线版本在")
-            .font(.system(size: 14))
-            .foregroundColor(themeManager.color("c-font"))
-          link("这里", url: "https://github.com/lyswhut/lx-music-mobile#%E9%A1%B9%E7%9B%AE%E5%8D%8F%E8%AE%AE")
-        }
-
-        Button {
-          showAboutPage = true
-        } label: {
-          Text("关于动听音悦")
-            .font(.system(size: 14, weight: .medium))
-            .foregroundColor(themeManager.color("c-primary"))
-            .padding(.vertical, 6)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-
-        aboutText("By: 落雪无痕")
-      }
-      .padding(.leading, 15)
-      .frame(maxWidth: .infinity, alignment: .leading)
-    }
-    .sheet(isPresented: $showAboutPage) {
-      NavigationView {
-        AboutView()
-          .toolbar {
-            ToolbarItem(placement: .cancellationAction) {
-              Button(i18n.t("cancel")) { showAboutPage = false }
-            }
-          }
-      }
-      .navigationViewStyle(.stack)
-    }
-    .sheet(isPresented: $showPact) {
-      PactModal(onDismiss: { showPact = false }, onFirstAccept: {})
-    }
-  }
-
-  private func aboutText(_ text: String) -> some View {
-    Text(text)
-      .font(.system(size: 14))
-      .foregroundColor(themeManager.color("c-font"))
-      .fixedSize(horizontal: false, vertical: true)
-  }
-
-  private func link(_ title: String, url: String) -> some View {
-    Button {
-      if let u = URL(string: url) {
-        UIApplication.shared.open(u)
-      }
-    } label: {
-      Text(title)
-        .font(.system(size: 14))
-        .foregroundColor(themeManager.color("c-primary"))
-        .underline()
-        .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
-  }
-}
 
 #Preview("列表设置") {
   let container = PreviewContainer.make()
@@ -857,12 +663,6 @@ struct AboutSettingsGroup: View {
 #Preview("搜索设置") {
   let container = PreviewContainer.make()
   return SearchSettingsGroup()
-    .previewEnvironment(container)
-}
-
-#Preview("桌面歌词设置") {
-  let container = PreviewContainer.make()
-  return LyricDesktopSettingsGroup()
     .previewEnvironment(container)
 }
 
@@ -890,11 +690,5 @@ struct AboutSettingsGroup: View {
     syncClient: container.syncClient,
     modeSelection: container.syncModeSelection
   )
-    .previewEnvironment(container)
-}
-
-#Preview("关于设置") {
-  let container = PreviewContainer.make()
-  return AboutSettingsGroup()
     .previewEnvironment(container)
 }
