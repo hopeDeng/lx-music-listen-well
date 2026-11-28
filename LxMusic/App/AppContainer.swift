@@ -7,6 +7,7 @@ final class AppContainer: ObservableObject {
   let httpClient: HTTPClient
   let sourceManager: ScriptSourceManager
   let onlineService: OnlineSourceService
+  let coverResolver: OnlineCoverResolving
   let lyricService: LyricService
   let library: UserLibraryStore
   let favorites: FavoriteSongListStore
@@ -43,6 +44,7 @@ final class AppContainer: ObservableObject {
     } else {
       runtime = UnavailableMusicSDK()
     }
+    let coverResolver = OnlineCoverResolver(sdk: runtime)
     let onlineService = OnlineSourceService(
       runtime: runtime,
       cache: OnlineSourceCache()
@@ -65,6 +67,7 @@ final class AppContainer: ObservableObject {
     self.themeManager = themeManager
     self.sourceManager = sourceManager
     self.onlineService = onlineService
+    self.coverResolver = coverResolver
     self.lyricService = lyricService
   }
 
@@ -97,6 +100,7 @@ final class AppContainer: ObservableObject {
       defaults: defaults
     )
     let runtime = UnavailableMusicSDK()
+    let coverResolver = OnlineCoverResolver(sdk: runtime)
     let onlineService = OnlineSourceService(
       runtime: runtime,
       cache: OnlineSourceCache(ttl: 60)
@@ -116,6 +120,7 @@ final class AppContainer: ObservableObject {
     self.themeManager = themeManager
     self.sourceManager = sourceManager
     self.onlineService = onlineService
+    self.coverResolver = coverResolver
     self.lyricService = lyricService
   }
 
@@ -145,7 +150,8 @@ final class AppContainer: ObservableObject {
       player: player,
       sources: LocalAwareSourceProvider(remote: sourceManager, local: localMusic),
       lyrics: lyricService,
-      dislike: { [dislike] in dislike.hasDislike($0) }
+      dislike: { [dislike] in dislike.hasDislike($0) },
+      coverResolver: coverResolver
     )
     controller.onSongPlayed = { [weak self] song in
       self?.library.recordRecent(song)

@@ -404,4 +404,54 @@ final class UserLibraryStoreTests: XCTestCase {
     XCTAssertNotNil(store.playlist(id: UserLibraryStore.defaultID))
     XCTAssertTrue(store.playlists.contains(where: { $0.isLoved }))
   }
+
+  func testBulkAddToSelectedTargets() {
+    let store = UserLibraryStore(directory: directory)
+    let first = store.createPlaylist(name: "第一")
+    let second = store.createPlaylist(name: "第二")
+    let targets = [UserLibraryStore.loveID, first.id, second.id]
+
+    store.add([song("1")], to: targets)
+    store.add([song("1")], to: targets)
+
+    XCTAssertTrue(store.contains(song("1"), in: UserLibraryStore.loveID))
+    XCTAssertTrue(store.contains(song("1"), in: first.id))
+    XCTAssertTrue(store.contains(song("1"), in: second.id))
+    XCTAssertEqual(store.playlist(id: first.id)?.songs.count, 1)
+    XCTAssertEqual(store.playlist(id: second.id)?.songs.count, 1)
+  }
+
+  func testBulkMoveSongToMultipleTargets() {
+    let store = UserLibraryStore(directory: directory)
+    let source = store.createPlaylist(name: "源")
+    let first = store.createPlaylist(name: "第一")
+    let second = store.createPlaylist(name: "第二")
+    store.add([song("1"), song("2")], to: [source.id])
+
+    store.move([song("2")], from: source.id, to: [first.id, second.id])
+
+    XCTAssertEqual(store.playlist(id: source.id)?.songs.map(\.id), ["1"])
+    XCTAssertTrue(store.contains(song("2"), in: first.id))
+    XCTAssertTrue(store.contains(song("2"), in: second.id))
+  }
+
+  func testBulkMoveDoesNotRemoveSourceWhenNoValidTarget() {
+    let store = UserLibraryStore(directory: directory)
+    let source = store.createPlaylist(name: "源")
+    store.add([song("1")], to: [source.id])
+
+    store.move([song("1")], from: source.id, to: ["missing"])
+
+    XCTAssertEqual(store.playlist(id: source.id)?.songs.map(\.id), ["1"])
+  }
+
+  func testBulkAddHonorsTopLocation() {
+    let store = UserLibraryStore(directory: directory)
+    let target = store.createPlaylist(name: "目标")
+    store.add([song("1"), song("2")], to: [target.id])
+
+    store.add([song("3")], to: [target.id], locationType: "top")
+
+    XCTAssertEqual(store.playlist(id: target.id)?.songs.map(\.id), ["3", "1", "2"])
+  }
 }

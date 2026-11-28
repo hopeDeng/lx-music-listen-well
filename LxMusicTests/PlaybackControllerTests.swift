@@ -11,6 +11,8 @@ private final class FakePlayer: AudioPlaying {
   var played: [(MusicInfo, URL)] = []
   var pauseCount = 0
   var seeks: [Double] = []
+  var events: [String] = []
+  var refreshedArtworkURLs: [String?] = []
   var rate: Float = 1
   var volume: Float = 1
 
@@ -18,7 +20,14 @@ private final class FakePlayer: AudioPlaying {
     current = music
     played.append((music, url))
   }
-  func restoreCurrent(_ music: MusicInfo) { current = music }
+  func restoreCurrent(_ music: MusicInfo) {
+    events.append("restore:\(music.id)")
+    current = music
+  }
+  func refreshNowPlayingArtwork(_ music: MusicInfo) {
+    events.append("artwork:\(music.picUrl ?? "")")
+    refreshedArtworkURLs.append(music.picUrl)
+  }
   func clearCurrent() { current = nil }
   func play() { state.isPlaying = true }
   func pause() {
@@ -66,6 +75,15 @@ private final class FakeLyrics: LyricLoading {
 }
 
 @MainActor
+private final class FakeCoverResolver: OnlineCoverResolving {
+  var resolvedURL: String?
+
+  func url(for song: MusicInfo) async -> String? {
+    resolvedURL
+  }
+}
+
+@MainActor
 final class PlaybackControllerTests: XCTestCase {
   private func song(_ id: String) -> MusicInfo {
     MusicInfo(id: id, name: "song-\(id)", singer: "artist", source: "kw")
@@ -99,6 +117,51 @@ final class PlaybackControllerTests: XCTestCase {
     XCTAssertEqual(player.played.first?.0.id, "b")
     XCTAssertEqual(player.played.first?.1.absoluteString, "https://cdn.test/b.mp3")
     XCTAssertNil(controller.errorMessage)
+  }
+
+  func testHydrationRefreshesLockScreenArtwork() async throws {
+    let player = FakePlayer()
+    let source = FakeSource()
+    let resolver = FakeCoverResolver()
+    resolver.resolvedURL = "https://cover.test/a.jpg"
+    let controller = PlaybackController(
+      player: player,
+      sources: source,
+      coverResolver: resolver
+    )
+    let song = MusicInfo(id: "a", name: "song-a", singer: "artist", source: "kw")
+
+    controller.play(queue: [song], startingAt: 0)
+    await waitUntil {
+      player.refreshedArtworkURLs.contains { $0 == "https://cover.test/a.jpg" }
+    }
+
+    XCTAssertEqual(controller.queue.first?.picUrl, "https://cover.test/a.jpg")
+    XCTAssertEqual(player.current?.picUrl, "https://cover.test/a.jpg")
+    XCTAssertEqual(player.refreshedArtworkURLs, ["https://cover.test/a.jpg"])
+    let restoreIndex = try XCTUnwrap(player.events.firstIndex(of: "restore:a"))
+    let artworkIndex = try XCTUnwrap(player.events.firstIndex(of: "artwork:https://cover.test/a.jpg"))
+    XCTAssertLessThan(restoreIndex, artworkIndex)
+  }
+
+  func testHydrationWithoutResolvedCoverDoesNotRefreshLockScreenArtwork() async {
+    let player = FakePlayer()
+    let source = FakeSource()
+    let resolver = FakeCoverResolver()
+    resolver.resolvedURL = nil
+    let controller = PlaybackController(
+      player: player,
+      sources: source,
+      coverResolver: resolver
+    )
+    let song = MusicInfo(id: "a", name: "song-a", singer: "artist", source: "kw")
+
+    controller.play(queue: [song], startingAt: 0)
+    await waitUntil { player.events.contains("restore:a") }
+    try? await Task.sleep(nanoseconds: 100_000_000)
+
+    XCTAssertTrue(player.refreshedArtworkURLs.isEmpty)
+    XCTAssertFalse(player.events.contains { $0.hasPrefix("artwork:") })
   }
 
   func testNextWrapsAround() async {
@@ -888,5 +951,59 @@ final class PlaybackControllerTests: XCTestCase {
 
     controller.play(queue: [song], startingAt: 0)
     XCTAssertNil(controller.currentListID)
+  }
+
+  private func source(_ file: String) -> String {
+    let root = URL(fileURLWithPath: #filePath)
+      .deletingLastPathComponent()
+      .deletingLastPathComponent()
+    return try! String(contentsOf: root.appendingPathComponent(file), encoding: .utf8)
+  }
+
+  func testPlaybackControllerHydratesCurrentCoverWithoutBlockingPlayback() {
+    let s = source("LxMusic/Core/Playback/PlaybackController.swift")
+    let container = source("LxMusic/App/AppContainer.swift")
+    let engine = source("LxMusic/Core/Player/PlayerEngine.swift")
+    let helpers = (s.components(separatedBy: "private func hydratedCover(for song: MusicInfo) async -> MusicInfo").last ?? "")
+      .components(separatedBy: "private func loadAndPlayCurrent()").first ?? ""
+    let load = (s.components(separatedBy: "private func loadAndPlayCurrent()").last ?? "")
+      .components(separatedBy: "private func loadLyric(for song: MusicInfo)").first ?? ""
+    let restore = (engine.components(separatedBy: "func restoreCurrent(_ music: MusicInfo)").last ?? "")
+      .components(separatedBy: "\n  }").first ?? ""
+
+    XCTAssertTrue(s.contains("private let coverResolver: OnlineCoverResolving"))
+    XCTAssertTrue(s.contains("coverResolver: OnlineCoverResolving = NoopOnlineCoverResolver()"))
+    XCTAssertTrue(container.contains("coverResolver: coverResolver"))
+    XCTAssertTrue(helpers.contains("private func hydrateCurrentCover(for song: MusicInfo, at index: Int) async"))
+    XCTAssertTrue(helpers.contains("trimmingCharacters(in: .whitespacesAndNewlines)"))
+    XCTAssertTrue(helpers.contains("queue[index] = hydrated"))
+    XCTAssertTrue(helpers.contains("player.restoreCurrent(hydrated)"))
+    XCTAssertTrue(helpers.contains("if hydrated.picUrl != song.picUrl"))
+    XCTAssertTrue(helpers.contains("player.refreshNowPlayingArtwork(hydrated)"))
+    if let restore = helpers.range(of: "player.restoreCurrent(hydrated)"),
+       let artwork = helpers.range(of: "player.refreshNowPlayingArtwork(hydrated)") {
+      XCTAssertLessThan(restore.lowerBound, artwork.lowerBound)
+    } else {
+      XCTFail("restoreCurrent / refreshNowPlayingArtwork 片段缺失")
+    }
+    XCTAssertTrue(load.contains("await hydrateCurrentCover(for: song, at: index)"))
+    XCTAssertFalse(restore.contains("nowPlaying.update("))
+    if let play = load.range(of: "player.play(song, url: url)"),
+       let seek = load.range(of: "player.seek(to: time)"),
+       let lyric = load.range(of: "loadLyric(for: song)"),
+       let hydration = load.range(of: "await hydrateCurrentCover(for: song, at: index)") {
+      XCTAssertLessThan(play.lowerBound, seek.lowerBound)
+      XCTAssertLessThan(seek.lowerBound, lyric.lowerBound)
+      XCTAssertLessThan(lyric.lowerBound, hydration.lowerBound)
+    } else {
+      XCTFail("player.play / seek / loadLyric / hydration 片段缺失")
+    }
+    if let lyric = load.range(of: "loadLyric(for: song)"),
+       let hydration = load.range(of: "await hydrateCurrentCover(for: song, at: index)") {
+      let lyricToHydration = String(load[lyric.upperBound..<hydration.lowerBound])
+      XCTAssertTrue(lyricToHydration.contains("loadingSongID = nil"))
+    } else {
+      XCTFail("loadLyric 或 hydration 片段缺失")
+    }
   }
 }

@@ -7,10 +7,19 @@ struct CoverImage: View {
   var size: CGFloat?
   var radius: CGFloat = LxTheme.coverRadius
   var seed: String = ""
+  var resolveURL: (() async -> String?)? = nil
+
+  @State private var resolvedURL: String?
+  @State private var resolvedSeed: String?
+
+  private var effectiveURL: String? {
+    guard resolvedSeed == seed else { return url }
+    return url ?? resolvedURL
+  }
 
   var body: some View {
     Group {
-      if let url, let parsed = URL(string: url), !url.isEmpty {
+      if let effectiveURL, let parsed = URL(string: effectiveURL), !effectiveURL.isEmpty {
         AsyncImage(url: parsed) { phase in
           switch phase {
           case .success(let image):
@@ -25,11 +34,20 @@ struct CoverImage: View {
     }
     .frame(width: size, height: size)
     .clipShape(RoundedRectangle(cornerRadius: radius, style: .continuous))
+    .task(id: seed) {
+      resolvedURL = nil
+      resolvedSeed = seed
+      guard url?.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty ?? true,
+            let resolveURL else { return }
+      let resolved = await resolveURL()
+      guard !Task.isCancelled, resolvedSeed == seed else { return }
+      resolvedURL = resolved
+    }
   }
 
   private var placeholder: some View {
     ZStack {
-      LxTheme.placeholderGradient(for: seed.isEmpty ? (url ?? "lx") : seed)
+      LxTheme.placeholderGradient(for: seed.isEmpty ? (effectiveURL ?? "lx") : seed)
       LinearGradient(
         colors: [Color.white.opacity(0.28), .clear],
         startPoint: .topLeading,

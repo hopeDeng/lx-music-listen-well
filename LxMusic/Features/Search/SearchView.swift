@@ -18,7 +18,6 @@ struct SearchView: View {
   @EnvironmentObject private var settings: LxSettings
 
   @FocusState private var isSearchFocused: Bool
-  @State private var isMultiSelect = false
 
   private var trimmedKeyword: String {
     viewModel.keyword.trimmingCharacters(in: .whitespacesAndNewlines)
@@ -27,15 +26,12 @@ struct SearchView: View {
   var body: some View {
     VStack(spacing: 0) {
       headerBar
-      typeSelector
       content
     }
     .background(themeManager.color("c-app-background").ignoresSafeArea())
     .task {
       await viewModel.loadInitial()
     }
-    .onChange(of: viewModel.source) { _ in isMultiSelect = false }
-    .onChange(of: viewModel.mode) { _ in isMultiSelect = false }
     .alert("出错了", isPresented: Binding(
       get: { viewModel.errorMessage != nil },
       set: { if !$0 { viewModel.errorMessage = nil } }
@@ -50,7 +46,7 @@ struct SearchView: View {
 
   private var headerBar: some View {
     HStack(spacing: 0) {
-      sourceSelector
+      typeSelector
       searchInput
     }
     .frame(height: 38)
@@ -62,29 +58,44 @@ struct SearchView: View {
     }
   }
 
-  /// 音源选择器（对照 components/SourceSelector：文字按钮 + 下拉菜单）
-  private var sourceSelector: some View {
+  /// 歌曲/歌单切换（胶囊下拉）
+  private var typeSelector: some View {
     Menu {
-      ForEach(viewModel.availableSources, id: \.self) { id in
+      ForEach(SearchViewModel.Mode.allCases) { mode in
         Button {
-          Task { await viewModel.selectSource(id) }
+          Task { await viewModel.selectMode(mode) }
         } label: {
-          if id == viewModel.source {
-            Label(sourceName(id), systemImage: "checkmark")
+          if viewModel.mode == mode {
+            Label(modeTitle(mode), systemImage: "checkmark")
           } else {
-            Text(sourceName(id))
+            Text(modeTitle(mode))
           }
         }
       }
     } label: {
-      Text(sourceName(viewModel.source))
-        .font(.system(size: 15))
-        .foregroundColor(themeManager.color("c-font"))
-        .lineLimit(1)
-        .padding(.horizontal, 15)
-        .frame(height: 38)
-        .contentShape(Rectangle())
+      HStack(spacing: 6) {
+        Text(modeTitle(viewModel.mode))
+          .font(.system(size: 13))
+          .foregroundColor(themeManager.color("c-font"))
+          .lineLimit(1)
+          .frame(maxWidth: .infinity, alignment: .leading)
+        Image(systemName: "chevron.down")
+          .font(.system(size: 11, weight: .semibold))
+          .foregroundColor(themeManager.color("c-font-label"))
+      }
+      .padding(.horizontal, 8)
+      .frame(width: 84, height: 28)
+      .background(themeManager.color("c-content-background"))
+      .clipShape(Capsule())
+      .overlay(
+        Capsule().stroke(themeManager.color("c-border-background"), lineWidth: 1)
+      )
+      .contentShape(Rectangle())
     }
+  }
+
+  private func modeTitle(_ mode: SearchViewModel.Mode) -> String {
+    i18n.t(mode == .song ? "search_type_music" : "search_type_songlist")
   }
 
   /// 搜索输入框（对照 HeaderBar/SearchInput + common/Input：高 32 字号 14 + clear）
@@ -130,41 +141,6 @@ struct SearchView: View {
     .frame(height: 32)
   }
 
-  // MARK: - 类型 tab（对照 SearchTypeSelector：激活文字 + 底部下划线）
-
-  private var typeSelector: some View {
-    HStack(spacing: 0) {
-      ForEach(SearchViewModel.Mode.allCases) { mode in
-        Button {
-          Task { await viewModel.selectMode(mode) }
-        } label: {
-          VStack(spacing: 0) {
-            Text(i18n.t(mode == .song ? "search_type_music" : "search_type_songlist"))
-              .font(.system(size: 15))
-              .foregroundColor(
-                viewModel.mode == mode
-                  ? themeManager.color("c-primary-font-active")
-                  : themeManager.color("c-font")
-              )
-              .padding(.horizontal, 2)
-              .padding(.vertical, 3)
-            Rectangle()
-              .fill(
-                viewModel.mode == mode
-                  ? themeManager.color("c-primary-background-active")
-                  : Color.clear
-              )
-              .frame(height: 1.5)
-          }
-        }
-        .buttonStyle(.plain)
-        .padding(.horizontal, 8)
-      }
-      Spacer()
-    }
-    .padding(.leading, 7)
-  }
-
   // MARK: - 内容区（空态 / 结果 + 联想浮层）
 
   private var content: some View {
@@ -207,7 +183,6 @@ struct SearchView: View {
         songs: viewModel.songs,
         status: viewModel.listStatus,
         showSource: viewModel.source == "all" ? true : nil,
-        isMultiSelect: $isMultiSelect,
         playback: playback,
         onLoadMore: { Task { await viewModel.loadMore() } },
         onRefresh: { Task { await viewModel.search() } }

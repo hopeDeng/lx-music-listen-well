@@ -40,7 +40,7 @@ export const weapi = object => {
 export const linuxapi = object => {
   const text = JSON.stringify(object)
   return {
-    eparams: Buffer.from(aesEncrypt(Buffer.from(text).toString('base64'), AES_MODE.ECB_128_NoPadding, linuxapiKey, ''), 'base64').toString('hex').toUpperCase(),
+    eparams: Buffer.from(aesEncrypt(Buffer.from(text).toString('base64'), AES_MODE.ECB_128_PKCS7Padding, linuxapiKey, ''), 'base64').toString('hex').toUpperCase(),
   }
 }
 

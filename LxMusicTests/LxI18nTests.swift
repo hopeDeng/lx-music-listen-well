@@ -7,6 +7,7 @@ final class LxI18nTests: XCTestCase {
     let i18n = LxI18n(langId: "zh-cn")
     XCTAssertEqual(i18n.t("cancel"), "取消")
     XCTAssertEqual(i18n.t("back"), "返回")
+    XCTAssertEqual(i18n.t("done"), "完成")
   }
 
   func testInterpolation() {

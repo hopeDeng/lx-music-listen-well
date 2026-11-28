@@ -16311,7 +16311,7 @@ ${lrclist ? lrclist.map((l) => `[${l.time}]${l.text}
   var linuxapi = (object) => {
     const text = JSON.stringify(object);
     return {
-      eparams: import_buffer.Buffer.from(aesEncrypt(import_buffer.Buffer.from(text).toString("base64"), AES_MODE.ECB_128_NoPadding, linuxapiKey, ""), "base64").toString("hex").toUpperCase()
+      eparams: import_buffer.Buffer.from(aesEncrypt(import_buffer.Buffer.from(text).toString("base64"), AES_MODE.ECB_128_PKCS7Padding, linuxapiKey, ""), "base64").toString("hex").toUpperCase()
     };
   };
   var eapi = (url, object) => {
@@ -17001,22 +17001,17 @@ ${result.lyric}`;
       if (tryNum > 2) return Promise.reject(new Error("try max num"));
       const { id, cookie } = await this.getListId(rawId);
       if (cookie) this.cookie = cookie;
-      const requestObj_listDetail = httpFetch("https://music.163.com/api/linux/forward", {
+      const requestObj_listDetail = httpFetch("https://music.163.com/weapi/v3/playlist/detail", {
         method: "post",
         headers: {
           "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/60.0.3112.90 Safari/537.36",
-          Cookie: this.cookie
+          Cookie: this.cookie,
+          Referer: "https://music.163.com/"
         },
-        credentials: "omit",
-        cache: "default",
-        form: linuxapi({
-          method: "POST",
-          url: "https://music.163.com/api/v3/playlist/detail",
-          params: {
-            id,
-            n: this.limit_song,
-            s: 8
-          }
+        form: weapi({
+          id,
+          n: this.limit_song,
+          s: 8
         })
       });
       const { statusCode, body } = await requestObj_listDetail.promise;

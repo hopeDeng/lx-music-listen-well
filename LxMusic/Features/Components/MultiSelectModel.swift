@@ -33,3 +33,14 @@ struct MultiSelectModel {
     rangeMode = false
   }
 }
+
+func multiSelectIndices<Value: Hashable>(of selected: Set<Value>, in ordered: [Value]) -> Set<Int> {
+  Set(selected.compactMap { value in ordered.firstIndex(of: value) })
+}
+
+func multiSelectValues<Value: Hashable>(at indices: Set<Int>, in ordered: [Value]) -> Set<Value> {
+  Set(indices.compactMap { index in
+    guard ordered.indices.contains(index) else { return nil }
+    return ordered[index]
+  })
+}

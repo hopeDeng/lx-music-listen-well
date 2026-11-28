@@ -20,6 +20,7 @@ struct DrawerTabShell: View {
   @EnvironmentObject private var themeManager: LxThemeManager
 
   @StateObject private var search: SearchViewModel
+  @StateObject private var songList: SongListCategoryViewModel
   @StateObject private var leaderboard: LeaderboardViewModel
 
   @AppStorage(LxNavTab.lastTabKey) private var lastTabRaw = 0
@@ -44,6 +45,7 @@ struct DrawerTabShell: View {
     self.container = container
     _playback = ObservedObject(wrappedValue: container.playback)
     _search = StateObject(wrappedValue: SearchViewModel(service: container.onlineService))
+    _songList = StateObject(wrappedValue: SongListCategoryViewModel(service: container.onlineService, source: "kw"))
     _leaderboard = StateObject(wrappedValue: LeaderboardViewModel(service: container.onlineService))
     self.onOpenPlayer = onOpenPlayer
     self.onOpenQueue = onOpenQueue
@@ -125,8 +127,7 @@ struct DrawerTabShell: View {
 
         page {
           SongListCategoryView(
-            service: container.onlineService,
-            source: "kw",
+            viewModel: songList,
             playback: playback
           )
         }
@@ -171,22 +172,95 @@ struct DrawerTabShell: View {
     }
   }
 
+  private var platformSourceIDs: [String] {
+    switch selectedTab {
+    case .search: return search.availableSources
+    case .songlist: return SongListCategoryViewModel.sourceIds
+    case .top: return LeaderboardViewModel.sources
+    default: return []
+    }
+  }
+
+  private var platformCurrentID: String {
+    switch selectedTab {
+    case .search: return search.source
+    case .songlist: return songList.source
+    case .top: return leaderboard.source
+    default: return ""
+    }
+  }
+
+  private func platformName(_ id: String) -> String {
+    let type = settings.string("common.sourceNameType")
+    return i18n.t("source_\(type)_\(id)")
+  }
+
+  private func selectPlatform(_ id: String) async {
+    switch selectedTab {
+    case .search: await search.selectSource(id)
+    case .songlist: await songList.selectSource(id)
+    case .top: await leaderboard.selectSource(id)
+    default: break
+    }
+  }
+
+  private var platformSelector: some View {
+    Menu {
+      ForEach(platformSourceIDs, id: \.self) { id in
+        Button {
+          Task { await selectPlatform(id) }
+        } label: {
+          if id == platformCurrentID {
+            Label(platformName(id), systemImage: "checkmark")
+          } else {
+            Text(platformName(id))
+          }
+        }
+      }
+    } label: {
+      HStack(spacing: 4) {
+        Text(platformName(platformCurrentID))
+          .font(.system(size: 13))
+          .foregroundColor(themeManager.color("c-font"))
+          .lineLimit(1)
+          .minimumScaleFactor(0.7)
+          .frame(maxWidth: .infinity, alignment: .leading)
+        Image(systemName: "chevron.down")
+          .font(.system(size: 11, weight: .semibold))
+          .foregroundColor(themeManager.color("c-font-label"))
+      }
+      .padding(.horizontal, 6)
+      .frame(width: 84, height: 32)
+      .background(themeManager.color("c-content-background"))
+      .clipShape(Capsule())
+      .overlay(
+        Capsule().stroke(themeManager.color("c-border-background"), lineWidth: 1)
+      )
+      .contentShape(Rectangle())
+    }
+  }
+
   private var topBar: some View {
     HStack(spacing: 12) {
-      if let onBack = detailChrome.onBack {
-        Button {
-          onBack()
-        } label: {
-          Image(systemName: "chevron.left")
-            .font(.system(size: 18, weight: .semibold))
-            .foregroundColor(themeManager.color("c-font"))
-            .frame(width: 32, height: 36)
-            .contentShape(Rectangle())
+      HStack(spacing: 4) {
+        if let onBack = detailChrome.onBack {
+          Button {
+            onBack()
+          } label: {
+            Image(systemName: "chevron.left")
+              .font(.system(size: 18, weight: .semibold))
+              .foregroundColor(themeManager.color("c-font"))
+              .frame(width: 32, height: 36)
+              .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
+        } else if selectedTab == .search || selectedTab == .songlist || selectedTab == .top {
+          platformSelector
+        } else {
+          Color.clear.frame(width: 32, height: 36)
         }
-        .buttonStyle(.plain)
-      } else {
-        Color.clear.frame(width: 32, height: 36)
       }
+      .frame(width: 84, alignment: .leading)
 
       Text(detailChrome.title ?? i18n.t(selectedTab.titleKey))
         .font(.system(size: 18, weight: .bold))
@@ -194,18 +268,22 @@ struct DrawerTabShell: View {
         .frame(maxWidth: .infinity)
         .multilineTextAlignment(.center)
         .lineLimit(1)
+        .allowsHitTesting(false)
 
-      Button {
-        setDrawer(open: true)
-      } label: {
-        Image(systemName: "line.3.horizontal")
-          .font(.system(size: 18, weight: .medium))
-          .foregroundColor(themeManager.color("c-font"))
-          .frame(width: 36, height: 36)
-          .contentShape(Rectangle())
+      HStack(spacing: 0) {
+        Color.clear.frame(width: 48, height: 36)
+        Button {
+          setDrawer(open: true)
+        } label: {
+          Image(systemName: "line.3.horizontal")
+            .font(.system(size: 18, weight: .medium))
+            .foregroundColor(themeManager.color("c-font"))
+            .frame(width: 36, height: 36)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
       }
-      .buttonStyle(.plain)
-      .frame(width: 32)
+      .frame(width: 84, alignment: .trailing)
     }
     .padding(.horizontal, 12)
     .padding(.vertical, 6)

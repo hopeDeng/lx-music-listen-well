@@ -25,7 +25,6 @@ struct SongListDetailView: View {
   @EnvironmentObject private var detailChrome: DetailChromeState
   @Environment(\.dismiss) private var dismiss
 
-  @State private var isMultiSelect = false
   @State private var isCollecting = false
   @State private var duplicateTarget: UserPlaylist?
   @State private var showDuplicateAlert = false
@@ -55,7 +54,6 @@ struct SongListDetailView: View {
       OnlineListView(
         songs: viewModel.songs,
         status: viewModel.listStatus,
-        isMultiSelect: $isMultiSelect,
         playback: playback,
         onLoadMore: {
           Task {
@@ -100,27 +98,30 @@ struct SongListDetailView: View {
 
   private var fixedHeader: some View {
     VStack(spacing: 0) {
-        HStack(alignment: .top, spacing: 5) {
-          coverView
-          ZStack(alignment: .bottomLeading) {
-            if !displayDescFlat.isEmpty {
-              Text(displayDescFlat)
-                .font(.system(size: 13))
-                .foregroundColor(themeManager.color("c-font-label"))
-                .lineLimit(3)
-                .multilineTextAlignment(.leading)
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-            }
+      HStack(alignment: .top, spacing: 8) {
+        coverView
+        VStack(alignment: .leading, spacing: 4) {
+          Text(displayDescFlat)
+            .font(.system(size: 13))
+            .foregroundColor(themeManager.color("c-font-label"))
+            .lineLimit(2)
+            .multilineTextAlignment(.leading)
+            .frame(maxWidth: .infinity, alignment: .topLeading)
 
-            HStack(spacing: 6) {
-              collectButton
-              playAllButton
-            }
+          Spacer(minLength: 0)
+
+          HStack(spacing: 8) {
+            collectButton
+            Spacer(minLength: 8)
+            playAllButton
           }
-          .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-          .frame(height: 70)
+          .frame(maxWidth: .infinity)
         }
-      .padding(10)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .frame(height: 76)
+      }
+      .padding(.horizontal, 10)
+      .padding(.vertical, 8)
 
       Rectangle()
         .fill(themeManager.color("c-border-background"))
@@ -129,10 +130,10 @@ struct SongListDetailView: View {
     .background(themeManager.color("c-content-background"))
   }
 
-  /// 70×70 封面圆角 4，播放量以底部黑色半透明条白字 12 覆盖（对照 Pic + playCount 样式）
+  /// 76×76 封面圆角 4，播放量以底部黑色半透明条白字 12 覆盖（对照 Pic + playCount 样式）
   private var coverView: some View {
     CoverArt(url: displayCover, seed: viewModel.id, radius: 4)
-      .frame(width: 70, height: 70)
+      .frame(width: 76, height: 76)
       .overlay(alignment: .bottom) {
         if let playCount = displayPlayCount, !playCount.isEmpty {
           Text(playCount)
@@ -155,12 +156,12 @@ struct SongListDetailView: View {
         Image(systemName: "heart")
           .font(.system(size: 10, weight: .bold))
         Text(i18n.t("collect_songlist"))
-          .font(.system(size: 11, weight: .semibold))
+          .font(.system(size: 12, weight: .semibold))
           .lineLimit(1)
       }
       .foregroundColor(themeManager.color("c-font"))
       .padding(.horizontal, 10)
-      .frame(height: 28)
+      .frame(height: 32)
       .background(themeManager.color("c-content-background"))
       .clipShape(Capsule())
       .overlay(
@@ -178,12 +179,12 @@ struct SongListDetailView: View {
         Image(systemName: "play.fill")
           .font(.system(size: 10, weight: .bold))
         Text(i18n.t("play_all"))
-          .font(.system(size: 11, weight: .semibold))
+          .font(.system(size: 12, weight: .semibold))
           .lineLimit(1)
       }
       .foregroundColor(.white)
       .padding(.horizontal, 10)
-      .frame(height: 28)
+      .frame(height: 32)
       .background(LxTheme.gradient)
       .clipShape(Capsule())
     }
@@ -201,7 +202,8 @@ struct SongListDetailView: View {
   }
 
   private var displayDescFlat: String {
-    (viewModel.info?.desc ?? "").replacingOccurrences(of: "\n", with: " ")
+    let text = (viewModel.info?.desc ?? "").replacingOccurrences(of: "\n", with: " ")
+    return text.isEmpty ? i18n.t("list_desc_fallback") : text
   }
 
   private var displayPlayCount: String? {

@@ -17,7 +17,10 @@ struct OnlineSong: Equatable, Identifiable {
     source = raw["source"]?.stringValue ?? fallbackSource
     interval = raw["interval"]?.stringValue
     albumName = raw["albumName"]?.stringValue
-    picUrl = (raw["img"] ?? raw["picUrl"])?.stringValue
+    picUrl = raw["img"]?.stringValue
+      ?? raw["picUrl"]?.stringValue
+      ?? raw["pic"]?.stringValue
+      ?? raw["cover"]?.stringValue
     id = (raw["songmid"] ?? raw["hash"])?.stringValue
       ?? "\(source)_\(name)_\(singer)"
   }
@@ -34,6 +37,29 @@ struct OnlineSong: Equatable, Identifiable {
     if let albumName = musicInfo.albumName { raw["albumName"] = .string(albumName) }
     if let picUrl = musicInfo.picUrl { raw["img"] = .string(picUrl) }
     self.init(raw: raw, fallbackSource: musicInfo.source)
+  }
+}
+
+extension OnlineSong {
+  func detailPageURL() -> URL? {
+    let mid = (raw["songmid"] ?? raw["songId"])?.stringValue ?? id
+    switch source {
+    case "kw":
+      return URL(string: "http://www.kuwo.cn/play_detail/\(mid)")
+    case "kg":
+      let hash = raw["hash"]?.stringValue ?? mid
+      let albumId = raw["albumId"]?.stringValue ?? ""
+      return URL(string: "https://www.kugou.com/song/#hash=\(hash)&album_id=\(albumId)")
+    case "tx":
+      return URL(string: "https://y.qq.com/n/yqq/song/\(mid).html")
+    case "wy":
+      return URL(string: "https://music.163.com/#/song?id=\(mid)")
+    case "mg":
+      let copyrightId = raw["copyrightId"]?.stringValue ?? mid
+      return URL(string: "http://music.migu.cn/v3/music/song/\(copyrightId)")
+    default:
+      return nil
+    }
   }
 }
 

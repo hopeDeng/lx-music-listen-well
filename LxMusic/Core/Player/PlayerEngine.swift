@@ -102,6 +102,10 @@ final class PlayerEngine: NSObject, ObservableObject {
     errorMessage = nil
   }
 
+  func refreshNowPlayingArtwork(_ music: MusicInfo) {
+    nowPlaying.updateArtworkURL(music.picUrl)
+  }
+
   /// 队列清空时清掉展示用的当前歌曲，播放条回到空态。
   func clearCurrent() {
     current = nil

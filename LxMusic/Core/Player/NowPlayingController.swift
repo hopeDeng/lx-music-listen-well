@@ -35,6 +35,19 @@ final class NowPlayingController {
     loadArtworkIfNeeded()
   }
 
+  func updateArtworkURL(_ url: String?) {
+    artworkURL = url
+    artwork = nil
+    artworkTask?.cancel()
+    guard let url, !url.isEmpty else {
+      var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
+      info.removeValue(forKey: MPMediaItemPropertyArtwork)
+      MPNowPlayingInfoCenter.default().nowPlayingInfo = info
+      return
+    }
+    loadArtworkIfNeeded()
+  }
+
   func updateProgress(current: Double, duration: Double) {
     if duration > 0 { self.duration = duration }
     refresh(elapsed: current)
@@ -67,7 +80,9 @@ final class NowPlayingController {
       let artwork = MPMediaItemArtwork(boundsSize: image.size) { _ in image }
       guard !Task.isCancelled else { return }
       self?.artwork = artwork
-      self?.refresh(elapsed: 0)
+      var info = MPNowPlayingInfoCenter.default().nowPlayingInfo ?? [:]
+      info[MPMediaItemPropertyArtwork] = artwork
+      MPNowPlayingInfoCenter.default().nowPlayingInfo = info
     }
   }
 

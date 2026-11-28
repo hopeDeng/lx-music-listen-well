@@ -62,7 +62,7 @@ struct MusicToggleSourceSheet: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button(i18n.t("cancel")) { dismiss() }
+          Button(i18n.t("done")) { dismiss() }
         }
       }
     }

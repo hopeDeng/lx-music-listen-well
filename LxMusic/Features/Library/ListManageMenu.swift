@@ -30,25 +30,17 @@ struct ListManageMenu: View {
   @State private var exportURL: URL?
 
   private var isSpecial: Bool {
-    listID == UserLibraryStore.defaultID
-      || listID == UserLibraryStore.loveID
-      || listID == UserLibraryStore.tempID
+    listID == UserLibraryStore.loveID
   }
-  private var isTemp: Bool { listID == UserLibraryStore.tempID }
 
   private var playlist: UserPlaylist? { library.playlist(id: listID) }
 
   private var listName: String {
-    switch listID {
-    case UserLibraryStore.defaultID: return i18n.t("list_name_default")
-    case UserLibraryStore.loveID: return i18n.t("list_name_love")
-    case UserLibraryStore.tempID: return i18n.t("list_name_temp")
-    default: return playlist?.name ?? ""
-    }
+    playlist?.name ?? ""
   }
 
   private var songs: [MusicInfo] {
-    isTemp ? playback.queue : (playlist?.songs ?? [])
+    playlist?.songs ?? []
   }
 
   var body: some View {
@@ -57,9 +49,8 @@ struct ListManageMenu: View {
         VStack(spacing: 0) {
           menuItem(title: i18n.t("list_create")) { showCreate = true }
           menuItem(title: i18n.t("list_rename"), disabled: isSpecial) { showRename = true }
-          // temp 为播放队列，无持久化排序/去重 API，置灰（对照 Android 可操作 temp，iOS 裁定禁用）
-          menuItem(title: i18n.t("list_sort"), disabled: isTemp) { showSort = true }
-          menuItem(title: i18n.t("lists__duplicate"), disabled: isTemp) { checkDuplicates() }
+          menuItem(title: i18n.t("list_sort")) { showSort = true }
+          menuItem(title: i18n.t("lists__duplicate")) { checkDuplicates() }
           menuItem(title: i18n.t("list_import")) { showImportPicker = true }
           menuItem(title: i18n.t("list_export")) { exportPart() }
           menuItem(title: "导出全部") { exportAll() } // i18n 缺列表级“导出全部”键，暂用中文
@@ -74,7 +65,7 @@ struct ListManageMenu: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button(i18n.t("cancel")) { dismiss() }
+          Button(i18n.t("done")) { dismiss() }
         }
       }
     }
@@ -219,7 +210,7 @@ struct ListManageMenu: View {
       let data = try Data(contentsOf: url)
       let outcome = try LxmcImporter.importData(
         data, into: library,
-        defaultName: i18n.t("list_name_default"),
+        defaultName: i18n.t("list_name_imported"),
         loveName: i18n.t("list_name_love")
       )
       switch outcome {
@@ -242,11 +233,7 @@ struct ListManageMenu: View {
   }
 
   private func localName(for id: String) -> String {
-    switch id {
-    case UserLibraryStore.defaultID: return i18n.t("list_name_default")
-    case UserLibraryStore.loveID: return i18n.t("list_name_love")
-    default: return library.playlist(id: id)?.name ?? ""
-    }
+    library.playlist(id: id)?.name ?? ""
   }
 
   // MARK: - 导出（love → "love" 映射；写临时文件后分享）
@@ -268,13 +255,13 @@ struct ListManageMenu: View {
   }
 
   private func exportAll() {
-    let lists = [library.defaultList, library.loveList] + library.userPlaylists
+    let lists = [library.loveList] + library.userPlaylists
     do {
       try export(
         data: LxmcCodec.encodeAll(lists.map {
           LxmcImporter.lxmcList(
             from: $0,
-            defaultName: i18n.t("list_name_default"),
+            defaultName: i18n.t("list_name_imported"),
             loveName: i18n.t("list_name_love")
           )
         }),
@@ -359,7 +346,7 @@ private struct ListSortSheet: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button(i18n.t("cancel")) { dismiss() }
+          Button(i18n.t("done")) { dismiss() }
         }
         ToolbarItem(placement: .confirmationAction) {
           Button(i18n.t("confirm")) {
@@ -454,7 +441,7 @@ struct LxmcImportPicker: UIViewControllerRepresentable {
 #Preview("管理菜单") {
   let container = PreviewContainer.make()
   return ListManageMenu(
-    listID: UserLibraryStore.defaultID,
+    listID: UserLibraryStore.loveID,
     playback: container.playback
   )
   .previewEnvironment(container)

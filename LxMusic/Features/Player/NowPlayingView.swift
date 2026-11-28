@@ -148,24 +148,26 @@ struct NowPlayingView: View {
   private var middleStage: some View {
     GeometryReader { geometry in
       let side = min(geometry.size.width - 100, 300)
-      let lyricHeight = max(100, min(140, geometry.size.height * 0.17))
+      let discOccupiedHeight = side + 32 + 12
+      let lyricHeight = max(60, geometry.size.height - discOccupiedHeight - 20)
 
       VStack(spacing: 0) {
         disc(side: side)
 
-        Spacer(minLength: 20)
+        Spacer(minLength: 10)
 
         LyricView(
           lyric: playback.lyric,
           currentTime: player.state.currentTime,
-          offset: playback.lyricOffset
-        ) { time in
-          player.seek(to: time)
-        }
+          offset: playback.lyricOffset,
+          allowsDragSeek: false,
+          onSeek: { _ in },
+          onLineTap: { _ in showLyricDetail = true }
+        )
         .frame(height: lyricHeight)
         .clipped()
 
-        Spacer(minLength: 20)
+        Spacer(minLength: 10)
       }
       .padding(.horizontal, 24)
     }
@@ -184,47 +186,77 @@ struct NowPlayingView: View {
            !url.isEmpty
         {
           AsyncImage(url: parsed) { phase in
-            if case .success(let image) = phase {
-              image.resizable().scaledToFill()
-            } else {
+            ZStack {
               LxTheme.placeholderGradient(for: song.id)
+              if case .success(let image) = phase {
+                image.resizable().scaledToFill().frame(width: side - 10, height: side - 10).clipShape(Circle())
+                vinylLayers(side: side, showCenterLabel: false)
+              } else {
+                vinylLayers(side: side, showCenterLabel: true)
+              }
             }
           }
         } else {
-          LxTheme.placeholderGradient(for: currentSong?.id ?? "")
+          ZStack {
+            LxTheme.placeholderGradient(for: currentSong?.id ?? "")
+            vinylLayers(side: side, showCenterLabel: true)
+          }
         }
-
-        VinylGrooves()
-
-        Circle()
-          .fill(
-            RadialGradient(
-              colors: [Color.black.opacity(0.15), Color.black.opacity(0.4)],
-              center: .center,
-              startRadius: side * 0.1,
-              endRadius: side * 0.5
-            )
-          )
-
-        Circle()
-          .fill(Color(hex: 0x14141F))
-          .frame(width: side * 0.34, height: side * 0.34)
-          .overlay(
-            Circle().stroke(Color.white.opacity(0.06), lineWidth: 5)
-          )
-          .overlay(
-            Image(systemName: "music.note")
-              .font(.system(size: side * 0.1, weight: .medium))
-              .foregroundColor(Color(hex: 0xA78BFA))
-          )
       }
       .frame(width: side, height: side)
       .clipShape(Circle())
-      .shadow(color: Color.black.opacity(0.55), radius: 26, x: 0, y: 14)
+      .shadow(color: Color.black.opacity(0.55), radius: 3, x: 0, y: 0)
       .rotationEffect(.degrees(angle))
     }
     .frame(width: side + 32, height: side + 32)
     .padding(.top, 12)
+  }
+
+  @ViewBuilder
+  private func vinylLayers(side: CGFloat, showCenterLabel: Bool) -> some View {
+    VinylGrooves()
+
+    Circle()
+      .fill(
+        LinearGradient(
+          gradient: Gradient(colors: [
+            Color.white.opacity(0.09),
+            Color.white.opacity(0.02),
+            Color.clear
+          ]),
+          startPoint: .topLeading,
+          endPoint: .bottomTrailing
+        )
+      )
+      .blendMode(.screen)
+
+    Circle()
+      .fill(
+        RadialGradient(
+          colors: [
+            Color.black.opacity(0.05),
+            Color.black.opacity(0.18),
+            Color.black.opacity(0.4)
+          ],
+          center: .center,
+          startRadius: side * 0.1,
+          endRadius: side * 0.5
+        )
+      )
+
+    if showCenterLabel {
+      Circle()
+        .fill(Color(hex: 0x14141F))
+        .frame(width: side * 0.34, height: side * 0.34)
+        .overlay(
+          Circle().stroke(Color.white.opacity(0.06), lineWidth: 5)
+        )
+        .overlay(
+          Image(systemName: "music.note")
+            .font(.system(size: side * 0.1, weight: .medium))
+            .foregroundColor(Color(hex: 0xA78BFA))
+        )
+    }
   }
 
   // MARK: - 底部 Player（对照 Vertical/Player/index.tsx:14-18）
@@ -398,6 +430,22 @@ struct VinylGrooves: View {
           with: .color(Color.black.opacity(0.12)),
           lineWidth: 0.6
         )
+
+        let highlightRadius = radius + 2
+        if highlightRadius <= maxRadius {
+          let highlightRect = CGRect(
+            x: center.x - highlightRadius,
+            y: center.y - highlightRadius,
+            width: highlightRadius * 2,
+            height: highlightRadius * 2
+          )
+          context.stroke(
+            Path(ellipseIn: highlightRect),
+            with: .color(Color.white.opacity(0.035)),
+            lineWidth: 0.5
+          )
+        }
+
         radius += 4
       }
     }

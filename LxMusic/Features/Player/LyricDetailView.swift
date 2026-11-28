@@ -6,6 +6,8 @@ struct LyricDetailView: View {
   @ObservedObject var player: PlayerEngine
   @Environment(\.dismiss) private var dismiss
   @EnvironmentObject private var themeManager: LxThemeManager
+  @EnvironmentObject private var settings: LxSettings
+  @EnvironmentObject private var i18n: LxI18n
 
   @State private var fontScale: CGFloat = 1
   @State private var showToast = false
@@ -21,10 +23,12 @@ struct LyricDetailView: View {
           lyric: playback.lyric,
           currentTime: player.state.currentTime,
           offset: playback.lyricOffset,
-          fontScale: fontScale
-        ) { time in
-          player.seek(to: time)
-        }
+          fontScale: fontScale,
+          allowsDragSeek: true,
+          onSeek: { time in
+            player.seek(to: time)
+          }
+        )
         controls
       }
     }
@@ -112,7 +116,7 @@ struct LyricDetailView: View {
   private var controls: some View {
     VStack(spacing: 14) {
       HStack(spacing: 8) {
-        Text("点击歌词可跳转")
+        Text(settings.bool("playDetail.isShowLyricProgressSetting") ? i18n.t("lyric__drag_hint") : i18n.t("lyric__tap_hint"))
           .font(.system(size: 10.5))
           .foregroundColor(themeManager.color("c-font-label"))
         Spacer()

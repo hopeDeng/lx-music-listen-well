@@ -6,6 +6,7 @@ struct PlaylistNameSheet: View {
   let commitTitle: String
   let onCommit: (String) -> Void
 
+  @EnvironmentObject private var i18n: LxI18n
   @Environment(\.presentationMode) private var presentationMode
   @State private var name = ""
 
@@ -47,7 +48,7 @@ struct PlaylistNameSheet: View {
       .navigationBarTitleDisplayMode(.inline)
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button("取消") { presentationMode.wrappedValue.dismiss() }
+          Button(i18n.t("done")) { presentationMode.wrappedValue.dismiss() }
             .foregroundColor(LxTheme.dim)
         }
       }

@@ -10,7 +10,7 @@ import SwiftUI
 /// - 卡片/打开歌单均 push SongListDetailView（id/source/name/img）
 struct SongListCategoryView: View {
   @ObservedObject var playback: PlaybackController
-  @StateObject private var viewModel: SongListCategoryViewModel
+  @ObservedObject var viewModel: SongListCategoryViewModel
 
   @EnvironmentObject private var themeManager: LxThemeManager
   @EnvironmentObject private var i18n: LxI18n
@@ -21,12 +21,11 @@ struct SongListCategoryView: View {
   @State private var openTarget: OpenSongListTarget?
   @State private var isOpenLinkActive = false
 
-  init(service: OnlineSongListProviding, source: String, playback: PlaybackController) {
+  init(viewModel: SongListCategoryViewModel, playback: PlaybackController) {
     self.playback = playback
-    _viewModel = StateObject(
-      wrappedValue: SongListCategoryViewModel(service: service, source: source)
-    )
+    _viewModel = ObservedObject(wrappedValue: viewModel)
   }
+
 
   private var drawerEdge: Edge {
     settings.string("common.drawerLayoutPosition") == "right" ? .trailing : .leading
@@ -109,7 +108,6 @@ struct SongListCategoryView: View {
       sortTabs
       tagButton
       openButton
-      sourceSelector
     }
     .frame(height: 38)
   }
@@ -189,32 +187,6 @@ struct SongListCategoryView: View {
     .fixedSize(horizontal: true, vertical: false)
   }
 
-  /// 音源下拉（对照 SourceSelector：文字按钮 + Menu，源名受 common.sourceNameType）
-  private var sourceSelector: some View {
-    Menu {
-      ForEach(SongListCategoryViewModel.sourceIds, id: \.self) { id in
-        Button {
-          Task { await viewModel.selectSource(id) }
-        } label: {
-          if id == viewModel.source {
-            Label(sourceName(id), systemImage: "checkmark")
-          } else {
-            Text(sourceName(id))
-          }
-        }
-      }
-    } label: {
-      Text(sourceName(viewModel.source))
-        .font(.system(size: 15))
-        .foregroundColor(themeManager.color("c-font"))
-        .lineLimit(1)
-        .padding(.horizontal, 12)
-        .frame(height: 38)
-        .contentShape(Rectangle())
-    }
-    .fixedSize(horizontal: true, vertical: false)
-  }
-
   // MARK: - Helpers
 
   private func setTagDrawer(open: Bool) {
@@ -232,9 +204,12 @@ struct SongListCategoryView: View {
 
 #Preview {
   let container = PreviewContainer.make()
-  return SongListCategoryView(
+  let viewModel = SongListCategoryViewModel(
     service: PreviewFakeSongListService(),
-    source: "wy",
+    source: "wy"
+  )
+  return SongListCategoryView(
+    viewModel: viewModel,
     playback: container.playback
   )
   .previewEnvironment(container)

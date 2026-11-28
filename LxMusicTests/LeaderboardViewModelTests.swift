@@ -77,10 +77,12 @@ final class LeaderboardViewModelTests: XCTestCase {
     await viewModel.load()
     XCTAssertEqual(viewModel.songs.map(\.id), ["16-1"])
     XCTAssertEqual(viewModel.allPage, 2)
+    XCTAssertEqual(viewModel.listStatus, .idle)
 
     await viewModel.loadMore()
     XCTAssertEqual(viewModel.songs.map(\.id), ["16-1", "16-2"])
     XCTAssertEqual(service.songsCalls.map(\.2), [1, 2])
+    XCTAssertEqual(viewModel.listStatus, .end)
   }
 
   func testBoardDetailFailure() async {

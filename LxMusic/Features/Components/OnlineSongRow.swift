@@ -16,6 +16,7 @@ struct OnlineSongRow: View {
 
   @EnvironmentObject private var themeManager: LxThemeManager
   @EnvironmentObject private var settings: LxSettings
+  @State private var longPressTriggered = false
 
   private var badge: LxQualityBadge { LxQualityBadge.from(song.raw) }
 
@@ -75,12 +76,20 @@ struct OnlineSongRow: View {
         }
       }
       .contentShape(Rectangle())
-      // 长按与点击互斥：长按识别成功则抑制点击，避免长按松手后落穿触发播放/取消选中。
-      .gesture(
-        LongPressGesture(minimumDuration: 0.4)
-          .onEnded { _ in onLongPress() }
-          .exclusively(before: TapGesture().onEnded { onTap() })
-      )
+      .onLongPressGesture(minimumDuration: 0.4) {
+        longPressTriggered = true
+        onLongPress()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) {
+          longPressTriggered = false
+        }
+      }
+      .onTapGesture {
+        guard !longPressTriggered else {
+          longPressTriggered = false
+          return
+        }
+        onTap()
+      }
 
       // ⋮ 菜单按钮，对应 Android moreButton（左右 padding 16）。
       // SF Symbol 无 "ellipsis.vertical"，用文字字形保证可见。

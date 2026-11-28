@@ -50,6 +50,49 @@ final class OnlineModelsTests: XCTestCase {
     XCTAssertEqual(music.jsonObject["albumName"] as? String, "十一月的萧邦")
   }
 
+  func testOnlineSongIgnoresNullImgAndUsesPicUrl() {
+    let raw: [String: JSONValue] = [
+      "songmid": .string("mid-null"),
+      "name": .string("song"),
+      "singer": .string("singer"),
+      "source": .string("kw"),
+      "img": .null,
+      "picUrl": .string("https://img.test/pic-url.jpg"),
+    ]
+    let song = OnlineSong(raw: raw, fallbackSource: "kw")
+    XCTAssertEqual(song.picUrl, "https://img.test/pic-url.jpg")
+  }
+
+  func testOnlineSongFallsBackToPicThenCover() {
+    let picRaw: [String: JSONValue] = [
+      "songmid": .string("mid-pic"),
+      "name": .string("song"),
+      "singer": .string("singer"),
+      "source": .string("kg"),
+      "img": .null,
+      "picUrl": .null,
+      "pic": .string("https://img.test/pic.jpg"),
+      "cover": .string("https://img.test/cover.jpg"),
+    ]
+    XCTAssertEqual(
+      OnlineSong(raw: picRaw, fallbackSource: "kg").picUrl,
+      "https://img.test/pic.jpg"
+    )
+
+    let coverRaw: [String: JSONValue] = [
+      "songmid": .string("mid-cover"),
+      "name": .string("song"),
+      "singer": .string("singer"),
+      "source": .string("kg"),
+      "img": .null,
+      "cover": .string("https://img.test/cover.jpg"),
+    ]
+    XCTAssertEqual(
+      OnlineSong(raw: coverRaw, fallbackSource: "kg").picUrl,
+      "https://img.test/cover.jpg"
+    )
+  }
+
   func testOnlineSongFallsBackToHash() {
     let raw: [String: JSONValue] = [
       "hash": .string("HASH1"),

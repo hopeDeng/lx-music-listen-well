@@ -19,6 +19,13 @@ final class BoardDetailViewModel: ObservableObject {
     self.bangid = bangid
   }
 
+  var listStatus: OnlineListLoadStatus {
+    if isLoading || isLoadingMore { return .loading }
+    if errorMessage != nil { return .error }
+    if !songs.isEmpty && page >= allPage { return .end }
+    return .idle
+  }
+
   func load() async {
     isLoading = true
     defer { isLoading = false }

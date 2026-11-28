@@ -12,6 +12,7 @@ protocol AudioPlaying: AnyObject {
 
   func play(_ music: MusicInfo, url: URL)
   func restoreCurrent(_ music: MusicInfo)
+  func refreshNowPlayingArtwork(_ music: MusicInfo)
   func clearCurrent()
   func play()
   func pause()
@@ -110,6 +111,7 @@ final class PlaybackController: ObservableObject {
   private let player: AudioPlaying
   private let sources: SourceURLProviding
   private let lyrics: LyricLoading?
+  private let coverResolver: OnlineCoverResolving
   private let defaults: UserDefaults
   private let autoNextDelay: TimeInterval
   private let saveInterval: TimeInterval
@@ -131,11 +133,13 @@ final class PlaybackController: ObservableObject {
     defaults: UserDefaults = .standard,
     autoNextDelay: TimeInterval = 5,
     saveInterval: TimeInterval = 2,
-    dislike: ((MusicInfo) -> Bool)? = nil
+    dislike: ((MusicInfo) -> Bool)? = nil,
+    coverResolver: OnlineCoverResolving = NoopOnlineCoverResolver()
   ) {
     self.player = player
     self.sources = sources
     self.lyrics = lyrics
+    self.coverResolver = coverResolver
     self.defaults = defaults
     self.autoNextDelay = autoNextDelay
     self.saveInterval = saveInterval
@@ -323,6 +327,35 @@ final class PlaybackController: ObservableObject {
     loadAndPlayCurrent()
   }
 
+  private func hydratedCover(for song: MusicInfo) async -> MusicInfo {
+    if let picUrl = song.picUrl, !picUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return song }
+    guard let resolved = await coverResolver.url(for: song) else { return song }
+    let picUrl = resolved.trimmingCharacters(in: .whitespacesAndNewlines)
+    guard !picUrl.isEmpty else { return song }
+    return MusicInfo(
+      id: song.id,
+      name: song.name,
+      singer: song.singer,
+      source: song.source,
+      interval: song.interval,
+      albumName: song.albumName,
+      picUrl: picUrl,
+      meta: song.meta
+    )
+  }
+
+  private func hydrateCurrentCover(for song: MusicInfo, at index: Int) async {
+    let hydrated = await hydratedCover(for: song)
+    guard !Task.isCancelled else { return }
+    guard currentIndex == index, queue.indices.contains(index), queue[index] == song else { return }
+    guard player.current?.id == song.id, player.current?.source == song.source else { return }
+    queue[index] = hydrated
+    player.restoreCurrent(hydrated)
+    if hydrated.picUrl != song.picUrl {
+      player.refreshNowPlayingArtwork(hydrated)
+    }
+  }
+
   private func loadAndPlayCurrent() {
     guard let currentIndex, queue.indices.contains(currentIndex) else { return }
     if !playedList.contains(currentIndex) {
@@ -338,6 +371,7 @@ final class PlaybackController: ObservableObject {
 
     loadTask = Task { [weak self] in
       guard let self else { return }
+      let index = currentIndex
       // 对照 Android playerEvent.ts:89-114 前台语义：失败同曲重试一次，仍败延迟后自动 next。
       // Backlog：后台直接 next、URL 刷新 2 次完整重试、25s 加载超时兜底。
       var lastError: Error?
@@ -351,6 +385,8 @@ final class PlaybackController: ObservableObject {
             pendingRestoreTime = nil
           }
           loadLyric(for: song)
+          loadingSongID = nil
+          await hydrateCurrentCover(for: song, at: index)
           lastError = nil
           break
         } catch {
@@ -368,9 +404,6 @@ final class PlaybackController: ObservableObject {
               current?.id == song.id, current?.source == song.source else { return }
         playNext(manual: false)
         return
-      }
-      if !Task.isCancelled {
-        loadingSongID = nil
       }
     }
   }

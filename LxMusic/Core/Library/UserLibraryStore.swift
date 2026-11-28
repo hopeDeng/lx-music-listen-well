@@ -154,6 +154,34 @@ final class UserLibraryStore: ObservableObject {
     save()
   }
 
+  func move(_ songs: [MusicInfo], from sourceID: String, to targetIDs: [String], locationType: String = "top") {
+    guard let sourceIndex = index(of: sourceID) else { return }
+    let targetIndices = targetIDs.compactMap { targetID -> Int? in
+      guard targetID != sourceID, let targetIndex = index(of: targetID), targetIndex != sourceIndex else {
+        return nil
+      }
+      return targetIndex
+    }
+    guard !targetIndices.isEmpty else { return }
+    var moved = false
+    for song in songs {
+      guard let songIndex = playlists[sourceIndex].songs.firstIndex(where: { key($0) == key(song) }) else {
+        continue
+      }
+      playlists[sourceIndex].songs.remove(at: songIndex)
+      moved = true
+      for targetIndex in targetIndices {
+        guard !playlists[targetIndex].songs.contains(where: { key($0) == key(song) }) else { continue }
+        if locationType == "bottom" {
+          playlists[targetIndex].songs.append(song)
+        } else {
+          playlists[targetIndex].songs.insert(song, at: 0)
+        }
+      }
+    }
+    if moved { save() }
+  }
+
   /// 调整歌曲位置（0 基下标，越界钳制）
   func updatePosition(id: String, song: MusicInfo, toIndex: Int) {
     guard let listIndex = index(of: id),
@@ -189,6 +217,24 @@ final class UserLibraryStore: ObservableObject {
     guard !playlists[index].songs.contains(where: { key($0) == key(song) }) else { return }
     playlists[index].songs.append(song)
     save()
+  }
+
+  func add(_ songs: [MusicInfo], to targetIDs: [String], locationType: String = "bottom") {
+    let targetIndices = targetIDs.compactMap { index(of: $0) }
+    guard !targetIndices.isEmpty else { return }
+    var added = false
+    for targetIndex in targetIndices {
+      for song in songs {
+        guard !playlists[targetIndex].songs.contains(where: { key($0) == key(song) }) else { continue }
+        if locationType == "bottom" {
+          playlists[targetIndex].songs.append(song)
+        } else {
+          playlists[targetIndex].songs.insert(song, at: 0)
+        }
+        added = true
+      }
+    }
+    if added { save() }
   }
 
   func remove(_ song: MusicInfo, from id: String) {

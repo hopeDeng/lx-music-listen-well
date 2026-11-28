@@ -70,4 +70,49 @@ final class OnlineListLogicTests: XCTestCase {
     m.toggleSelectAll(count: 3)
     XCTAssertTrue(m.selected.isEmpty)
   }
+  func testMultiSelectIDIndexMapping() {
+    let ids = ["a", "b", "c"]
+    XCTAssertEqual(multiSelectIndices(of: ["c", "missing", "a"], in: ids), [0, 2])
+    XCTAssertEqual(multiSelectValues(at: [0, 3, 2], in: ids), ["a", "c"])
+  }
+
+  func testAddToPlaylistCommitFiltersInvalidTargetsAndWritesBeforeQueueRemoval() {
+    let infos = [MusicInfo(id: "1", name: "歌曲1", singer: "歌手", source: "kw")]
+    var events: [String] = []
+    let submitted = AddToPlaylistCommit.execute(
+      infos: infos,
+      selectedIDs: ["a", "missing"],
+      validTargetIDs: ["a", "b"],
+      isMove: true,
+      sourceListID: UserLibraryStore.tempID,
+      tempID: UserLibraryStore.tempID,
+      locationType: "top",
+      add: { _, ids, location in events.append("add:\(ids.joined(separator: ",")):\(location ?? "-")") },
+      move: { _, _, _, _ in events.append("move") },
+      removeFromQueue: { _ in events.append("remove") }
+    )
+
+    XCTAssertTrue(submitted)
+    XCTAssertEqual(events, ["add:a:top", "remove"])
+  }
+
+  func testAddToPlaylistCommitSkipsWhenNoValidTargets() {
+    let infos = [MusicInfo(id: "1", name: "歌曲1", singer: "歌手", source: "kw")]
+    var events: [String] = []
+    let submitted = AddToPlaylistCommit.execute(
+      infos: infos,
+      selectedIDs: ["missing"],
+      validTargetIDs: ["a", "b"],
+      isMove: false,
+      sourceListID: nil,
+      tempID: UserLibraryStore.tempID,
+      locationType: nil,
+      add: { _, _, _ in events.append("add") },
+      move: { _, _, _, _ in events.append("move") },
+      removeFromQueue: { _ in events.append("remove") }
+    )
+
+    XCTAssertFalse(submitted)
+    XCTAssertTrue(events.isEmpty)
+  }
 }

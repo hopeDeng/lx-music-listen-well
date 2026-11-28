@@ -1,6 +1,35 @@
 import SwiftUI
 import UIKit
 
+enum AddToPlaylistCommit {
+  static func execute(
+    infos: [MusicInfo],
+    selectedIDs: Set<String>,
+    validTargetIDs: [String],
+    isMove: Bool,
+    sourceListID: String?,
+    tempID: String,
+    locationType: String?,
+    add: ([MusicInfo], [String], String?) -> Void,
+    move: ([MusicInfo], String, [String], String) -> Void,
+    removeFromQueue: (MusicInfo) -> Void
+  ) -> Bool {
+    let ids = validTargetIDs.filter { selectedIDs.contains($0) }
+    guard !ids.isEmpty else { return false }
+    if isMove {
+      if sourceListID == tempID {
+        add(infos, ids, locationType)
+        for info in infos { removeFromQueue(info) }
+      } else if let sourceListID {
+        move(infos, sourceListID, ids, locationType ?? "top")
+      }
+    } else {
+      add(infos, ids, nil)
+    }
+    return true
+  }
+}
+
 /// 歌曲 ⋮ 菜单。
 /// - 在线上下文（listID == nil）：复刻 Android `OnlineList/ListMenu.tsx` 的 7 项：
 ///   播放 / 稍后播放 / 添加到... / 分享歌曲 / 歌曲详情页 / 清理缓存(置灰) / 不喜欢；
@@ -77,7 +106,7 @@ struct SongMenuSheet: View {
           performShare()
         }
         menuItem(title: i18n.t("music_source_detail")) {
-          if let url = Self.detailPageURL(for: song) {
+          if let url = song.detailPageURL() {
             UIApplication.shared.open(url)
           }
           dismiss()
@@ -206,7 +235,7 @@ struct SongMenuSheet: View {
         dismiss()
       }
       menuItem(title: i18n.t("music_source_detail")) {
-        if let url = Self.detailPageURL(for: song) {
+        if let url = song.detailPageURL() {
           UIApplication.shared.open(url)
         }
         dismiss()
@@ -226,7 +255,7 @@ struct SongMenuSheet: View {
     let title = format
       .replacingOccurrences(of: "歌手", with: song.singer)
       .replacingOccurrences(of: "歌名", with: song.name)
-    let detail = Self.detailPageURL(for: song).map(\.absoluteString) ?? ""
+    let detail = song.detailPageURL().map(\.absoluteString) ?? ""
     return detail.isEmpty ? title : "\(title)\n\(detail)"
   }
 
@@ -320,28 +349,6 @@ struct SongMenuSheet: View {
     .buttonStyle(.plain)
     .disabled(disabled)
   }
-
-  /// 按音源拼歌曲详情页 URL，对照 music-sdk 各源 `getMusicDetailPageUrl`。
-  static func detailPageURL(for song: OnlineSong) -> URL? {
-    let mid = (song.raw["songmid"] ?? song.raw["songId"])?.stringValue ?? song.id
-    switch song.source {
-    case "kw":
-      return URL(string: "http://www.kuwo.cn/play_detail/\(mid)")
-    case "kg":
-      let hash = song.raw["hash"]?.stringValue ?? mid
-      let albumId = song.raw["albumId"]?.stringValue ?? ""
-      return URL(string: "https://www.kugou.com/song/#hash=\(hash)&album_id=\(albumId)")
-    case "tx":
-      return URL(string: "https://y.qq.com/n/yqq/song/\(mid).html")
-    case "wy":
-      return URL(string: "https://music.163.com/#/song?id=\(mid)")
-    case "mg":
-      let copyrightId = song.raw["copyrightId"]?.stringValue ?? mid
-      return URL(string: "http://music.migu.cn/v3/music/song/\(copyrightId)")
-    default:
-      return nil
-    }
-  }
 }
 
 /// “添加到.../移动到...”列表选择 sheet。
@@ -362,7 +369,55 @@ struct AddToPlaylistSheet: View {
   @EnvironmentObject private var settings: LxSettings
   @Environment(\.dismiss) private var dismiss
 
+  @State private var multiSelect = MultiSelectModel()
+  @State private var selectedTargetIDs: Set<String> = []
+  @State private var showCreate = false
+
+  private struct PlaylistTarget {
+    let id: String
+    let name: String
+    let symbol: String
+  }
+
   private var infos: [MusicInfo] { songs.map(MusicInfo.init(onlineSong:)) }
+
+  private var targets: [PlaylistTarget] {
+    if isMove { return moveTargets }
+    var result = [PlaylistTarget(id: UserLibraryStore.loveID, name: library.loveList.name, symbol: "heart.fill")]
+    result += library.userPlaylists.map {
+      PlaylistTarget(id: $0.id, name: $0.name, symbol: "music.note.list")
+    }
+    return result
+  }
+
+  private var moveTargets: [PlaylistTarget] {
+    var result = [
+      PlaylistTarget(id: UserLibraryStore.loveID, name: library.loveList.name, symbol: "heart.fill"),
+      PlaylistTarget(id: UserLibraryStore.defaultID, name: library.defaultList.name, symbol: "music.note.list"),
+    ]
+    result += library.userPlaylists.map {
+      PlaylistTarget(id: $0.id, name: $0.name, symbol: "music.note.list")
+    }
+    if let sourceListID {
+      result.removeAll { $0.id == sourceListID }
+    }
+    return result
+  }
+
+  private var selectionBinding: Binding<MultiSelectModel> {
+    Binding(
+      get: {
+        var model = multiSelect
+        model.selected = multiSelectIndices(of: selectedTargetIDs, in: targets.map(\.id))
+        return model
+      },
+      set: { model in
+        multiSelect.anchor = model.anchor
+        multiSelect.rangeMode = model.rangeMode
+        selectedTargetIDs = multiSelectValues(at: model.selected, in: targets.map(\.id))
+      }
+    )
+  }
 
   private var title: String {
     if songs.count > 1 {
@@ -376,96 +431,124 @@ struct AddToPlaylistSheet: View {
   var body: some View {
     NavigationView {
       List {
-        if isMove {
-          ForEach(moveTargets, id: \.id) { target in
-            playlistRow(
-              name: target.name,
-              symbol: target.symbol,
-              added: infos.allSatisfy { library.contains($0, in: target.id) }
-            ) {
-              performMove(to: target.id)
-            }
-          }
-        } else {
-          // 收藏列表
+        ForEach(targets, id: \.id) { target in
           playlistRow(
-            name: library.loveList.name,
-            symbol: "heart.fill",
-            added: infos.allSatisfy { library.isLoved($0) }
+            name: target.name,
+            symbol: target.symbol,
+            selected: selectedTargetIDs.contains(target.id),
+            added: infos.allSatisfy { isAdded($0, to: target.id) }
           ) {
-            for info in infos where !library.isLoved(info) {
-              library.toggleLove(info)
-            }
-            finish()
+            tapTarget(target)
           }
-          ForEach(library.userPlaylists) { playlist in
-            playlistRow(
-              name: playlist.name,
-              symbol: "music.note.list",
-              added: infos.allSatisfy { library.contains($0, in: playlist.id) }
-            ) {
-              for info in infos {
-                library.add(info, to: playlist.id)
-              }
-              finish()
-            }
-          }
+        }
+        if !isMove {
+          createPlaylistRow
         }
       }
       .listStyle(.plain)
       .navigationTitle(title)
       .navigationBarTitleDisplayMode(.inline)
+      .safeAreaInset(edge: .bottom) {
+        MultipleModeBar(model: selectionBinding, count: targets.count)
+      }
       .toolbar {
         ToolbarItem(placement: .cancellationAction) {
-          Button(i18n.t("cancel")) { dismiss() }
+          Button(i18n.t("done")) { commitSelection() }
         }
       }
     }
     .lxPresentationDetents([.medium, .large] as Set<LxDetent>)
-  }
-
-  private struct MoveTarget {
-    let id: String
-    let name: String
-    let symbol: String
-  }
-
-  /// 移动目标：收藏 + 试听 + 用户歌单，排除源列表（对照 Android MusicAddModal isMove）
-  private var moveTargets: [MoveTarget] {
-    var targets = [
-      MoveTarget(id: UserLibraryStore.loveID, name: library.loveList.name, symbol: "heart.fill"),
-      MoveTarget(id: UserLibraryStore.defaultID, name: library.defaultList.name, symbol: "music.note.list"),
-    ]
-    targets += library.userPlaylists.map {
-      MoveTarget(id: $0.id, name: $0.name, symbol: "music.note.list")
+    .sheet(isPresented: $showCreate) {
+      PlaylistNameSheet(
+        title: i18n.t("list_create"),
+        commitTitle: i18n.t("confirm")
+      ) { name in
+        let playlist = library.createPlaylist(name: name)
+        if let index = targets.firstIndex(where: { $0.id == playlist.id }) {
+          var model = selectionBinding.wrappedValue
+          model.selected.insert(index)
+          model.anchor = index
+          selectionBinding.wrappedValue = model
+        }
+      }
     }
-    if let sourceListID {
-      targets.removeAll { $0.id == sourceListID }
-    }
-    return targets
   }
 
-  private func performMove(to targetID: String) {
-    guard let sourceListID else {
-      finish()
+  @ViewBuilder
+  private var createPlaylistRow: some View {
+    Button { showCreate = true } label: {
+      HStack(spacing: 10) {
+        Image(systemName: "plus.circle")
+          .font(.system(size: 14))
+          .foregroundColor(themeManager.color("c-primary"))
+        Text(i18n.t("list_create"))
+          .font(.system(size: 15))
+          .foregroundColor(themeManager.color("c-font"))
+        Spacer()
+      }
+      .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
+  }
+
+  private func isAdded(_ info: MusicInfo, to targetID: String) -> Bool {
+    if targetID == UserLibraryStore.loveID {
+      return library.isLoved(info)
+    }
+    return library.contains(info, in: targetID)
+  }
+
+  private func tapTarget(_ target: PlaylistTarget) {
+    guard let index = targets.firstIndex(where: { $0.id == target.id }) else { return }
+    var model = selectionBinding.wrappedValue
+    model.tap(index)
+    selectionBinding.wrappedValue = model
+  }
+
+  private func commitSelection() {
+    guard !selectedTargetIDs.isEmpty else {
+      dismiss()
       return
     }
-    let locationType = settings.string("list.addMusicLocationType")
-    for info in infos {
-      if sourceListID == UserLibraryStore.tempID {
-        // temp 源：移出播放队列后加入目标列表
-        if let index = playback?.queue.firstIndex(where: { $0.id == info.id && $0.source == info.source }) {
-          playback?.removeFromQueue(at: index)
+    let submitted = AddToPlaylistCommit.execute(
+      infos: infos,
+      selectedIDs: selectedTargetIDs,
+      validTargetIDs: targets.map(\.id),
+      isMove: isMove,
+      sourceListID: sourceListID,
+      tempID: UserLibraryStore.tempID,
+      locationType: settings.string("list.addMusicLocationType"),
+      add: { songs, ids, locationType in
+        if let locationType {
+          library.add(songs, to: ids, locationType: locationType)
+        } else {
+          library.add(songs, to: ids)
         }
-        library.add(info, to: targetID)
-      } else {
-        library.move(info, from: sourceListID, to: targetID, locationType: locationType)
+      },
+      move: { songs, sourceID, ids, locationType in
+        library.move(songs, from: sourceID, to: ids, locationType: locationType)
+      },
+      removeFromQueue: { info in
+        guard let index = playback?.queue.firstIndex(where: { $0.id == info.id && $0.source == info.source }) else {
+          return
+        }
+        playback?.removeFromQueue(at: index)
       }
+    )
+    guard submitted else {
+      dismiss()
+      return
     }
     finish()
   }
 
-  private func playlistRow(name: String, symbol: String, added: Bool, action: @escaping () -> Void) -> some View {
+  private func playlistRow(
+    name: String,
+    symbol: String,
+    selected: Bool,
+    added: Bool,
+    action: @escaping () -> Void
+  ) -> some View {
     Button(action: action) {
       HStack(spacing: 10) {
         Image(systemName: symbol)
@@ -475,10 +558,14 @@ struct AddToPlaylistSheet: View {
           .font(.system(size: 15))
           .foregroundColor(themeManager.color("c-font"))
         Spacer()
-        if added {
-          Image(systemName: "checkmark")
+        if selected {
+          Image(systemName: "checkmark.circle.fill")
             .font(.system(size: 13))
             .foregroundColor(themeManager.color("c-primary"))
+        } else if added {
+          Image(systemName: "checkmark")
+            .font(.system(size: 13))
+            .foregroundColor(themeManager.color("c-450"))
         }
       }
       .contentShape(Rectangle())

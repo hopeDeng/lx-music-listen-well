@@ -5,6 +5,51 @@ final class CryptoOnlineTests: XCTestCase {
   private let keyB64 = CryptoPrimitives.base64Encode("0123456789abcdef")
   private let ivB64 = "AAECAwQFBgcICQoLDA0ODw=="
 
+  private func fileSource(_ relative: String) -> String {
+    let root = URL(fileURLWithPath: #filePath)
+      .deletingLastPathComponent()
+      .deletingLastPathComponent()
+    return (try? String(contentsOf: root.appendingPathComponent(relative), encoding: .utf8)) ?? ""
+  }
+
+  func testNetEasePlaylistDetailUsesWeapiForwardEndpoint() {
+    let bundled = fileSource("LxMusic/Resources/music-sdk.js")
+    let vendor = fileSource("Vendor/music-sdk/src/utils/musicSdk/wy/songList.js")
+    let sync = fileSource("Tools/music-sdk/sync.sh")
+
+    XCTAssertFalse(vendor.contains("https://music.163.com/api/linux/forward"),
+                   "网易云歌单详情不应再请求已返回 502 的 linux/forward")
+    XCTAssertTrue(vendor.contains("https://music.163.com/weapi/v3/playlist/detail"),
+                  "网易云歌单详情应改用 weapi 详情接口")
+    XCTAssertTrue(vendor.contains("form: weapi({"),
+                  "网易云歌单详情应使用 weapi 签名参数")
+    XCTAssertFalse(bundled.contains("https://music.163.com/api/linux/forward"),
+                   "内置 music-sdk 不应再包含失效的 linux/forward 请求")
+    XCTAssertTrue(bundled.contains("https://music.163.com/weapi/v3/playlist/detail"),
+                  "内置 music-sdk 应包含 weapi 详情接口")
+    XCTAssertTrue(sync.contains("/api/linux/forward"),
+                  "同步脚本需包含旧接口替换目标")
+    XCTAssertTrue(sync.contains("/weapi/v3/playlist/detail"),
+                  "同步脚本需包含新接口替换结果")
+  }
+
+  func testNetEaseLinuxAPIUsesPKCS7PaddingForPlaylistDetail() {
+    let bundled = fileSource("LxMusic/Resources/music-sdk.js")
+    let vendor = fileSource("Vendor/music-sdk/src/utils/musicSdk/wy/utils/crypto.js")
+    let sync = fileSource("Tools/music-sdk/sync.sh")
+
+    XCTAssertFalse(bundled.contains("AES_MODE.ECB_128_NoPadding, linuxapiKey"),
+                   "内置 music-sdk 的 linuxapi 不应使用 NoPadding")
+    XCTAssertTrue(bundled.contains("AES_MODE.ECB_128_PKCS7Padding, linuxapiKey"),
+                  "内置 music-sdk 的 linuxapi 应使用 PKCS7")
+    XCTAssertFalse(vendor.contains("AES_MODE.ECB_128_NoPadding, linuxapiKey"),
+                   "同步源码的 linuxapi 不应使用 NoPadding")
+    XCTAssertTrue(vendor.contains("AES_MODE.ECB_128_PKCS7Padding, linuxapiKey"),
+                  "同步源码的 linuxapi 应使用 PKCS7")
+    XCTAssertTrue(sync.contains("AES_MODE.ECB_128_PKCS7Padding, linuxapiKey"),
+                  "同步脚本应包含 linuxapi PKCS7 补丁")
+  }
+
   func testMD5HexUsesRawUTF8() {
     XCTAssertEqual(CryptoPrimitives.md5Hex("hello"), "5d41402abc4b2a76b9719d911017c592")
     XCTAssertEqual(CryptoPrimitives.md5Hex("a+b"), "65c884f742c8591808a121a828bc09f8")
