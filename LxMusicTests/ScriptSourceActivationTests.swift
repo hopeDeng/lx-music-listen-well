@@ -107,19 +107,18 @@ final class ScriptSourceActivationTests: XCTestCase {
     XCTAssertEqual(url.absoluteString, "https://cdn.example.com/b.mp3")
   }
 
-  func testEnabledFieldNoLongerDrivesActivation() async throws {
+  func testDisabledActiveSourceFallsBackToFirstEnabled() async throws {
     let fixture = try makeFixture(userScripts: [
       (name: "用户A", url: "https://cdn.example.com/a.mp3"),
       (name: "用户B", url: "https://cdn.example.com/b.mp3"),
     ])
-    // 激活 A，即使 A 被旧 enabled 语义禁用、B 启用，也只加载 A。
     fixture.defaults.set(fixture.metas[0].id, forKey: "common.apiSource")
     fixture.store.setEnabled(fixture.metas[0].id, enabled: false)
     await fixture.manager.loadScript()
 
-    XCTAssertEqual(fixture.manager.loadedSourceNames, ["用户A"])
+    XCTAssertEqual(fixture.manager.loadedSourceNames, ["用户B"])
     let url = try await fixture.manager.musicURL(for: song())
-    XCTAssertEqual(url.absoluteString, "https://cdn.example.com/a.mp3")
+    XCTAssertEqual(url.absoluteString, "https://cdn.example.com/b.mp3")
   }
 
   func testUnknownApiSourceFallsBackToBundled() async throws {

@@ -39,6 +39,114 @@ final class GlobalLayoutTests: XCTestCase {
     XCTAssertFalse(topBar.contains("QueueList"), "顶栏不应再有队列按钮")
   }
 
+  func testPlayerBarShowsCurrentSourceCapsuleBeforeTime() {
+    let playerBar = source("LxMusic/Navigation/LxPlayerBar.swift")
+    XCTAssertTrue(playerBar.contains("playback.currentPlayedSourceName"),
+                  "播放条应显示自动换源成功源名称")
+    let sourceTail = playerBar
+      .components(separatedBy: "playback.currentPlayedSourceName").last ?? ""
+    XCTAssertTrue(sourceTail.contains("Capsule()"), "源标签应为胶囊样式")
+    XCTAssertTrue(sourceTail.contains("lineLimit(1)"), "源标签过长需截断")
+    XCTAssertTrue(sourceTail.contains("truncationMode(.tail)"), "源标签应尾部截断")
+    XCTAssertTrue(sourceTail.contains(".frame(maxWidth:"), "源标签宽度需受限，避免挤压时间文本")
+    let timeline = playerBar
+      .components(separatedBy: "HStack(spacing: 4) {").dropFirst().first ?? ""
+    XCTAssertTrue(timeline.contains("playback.currentPlayedSourceName"),
+                  "源标签应与播放时间同处时间行")
+    XCTAssertTrue(timeline.contains("formatTime(player.state.currentTime)"),
+                  "播放时间应与源标签同处时间行")
+    let sourceRange = timeline.range(of: "playback.currentPlayedSourceName")
+    let timeRange = timeline.range(of: "formatTime(player.state.currentTime)")
+    if let sourceRange, let timeRange {
+      XCTAssertTrue(sourceRange.lowerBound < timeRange.lowerBound,
+                    "源标签应紧贴在播放时间之前")
+    }
+  }
+
+  func testPlayerEngineReportsMediaFailuresToController() {
+    let engine = source("LxMusic/Core/Player/PlayerEngine.swift")
+    XCTAssertTrue(engine.contains("onFailure?()"),
+                  "播放失败需回调控制器以换源或自动切歌")
+    XCTAssertTrue(engine.contains(".AVPlayerItemFailedToPlayToEndTime"),
+                  "需监听 AVPlayerItem 播放失败通知")
+    XCTAssertTrue(engine.contains("observe(\\.status"),
+                  "需监听 AVPlayerItem.status 失败状态")
+    let attach = engine
+      .components(separatedBy: "private func attachEffectFile").dropFirst().first ?? ""
+    XCTAssertTrue(attach.contains("reportFailure(error.localizedDescription)"),
+                  "音效起播失败需走统一失败回调")
+    let resume = (engine
+      .components(separatedBy: "func resume() {").dropFirst().first ?? "")
+      .components(separatedBy: "\n  }").first ?? ""
+    XCTAssertTrue(resume.contains("onFailure?()"),
+                  "音效恢复失败需上报，避免显示播放中但无声")
+  }
+
+  func testRootViewShowsPlaybackToastOverlay() {
+    let root = source("LxMusic/App/RootView.swift")
+    XCTAssertTrue(root.contains("playback.toast"), "RootView 应显示播放失败 toast")
+    XCTAssertTrue(root.contains("i18n.t(toast)"), "播放失败 toast 应本地化")
+    XCTAssertTrue(root.contains("playback.toast = nil"), "播放失败 toast 应自动清除")
+    XCTAssertTrue(root.contains("playback.toastID"), "播放失败 toast 需用 ID 避免旧计时器误清")
+    XCTAssertTrue(root.contains("2_500_000_000"), "播放失败 toast 保留 2.5 秒")
+  }
+
+  func testNowPlayingViewShowsPlaybackToastOverlay() {
+    let nowPlaying = source("LxMusic/Features/Player/NowPlayingView.swift")
+    XCTAssertTrue(nowPlaying.contains("playback.toast"), "播放页应显示播放失败 toast")
+    XCTAssertTrue(nowPlaying.contains("i18n.t(toast)"), "播放页 toast 应本地化")
+    XCTAssertTrue(nowPlaying.contains("playback.toast = nil"), "播放页 toast 应自动清除")
+    XCTAssertTrue(nowPlaying.contains("playback.toastID"), "播放页 toast 需用 ID 避免旧计时器误清")
+  }
+
+  func testSourceManagerViewUsesNativeDragDropReorder() {
+    let view = source("LxMusic/Features/Settings/SourceManagerView.swift")
+    XCTAssertTrue(view.contains(".onDrag {"), "用户脚本需使用系统原生拖动")
+    XCTAssertTrue(view.contains("NSItemProvider(object:"), "拖动需携带脚本 id")
+    XCTAssertTrue(view.contains(".onDrop(of: [.text], isTargeted:"), "目标行需原生接收投放")
+    XCTAssertTrue(view.contains("SourceReorder.canReorder"),
+                  "内置源与少于两个用户脚本需禁止拖动")
+    XCTAssertTrue(view.contains("SourceReorder.reorderedIDs"),
+                  "无实际移动时不能保存或刷新")
+    XCTAssertTrue(view.contains("store.move(fromOffsets: IndexSet(integer: sourceIndex), toOffset: destination)"),
+                  "松手需调用已有排序持久化 API")
+    XCTAssertTrue(view.contains("reload()"), "排序后需重新加载脚本源")
+    XCTAssertFalse(view.contains("LongPressGesture"), "不能再使用自定义长按手势")
+    XCTAssertFalse(view.contains("DragGesture"), "不能再使用自定义拖动手势")
+    XCTAssertFalse(view.contains("GeometryReader"), "不能再按几何位置写状态")
+    XCTAssertFalse(view.contains("rowCenters"), "不能再缓存行中心")
+    XCTAssertFalse(view.contains("@State private var draggingID"), "不能再保留拖动中的视图状态")
+  }
+
+  func testNowPlayingViewHasQueueAndShareEntries() {
+    let view = source("LxMusic/Features/Player/NowPlayingView.swift")
+    let moreButtons = (view
+      .components(separatedBy: "private var moreButtons").dropFirst().first ?? "")
+      .components(separatedBy: "private func moreButton").first ?? ""
+    let header = (view
+      .components(separatedBy: "private var header").dropFirst().first ?? "")
+      .components(separatedBy: "// MARK: - 中间展示区").first ?? ""
+
+    XCTAssertTrue(moreButtons.contains("showQueue = true"), "首个 MoreBtn 需打开播放队列")
+    XCTAssertFalse(moreButtons.contains("moreButton(icon: \"text.alignleft\")"),
+                   "首个 MoreBtn 不能再打开全屏歌词")
+    XCTAssertTrue(view.contains(".sheet(isPresented: $showQueue)"), "播放页需能展示队列弹层")
+    XCTAssertTrue(view.contains("PlayerQueueSheet(playback: playback)"), "复用现有队列组件")
+
+    XCTAssertTrue(header.contains("performShare()"), "顶部右侧需增加分享按钮")
+    XCTAssertTrue(header.contains("square.and.arrow.up"), "分享按钮需使用系统分享图标")
+    XCTAssertTrue(view.contains(".sheet(isPresented: $showShare)"), "分享面板需走现有 ShareSheet")
+    XCTAssertTrue(view.contains("ShareSheet(items: [shareText])"), "复用 iOS 15 兼容分享面板")
+    XCTAssertTrue(view.contains("settings.string(\"common.shareType\") == \"clipboard\""),
+                  "分享行为需沿用 shareType 设置")
+    XCTAssertTrue(view.contains("UIPasteboard.general.string = shareText"),
+                  "剪贴板模式需复制分享文案")
+    XCTAssertTrue(view.contains("download.fileName"), "分享文案需复用文件名模板")
+    XCTAssertTrue(view.contains("detailPageURL()"), "分享文案需包含详情页链接")
+    XCTAssertEqual(view.components(separatedBy: ".frame(width: 124)").count - 1, 2,
+                   "左右占位需同步扩大以保持标题居中")
+  }
+
   func testPlayerBarSitsFlushAtBottom() {
     let playerBar = source("LxMusic/Navigation/LxPlayerBar.swift")
     XCTAssertFalse(playerBar.contains(".padding(.top, 6)"),
@@ -94,10 +202,10 @@ final class GlobalLayoutTests: XCTestCase {
 
     XCTAssertTrue(detail.contains(".navigationBarHidden(true)"),
                   "系统导航栏需保持隐藏")
-    XCTAssertTrue(detail.contains("detailChrome.title = displayName"),
-                  "详情页需把标题交给 shell 顶栏")
-    XCTAssertTrue(detail.contains("detailChrome.onBack = { dismiss() }"),
-                  "详情页需把返回交给 shell 顶栏")
+    XCTAssertTrue(detail.contains("detailChrome.push(title: displayName, onBack: { dismiss() })"),
+                  "详情页需把标题和返回交给 shell 顶栏栈")
+    XCTAssertTrue(detail.contains("detailChrome.remove(id: chromeID)"),
+                  "详情页消失时只移除自己的 chrome 条目")
     XCTAssertFalse(detail.contains("private var detailNavBar"),
                    "详情页不应再自绘返回导航栏，避免与 shell 顶栏重复")
 
@@ -330,6 +438,53 @@ final class GlobalLayoutTests: XCTestCase {
                   "搜索模式切换需使用胶囊样式")
   }
 
+  func testArtistSearchReusesSongListLayoutAndDetail() {
+    let search = source("LxMusic/Features/Search/SearchView.swift")
+    let results = (search.components(separatedBy: "private var artistResults").last ?? "")
+      .components(separatedBy: "private var songListResults").first ?? ""
+    XCTAssertTrue(results.contains("GridItem(.adaptive(minimum: 150, maximum: 240), spacing: 10, alignment: .top)"),
+                  "艺人结果需复用歌单搜索网格参数")
+    XCTAssertTrue(results.contains("spacing: 12"), "艺人结果需复用歌单行间距")
+    XCTAssertTrue(results.contains("CoverArt(url: artist.img, seed: artist.id, radius: 4)"),
+                  "艺人卡片需使用与歌单一致的方形封面圆角")
+    XCTAssertFalse(results.contains(".frame(width: 96, height: 128)"),
+                   "艺人卡片不应保留固定竖图尺寸")
+    XCTAssertTrue(results.contains(".frame(maxWidth: .infinity, alignment: .leading)"),
+                  "艺人名称需像歌单一样按列宽铺满")
+    XCTAssertTrue(results.contains("sourceName(artist.source)"),
+                  "艺人卡片需显示音源角标")
+    XCTAssertTrue(results.contains("ArtistDetailView("),
+                  "艺人卡片需进入艺人详情")
+    XCTAssertTrue(results.contains("await viewModel.retryArtistSearch()"),
+                  "艺人搜索错误页脚需重新发起整次搜索")
+    XCTAssertTrue(results.contains("ForEach(Array(viewModel.artists.enumerated()), id: \\.offset)"),
+                  "跨源艺人 ID 冲突时 ForEach 不应复用错乱")
+    XCTAssertFalse(results.contains("Button("),
+                   "艺人卡片不应显示按钮")
+
+    let detail = (search.components(separatedBy: "struct ArtistDetailView").last ?? "")
+      .components(separatedBy: "struct ArtistDescriptionSheet").first ?? ""
+    XCTAssertTrue(detail.contains("private var artistTabs"), "详情 tabs 需独立实现")
+    XCTAssertFalse(detail.contains(".pickerStyle(.segmented)"), "详情 tabs 不应使用系统分段控件")
+    XCTAssertTrue(detail.contains(".frame(maxWidth: .infinity, minHeight: 40, maxHeight: 40)"),
+                  "详情 tabs 需固定高度，不能被内容撑高")
+    XCTAssertTrue(detail.contains("Rectangle()"), "详情 tabs 需使用线条样式")
+    XCTAssertFalse(detail.contains(".layoutPriority(1)"), "艺人简介不应抢占剩余高度")
+    XCTAssertTrue(detail.contains("OnlineListView("), "歌曲分段需复用在线列表")
+    XCTAssertTrue(detail.contains("SongListDetailView("), "专辑点击需复用歌单详情")
+    XCTAssertTrue(detail.contains("ArtistAlbumSongListService("),
+                  "专辑详情需通过艺人接口取歌曲，不能把专辑 ID 当歌单 ID")
+    XCTAssertTrue(detail.contains("viewModel.detailLoadFailed"))
+    XCTAssertTrue(detail.contains("status: viewModel.songStatus"))
+    XCTAssertTrue(detail.contains("errorView:"), "歌曲分段错误页脚需使用无按钮重试文本")
+    XCTAssertTrue(detail.contains("switch viewModel.albumStatus"))
+    XCTAssertFalse((detail.components(separatedBy: "private var playAllButton").first ?? "").contains("Button("),
+                   "艺人详情页除播放全部外不应放按钮")
+
+    let list = source("LxMusic/Features/Components/OnlineListView.swift")
+    XCTAssertTrue(list.contains("if let errorView"), "自定义错误视图需优先于按钮")
+  }
+
 
   func testOnlineSongRowUsesNonExclusiveGestures() {
     let row = source("LxMusic/Features/Components/OnlineSongRow.swift")
@@ -355,14 +510,8 @@ final class GlobalLayoutTests: XCTestCase {
                   "OnlineListView 应把 OnlineSong 转为 MusicInfo 传给 LibrarySongRow")
     XCTAssertFalse(list.contains("style: .online"),
                    "OnlineListView 不应再使用在线双轨样式")
-    XCTAssertFalse(list.contains("MultiSelectModel"),
-                   "OnlineListView 不应再保留多选模型")
-    XCTAssertFalse(list.contains("MultipleModeBar"),
-                   "OnlineListView 不应再显示多选底栏")
-    XCTAssertFalse(list.contains("SongMenuSheet"),
-                   "OnlineListView 不应再弹出外抛菜单")
-    XCTAssertFalse(list.contains("isMultiSelect"),
-                   "OnlineListView 不应再暴露多选参数")
+    XCTAssertNil(list.range(of: #"\bisMultiSelect\b"#, options: .regularExpression),
+                 "OnlineListView 不应再暴露多选参数")
     XCTAssertTrue(list.contains("library.isLoved(info)"),
                   "OnlineListView 应读取收藏状态")
     XCTAssertTrue(list.contains("library.toggleLove(info)"),
@@ -373,20 +522,34 @@ final class GlobalLayoutTests: XCTestCase {
                   "OnlineListView 应接线下一首播放")
   }
 
-  func testLibrarySongRowUsesVerticalDots() {
-    let row = source("LxMusic/Features/Library/LibrarySongRow.swift")
+  func testOnlineListRowsKeepScrollViewScrollable() {
+    let list = source("LxMusic/Features/Components/OnlineListView.swift")
 
-    XCTAssertTrue(row.contains("Text(\"⋮\")"),
-                  "右侧三点应为竖向文字字形")
-    XCTAssertTrue(row.contains(".font(.system(size: 16))"),
-                  "竖向三点字号需保持与在线行一致")
-    XCTAssertTrue(row.contains("c-350"),
-                  "竖向三点颜色需保持与在线行一致")
-    XCTAssertTrue(row.contains(".padding(.horizontal, 16)"),
-                  "竖向三点左右 padding 需保持与在线行一致")
-    XCTAssertFalse(row.contains("Image(systemName: \"ellipsis\")"),
-                   "不应再使用横向 ellipsis")
+    XCTAssertFalse(list.contains(".simultaneousGesture("),
+                   "行上的 simultaneousGesture 会阻塞父 ScrollView 滚动")
+    XCTAssertTrue(list.contains(".onLongPressGesture(minimumDuration: 0.35)"),
+                  "长按多选需改用不阻塞滚动的 onLongPressGesture")
   }
+
+  func testLibrarySongRowUsesTrailingDotsMenu() {
+    let row = source("LxMusic/Features/Library/LibrarySongRow.swift")
+    let body = row.components(separatedBy: "var body: some View").last ?? ""
+    let menuSegments = body.components(separatedBy: "Menu {")
+
+    XCTAssertTrue(row.contains("private var verticalDots"),
+                   "行尾需恢复竖向三点按钮")
+    XCTAssertFalse(row.contains("Image(systemName: \"play.fill\")"),
+                   "左侧内容应直接点击播放，不再显示行尾播放图标")
+    XCTAssertTrue(body.contains("Button(action: onPlay) {"),
+                   "点击左侧内容应立即播放")
+    XCTAssertFalse((menuSegments.first ?? "").contains("verticalDots"),
+                   "竖向三点按钮不应包住整行内容")
+    XCTAssertTrue((menuSegments.last ?? "").contains("verticalDots"),
+                   "菜单应挂在行尾竖向三点按钮上")
+    XCTAssertTrue(row.contains("Menu {"),
+                   "行尾三点需弹出菜单")
+  }
+
 
   func testLibrarySongRowHasHorizontalInset() {
     let row = source("LxMusic/Features/Library/LibrarySongRow.swift")
@@ -514,7 +677,7 @@ final class GlobalLayoutTests: XCTestCase {
     XCTAssertTrue(detail.contains("TextField(i18n.t(\"nav_search\")"))
     XCTAssertTrue(detail.contains("BoardDetailViewModel("))
     XCTAssertTrue(detail.contains("OnlineListView("))
-    XCTAssertTrue(detail.contains("detailChrome.onBack = { dismiss() }"))
+    XCTAssertTrue(detail.contains("detailChrome.push(title: board.name, onBack: { dismiss() })"))
   }
 
   func testBoardDetailPutsSearchBelowCompactCoverHeader() {
@@ -584,7 +747,7 @@ final class GlobalLayoutTests: XCTestCase {
     XCTAssertTrue(detail.contains("ListMusicSearchOverlay.filter"))
     XCTAssertTrue(detail.contains("OnlineListView("))
     XCTAssertTrue(detail.contains("playback.play(queue:"))
-    XCTAssertTrue(detail.contains("detailChrome.onBack = { dismiss() }"))
+    XCTAssertTrue(detail.contains("detailChrome.push(title: title, onBack: { dismiss() })"))
     XCTAssertTrue(detail.contains("listID: id == Self.recentID ? nil : id"),
                   "最近播放不应暴露无效的移除歌曲操作")
   }
@@ -699,5 +862,221 @@ final class GlobalLayoutTests: XCTestCase {
                   "移动模式需批量提交到已选歌单")
     XCTAssertTrue(sheet.contains("locationType: settings.string(\"list.addMusicLocationType\")"),
                   "临时队列移动需遵循添加位置设置")
+  }
+
+  func testOnlineListUsesMobileStyleMultiSelectAndBatchMenu() {
+    let list = source("LxMusic/Features/Components/OnlineListView.swift")
+    XCTAssertTrue(list.contains("@State private var multiSelect = MultiSelectModel()"),
+                  "歌曲列表需保存多选状态")
+    XCTAssertTrue(list.contains("LongPressGesture(minimumDuration: 0.35)"),
+                  "长按需进入多选模式")
+    XCTAssertTrue(list.contains("multiSelect.tap(index)"),
+                  "多选时点击需切换或区间选择")
+    XCTAssertTrue(list.contains("MultipleModeBar("),
+                  "多选时需显示单选/区间/全选/取消底栏")
+    XCTAssertTrue(list.contains("onMore: openBatchMenu"),
+                  "多选底栏需提供批量菜单入口")
+    XCTAssertTrue(list.contains("SongMenuSheet("),
+                  "批量动作需复用歌曲菜单")
+    XCTAssertTrue(list.contains("selectedSongs: selectedSongs"),
+                  "批量菜单需拿到已选歌曲")
+    XCTAssertTrue(list.contains("isSelected:"),
+                   "已选歌曲需高亮")
+  }
+
+  func testOnlineListSelectionUsesStableSongKeys() {
+    let list = source("LxMusic/Features/Components/OnlineListView.swift")
+
+    XCTAssertTrue(list.contains("@State private var selectedSongKeys: Set<OnlineSongSelectionKey> = []"),
+                   "已选歌曲需按稳定 key 保存")
+    XCTAssertTrue(list.contains("@State private var anchorSongKey: OnlineSongSelectionKey?"),
+                   "区间选择锚点需按稳定 key 保存")
+    XCTAssertTrue(list.contains("private var songKeys: [OnlineSongSelectionKey] {"),
+                   "列表需提供与 songs 一一对应的稳定 key")
+    XCTAssertTrue(list.contains("onlineSongSelectionKeys(songs)"),
+                   "稳定 key 需区分列表中的重复歌曲")
+    XCTAssertTrue(list.contains("multiSelectIndices(of: selectedSongKeys, in: songKeys)"),
+                   "多选模型需接收稳定 key 映射出的下标")
+    XCTAssertTrue(list.contains("multiSelectValues(at: model.selected, in: songKeys)"),
+                   "稳定 key 需映射回多选模型下标")
+    XCTAssertFalse(list.contains("multiSelect.selected.contains(index)"),
+                   "高亮不应直接读取会漂移的下标集合")
+    XCTAssertFalse(list.contains("multiSelect.selected.sorted()"),
+                   "批量菜单不应直接排序会漂移的下标集合")
+  }
+
+  func testOnlineListBatchCompletionClearsStableSelection() {
+    let list = source("LxMusic/Features/Components/OnlineListView.swift")
+    let sheetClosure = (list.components(separatedBy: "SongMenuSheet(").last ?? "")
+      .components(separatedBy: "private func").first ?? ""
+
+    XCTAssertTrue(list.contains("onExit: exitMultiSelect"),
+                  "退出多选需清空稳定 key 状态")
+    XCTAssertTrue(sheetClosure.contains("exitMultiSelect()"),
+                  "批量动作完成后需清空稳定 key 状态")
+    XCTAssertFalse(sheetClosure.contains("multiSelect.reset()"),
+                   "批量动作完成后不能只重置旧下标状态")
+  }
+
+  func testOnlineListClearsMultiSelectWhenListChanges() {
+    let list = source("LxMusic/Features/Components/OnlineListView.swift")
+    let songsChange = (list.components(separatedBy: ".onChange(of: songs) { _ in").last ?? "")
+      .components(separatedBy: "private func songRow").first ?? ""
+
+    XCTAssertTrue(list.contains(".onChange(of: listID) { _ in exitMultiSelect() }"),
+                  "切换列表时需清空稳定 key 状态")
+    XCTAssertTrue(list.contains(".onChange(of: songs) { _ in"),
+                  "歌曲数据变化时需检查稳定 key 是否仍指向同一首歌")
+    XCTAssertTrue(songsChange.contains("selectedSongSnapshot"),
+                  "需保存已选歌曲快照以检测稳定 key 错位")
+    XCTAssertTrue(songsChange.contains("exitMultiSelect()"),
+                  "已选歌曲被重排或替换时需清空稳定 key 状态")
+  }
+
+  func testOnlineListLongPressGuardPreventsAccidentalPlay() {
+    let list = source("LxMusic/Features/Components/OnlineListView.swift")
+
+    XCTAssertTrue(list.contains("onLongPressGesture(minimumDuration: 0.35)"),
+                  "歌曲行需提供长按入口")
+    XCTAssertTrue(list.contains("enterMultiSelect(key: key)"),
+                  "长按需进入多选")
+    XCTAssertTrue(list.contains("guard isMultiSelectActive else"),
+                  "多选激活时点击需走选择逻辑而非播放")
+    XCTAssertTrue(list.contains("play(index)"),
+                  "非多选状态点击仍需播放")
+  }
+
+  func testAddToPlaylistSheetIncludesPlayQueueTarget() {
+
+    let sheet = source("LxMusic/Features/Components/SongMenuSheet.swift")
+    XCTAssertTrue(sheet.contains("PlaylistTarget(id: UserLibraryStore.tempID"),
+                  "添加到页面需包含播放队列目标")
+    XCTAssertTrue(sheet.contains("播放队列"), "播放队列目标需有中文标题")
+    XCTAssertTrue(sheet.contains("appendToQueue:"), "提交时需追加到播放队列")
+    XCTAssertFalse(sheet.contains("onPlayQueue"),
+                  "添加到页面不应保留独立的多选目标逻辑")
+  }
+
+  func testLibrarySongRowLeftTapPlaysWithoutOpeningMenu() {
+    let row = source("LxMusic/Features/Library/LibrarySongRow.swift")
+    let body = row.components(separatedBy: "var body: some View").last ?? ""
+
+    XCTAssertTrue(body.contains("Button(action: onPlay) {"),
+                   "左侧内容需直接播放")
+    XCTAssertFalse(body.contains("Menu {\n        HStack(spacing: 12) {"),
+                   "左侧内容不应再包在整行 Menu 中")
+    XCTAssertTrue(row.contains("Button(action: onPlay)"), "播放动作需保持接线")
+  }
+
+
+  func testNowPlayingViewOpensSoundEffectSheet() {
+    let view = source("LxMusic/Features/Player/NowPlayingView.swift")
+    XCTAssertTrue(view.contains("@State private var showSoundEffect = false"),
+                  "播放页需保存音效弹窗状态")
+    XCTAssertTrue(view.contains("moreButton(icon: \"waveform.path.ecg\""),
+                  "播放页底部需提供音效入口")
+    XCTAssertTrue(view.contains("SoundEffectSheet("),
+                  "音效入口需打开完整设置页")
+  }
+
+  func testArtistDetailHeaderUsesShellTitleAndTwoColumnInfo() {
+    let detail = source("LxMusic/Features/Search/SearchView.swift")
+      .components(separatedBy: "struct ArtistDetailView").last ?? ""
+    let header = (detail.components(separatedBy: "private var artistHeader").last ?? "")
+      .components(separatedBy: "private var content").first ?? ""
+
+    XCTAssertFalse(header.contains("Text(displayName)"), "艺人名字已由 shell 标题显示，封面旁不应重复")
+    XCTAssertTrue(header.contains("LazyVGrid(") && header.contains("columns: [GridItem(.flexible()), GridItem(.flexible())]"),
+                  "较短的基本信息需按两列排列")
+    XCTAssertTrue(header.contains("ForEach(Array(viewModel.detail.infos.enumerated()), id: \\.offset)"),
+                  "基本信息仍需逐项展示")
+  }
+
+  func testArtistDescriptionIsCappedAndExpandable() {
+    let detail = source("LxMusic/Features/Search/SearchView.swift")
+      .components(separatedBy: "struct ArtistDetailView").last ?? ""
+
+    XCTAssertTrue(detail.contains(".lineLimit(3)"), "艺人简介最多显示三行")
+    XCTAssertTrue(detail.contains(".sheet(isPresented: $showDescription)"), "点击简介需弹出完整信息")
+    XCTAssertFalse(detail.contains(".fixedSize(horizontal: false, vertical: true)"),
+                   "简介不应无限制撑高 header")
+    XCTAssertTrue(detail.contains("struct ArtistDescriptionSheet: View"), "完整简介需独立弹层视图")
+  }
+
+  func testArtistHeaderUsesSquareCoverAndBottomAlignedDescription() {
+    let detail = source("LxMusic/Features/Search/SearchView.swift")
+      .components(separatedBy: "struct ArtistDetailView").last ?? ""
+    let header = (detail.components(separatedBy: "private var artistHeader").last ?? "")
+      .components(separatedBy: "private var content").first ?? ""
+
+    XCTAssertTrue(header.contains(".frame(width: 96, height: 96)"), "艺人封面需为正方形")
+    XCTAssertTrue(header.contains(".frame(maxWidth: .infinity, minHeight: 96, maxHeight: 96, alignment: .leading)"),
+                  "简介信息列需与封面等高")
+    XCTAssertTrue(header.contains("Spacer(minLength: 0)"), "简介需贴住信息列底部")
+    XCTAssertTrue(header.contains(".lineLimit(3)"), "简介仍需限制为三行")
+    XCTAssertTrue(header.contains(".padding(.horizontal, 10)"), "艺人信息区左右边距需保留")
+    XCTAssertTrue(header.contains(".padding(.vertical, 10)"), "艺人信息区上下边距需一致")
+  }
+
+  func testArtistTabsPinSelectionUnderlineToBottom() {
+    let detail = source("LxMusic/Features/Search/SearchView.swift")
+      .components(separatedBy: "struct ArtistDetailView").last ?? ""
+    let tabs = (detail.components(separatedBy: "private var artistTabs").last ?? "")
+      .components(separatedBy: "private func artistTab").first ?? ""
+
+    XCTAssertTrue(tabs.contains(".frame(height: 41)"), "tabs 容器需固定为 40pt 内容加 1pt 分隔线")
+    XCTAssertTrue(tabs.contains(".overlay(alignment: .bottom)"), "选中下划线需固定在 tabs 容器底部")
+    XCTAssertTrue(tabs.contains("selectionUnderline"), "选中下划线需独立实现")
+    XCTAssertTrue(tabs.contains("artistTab(.songs") && tabs.contains("artistTab(.albums"), "两个 tab 需等宽并列")
+  }
+
+  func testArtistSongsTabHasPlayAllButton() {
+    let detail = source("LxMusic/Features/Search/SearchView.swift")
+      .components(separatedBy: "struct ArtistDetailView").last ?? ""
+    let songsTab = (detail.components(separatedBy: "case .songs:").last ?? "")
+      .components(separatedBy: "case .albums:").first ?? ""
+    let playAll = (detail.components(separatedBy: "private var playAllButton").last ?? "")
+      .components(separatedBy: "private var displayName").first ?? ""
+
+    XCTAssertTrue(songsTab.contains("playAllButton"), "歌曲 Tab 顶部需显示播放全部")
+    XCTAssertTrue(playAll.contains("queue: viewModel.songs.map(MusicInfo.init(onlineSong:))"),
+                  "播放全部需使用当前艺人已加载歌曲队列")
+    XCTAssertTrue(playAll.contains("startingAt: 0"), "播放全部需从第一首开始")
+    XCTAssertTrue(playAll.contains(".disabled(viewModel.songs.isEmpty)"), "无歌曲时播放全部需禁用")
+  }
+
+  func testDetailChromeStackPreservesChildBackButton() {
+    let chrome = DetailChromeState()
+    let parent = chrome.push(title: "艺人", onBack: {})
+    let child = chrome.push(title: "专辑", onBack: {})
+
+    XCTAssertEqual(chrome.title, "专辑")
+    XCTAssertNotNil(chrome.onBack)
+
+    chrome.remove(id: parent)
+    XCTAssertEqual(chrome.title, "专辑")
+    XCTAssertNotNil(chrome.onBack, "父页消失后不能清掉子页返回按钮")
+
+    chrome.remove(id: child)
+    XCTAssertNil(chrome.title)
+    XCTAssertNil(chrome.onBack)
+  }
+
+  func testSoundEffectSheetUsesFixedHeaderOutsideScrollView() {
+    let sheet = source("LxMusic/Features/Settings/PlayerSettingsGroup.swift")
+      .components(separatedBy: "struct SoundEffectSheet").last ?? ""
+    let body = sheet.components(separatedBy: "var body: some View").last ?? ""
+      .components(separatedBy: "@EnvironmentObject private var i18n").first ?? ""
+
+    XCTAssertFalse(body.contains("NavigationView"), "音效页不能用透明系统导航栏，滚动时会遮盖标题")
+    XCTAssertTrue(body.contains("private var header"), "音效页需自绘固定标题栏")
+    let headerRange = body.range(of: "header")
+    let scrollRange = body.range(of: "ScrollView")
+    XCTAssertNotNil(headerRange)
+    XCTAssertNotNil(scrollRange)
+    if let headerRange, let scrollRange {
+      XCTAssertLessThan(headerRange.lowerBound, scrollRange.lowerBound,
+                        "固定标题栏需位于滚动内容之前，不随内容滚动")
+    }
   }
 }

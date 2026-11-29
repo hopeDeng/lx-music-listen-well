@@ -69,6 +69,85 @@ final class ScriptStoreTests: XCTestCase {
     XCTAssertEqual(reloaded.scripts.map(\.name), ["C", "A", "B"])
   }
 
+  func testSourceReorderDestinationUsesUserScriptsOnly() throws {
+    let bundled = ScriptMeta(
+      id: ScriptSourceManager.bundledScriptID, name: "内置", description: "", version: "",
+      author: "", homepage: "", fileName: "bundled-default.js"
+    )
+    let a = ScriptMeta(
+      id: "a", name: "A", description: "", version: "",
+      author: "", homepage: "", fileName: "a.js"
+    )
+    let b = ScriptMeta(
+      id: "b", name: "B", description: "", version: "",
+      author: "", homepage: "", fileName: "b.js"
+    )
+    let c = ScriptMeta(
+      id: "c", name: "C", description: "", version: "",
+      author: "", homepage: "", fileName: "c.js"
+    )
+    let scripts = [bundled, a, b, c]
+    let centers = ["a": 100.0, "b": 150.0, "c": 200.0]
+
+    XCTAssertEqual(
+      SourceReorder.destinationIndex(in: scripts, draggingID: "a", centers: centers, y: 120),
+      2
+    )
+    XCTAssertEqual(
+      SourceReorder.destinationIndex(in: scripts, draggingID: "a", centers: centers, y: 175),
+      3
+    )
+    XCTAssertEqual(
+      SourceReorder.destinationIndex(in: scripts, draggingID: "a", centers: centers, y: 250),
+      4
+    )
+    XCTAssertEqual(
+      SourceReorder.destinationIndex(in: scripts, draggingID: "c", centers: centers, y: 125),
+      2
+    )
+    XCTAssertNil(
+      SourceReorder.destinationIndex(
+        in: [bundled, a], draggingID: "a", centers: centers, y: 250
+      )
+    )
+  }
+
+  func testSourceReorderCanReorderRejectsBundledAndSingleUserScript() throws {
+    let bundled = ScriptMeta(
+      id: ScriptSourceManager.bundledScriptID, name: "内置", description: "", version: "",
+      author: "", homepage: "", fileName: "bundled-default.js"
+    )
+    let a = ScriptMeta(
+      id: "a", name: "A", description: "", version: "",
+      author: "", homepage: "", fileName: "a.js"
+    )
+    let b = ScriptMeta(
+      id: "b", name: "B", description: "", version: "",
+      author: "", homepage: "", fileName: "b.js"
+    )
+
+    XCTAssertFalse(SourceReorder.canReorder(in: [bundled, a], draggingID: "a"))
+    XCTAssertFalse(SourceReorder.canReorder(in: [bundled, a, b], draggingID: ScriptSourceManager.bundledScriptID))
+    XCTAssertTrue(SourceReorder.canReorder(in: [bundled, a, b], draggingID: "a"))
+  }
+
+  func testSourceReorderReorderedIDsDetectsNoMove() throws {
+    let ids = ["bundled-default", "a", "b", "c"]
+
+    XCTAssertEqual(
+      SourceReorder.reorderedIDs(ids, from: 1, to: 2),
+      ids
+    )
+    XCTAssertEqual(
+      SourceReorder.reorderedIDs(ids, from: 2, to: 1),
+      ["bundled-default", "b", "a", "c"]
+    )
+    XCTAssertEqual(
+      SourceReorder.reorderedIDs(ids, from: 1, to: 4),
+      ["bundled-default", "b", "c", "a"]
+    )
+  }
+
   func testRemoveDeletesScriptFile() throws {
     let fixture = try makeImportedStore(["A", "B"])
     let removed = fixture.metas[0]

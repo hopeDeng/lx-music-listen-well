@@ -33,15 +33,17 @@ final class CryptoOnlineTests: XCTestCase {
                   "同步脚本需包含新接口替换结果")
   }
 
-  func testNetEaseLinuxAPIUsesPKCS7PaddingForPlaylistDetail() {
+  func testNetEaseWeAPIPlaylistDetailUsesPKCS7Padding() {
     let bundled = fileSource("LxMusic/Resources/music-sdk.js")
     let vendor = fileSource("Vendor/music-sdk/src/utils/musicSdk/wy/utils/crypto.js")
     let sync = fileSource("Tools/music-sdk/sync.sh")
 
-    XCTAssertFalse(bundled.contains("AES_MODE.ECB_128_NoPadding, linuxapiKey"),
-                   "内置 music-sdk 的 linuxapi 不应使用 NoPadding")
-    XCTAssertTrue(bundled.contains("AES_MODE.ECB_128_PKCS7Padding, linuxapiKey"),
-                  "内置 music-sdk 的 linuxapi 应使用 PKCS7")
+    XCTAssertFalse(bundled.contains("AES_MODE.ECB_128_PKCS7Padding, linuxapiKey"),
+                   "内置 music-sdk 不应再保留 linuxapi PKCS7 路径")
+    XCTAssertTrue(bundled.contains("AES_MODE.CBC_128_PKCS7Padding, presetKey, iv"),
+                  "内置 music-sdk 的 weapi 应使用 CBC PKCS7")
+    XCTAssertTrue(bundled.contains("AES_MODE.ECB_128_PKCS7Padding, eapiKey"),
+                  "内置 music-sdk 的 eapi 应使用 ECB PKCS7")
     XCTAssertFalse(vendor.contains("AES_MODE.ECB_128_NoPadding, linuxapiKey"),
                    "同步源码的 linuxapi 不应使用 NoPadding")
     XCTAssertTrue(vendor.contains("AES_MODE.ECB_128_PKCS7Padding, linuxapiKey"),

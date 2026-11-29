@@ -18,6 +18,8 @@ final class NowPlayingController {
   private var artwork: MPMediaItemArtwork?
   private var artworkURL: String?
   private var artworkTask: Task<Void, Never>?
+  private var elapsed: Double = 0
+  private var playbackRate: Double = 0
 
   init(defaults: UserDefaults = .standard) {
     self.defaults = defaults
@@ -33,6 +35,11 @@ final class NowPlayingController {
     artworkTask?.cancel()
     refresh(elapsed: 0)
     loadArtworkIfNeeded()
+  }
+
+  func updatePlaybackState(_ isPlaying: Bool, rate: Double = 1) {
+    playbackRate = isPlaying ? rate : 0
+    refresh(elapsed: elapsed)
   }
 
   func updateArtworkURL(_ url: String?) {
@@ -54,10 +61,11 @@ final class NowPlayingController {
   }
 
   private func refresh(elapsed: Double) {
+    self.elapsed = elapsed
     var info: [String: Any] = [
       MPMediaItemPropertyTitle: title,
       MPMediaItemPropertyArtist: artist,
-      MPNowPlayingInfoPropertyPlaybackRate: 1.0,
+      MPNowPlayingInfoPropertyPlaybackRate: playbackRate,
     ]
     if duration > 0 {
       info[MPMediaItemPropertyPlaybackDuration] = duration

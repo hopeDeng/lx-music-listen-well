@@ -8,6 +8,7 @@ struct LibrarySongRow: View {
   var isLoading = false
   var isLoved = false
   var showSource = true
+  var isSelected = false
   var onPlay: () -> Void = {}
   var onPlayNext: () -> Void = {}
   var onToggleLove: () -> Void = {}
@@ -176,6 +177,7 @@ struct LibrarySongRow: View {
     }
     .padding(.horizontal, 10)
     .padding(.vertical, 7)
+    .background(isSelected ? themeManager.color("c-primary-background-active") : Color.clear)
     .sheet(isPresented: $showAddToPlaylist) {
       AddToPlaylistSheet(songs: [onlineSong])
     }

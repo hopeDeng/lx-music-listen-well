@@ -137,4 +137,62 @@ final class OnlineModelsTests: XCTestCase {
     XCTAssertEqual(board.name, "飙升榜")
     XCTAssertEqual(board.bangid, "16")
   }
+
+  func testOnlineArtistParsesFieldsAndInfos() {
+    let raw: [String: JSONValue] = [
+      "id": .string("tx-artist"),
+      "name": .string("周杰伦"),
+      "img": .string("https://img.test/artist.jpg"),
+      "desc": .string("华语歌手"),
+      "source": .string("tx"),
+      "infos": .array([
+        .object(["label": .string("地区"), "value": .string("中国台湾")]),
+        .object(["label": .string("空"), "value": .null]),
+      ]),
+    ]
+    let artist = OnlineArtist(raw: raw, fallbackSource: "kw")
+    XCTAssertEqual(artist.id, "tx-artist")
+    XCTAssertEqual(artist.name, "周杰伦")
+    XCTAssertEqual(artist.img, "https://img.test/artist.jpg")
+    XCTAssertEqual(artist.desc, "华语歌手")
+    XCTAssertEqual(artist.source, "tx")
+    XCTAssertEqual(artist.infos.map(\.label), ["地区"])
+    XCTAssertEqual(artist.infos.first?.value, "中国台湾")
+    XCTAssertEqual(artist.legacyObject["id"] as? String, "tx-artist")
+    XCTAssertEqual(artist.legacyObject["name"] as? String, "周杰伦")
+  }
+
+  func testOnlineArtistDetailFallsBackFromSearchItem() {
+    let raw: [String: JSONValue] = [
+      "name": .string("薛之谦"),
+      "img": .string("https://img.test/artist.jpg"),
+    ]
+    let detail = OnlineArtistDetail(raw: raw, fallbackSource: "kg", fallback: OnlineArtist(
+      id: "kg-1",
+      name: "薛之谦",
+      img: nil,
+      desc: nil,
+      infos: [],
+      source: "kg",
+      raw: [:]
+    ))
+    XCTAssertEqual(detail.id, "kg-1")
+    XCTAssertEqual(detail.name, "薛之谦")
+    XCTAssertEqual(detail.img, "https://img.test/artist.jpg")
+    XCTAssertEqual(detail.source, "kg")
+  }
+
+  func testOnlineArtistDetailUsesDescriptionOnlyOnce() {
+    let raw: [String: JSONValue] = [
+      "name": .string("周杰伦"),
+      "desc": .string("华语流行音乐歌手"),
+      "infos": .array([
+        .object(["label": .string("简介"), "value": .string("华语流行音乐歌手")]),
+        .object(["label": .string("地区"), "value": .string("中国台湾")]),
+      ]),
+    ]
+    let detail = OnlineArtistDetail(raw: raw, fallbackSource: "wy")
+    XCTAssertEqual(detail.desc, "华语流行音乐歌手")
+    XCTAssertEqual(detail.infos.map(\.label), ["地区"])
+  }
 }

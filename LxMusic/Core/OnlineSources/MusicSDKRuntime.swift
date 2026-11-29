@@ -38,10 +38,14 @@ final class MusicSDKRuntime {
   private let context: JSContext
   private let http: HTTPRequesting
   private let timeout: TimeInterval
+  private let jsQueue = DispatchQueue(label: "lx.music-sdk.js")
   private let lock = NSLock()
   private var continuations: [Int: CheckedContinuation<String, Error>] = [:]
   private var timeoutTasks: [Int: Task<Void, Never>] = [:]
   private var httpCancels: [Int: () -> Void] = [:]
+  private var callHTTPIDs: [Int: Set<Int>] = [:]
+  private var httpCalls: [Int: Int] = [:]
+  private var activeCallID: Int?
   private var nextCallID = 1
 
   convenience init(http: HTTPRequesting = HTTPClient(), timeout: TimeInterval = 25) throws {
@@ -55,7 +59,7 @@ final class MusicSDKRuntime {
   init(script: String, http: HTTPRequesting = HTTPClient(), timeout: TimeInterval = 25) throws {
     self.http = http
     self.timeout = timeout
-    guard let context = JSContext() else {
+    guard let context = jsQueue.sync(execute: { JSContext() }) else {
       throw MusicSDKRuntimeError.contextUnavailable
     }
     self.context = context
@@ -74,18 +78,24 @@ final class MusicSDKRuntime {
       self?.finishCall(id: id, json: json)
     }
 
-    context.setObject(crypto, forKeyedSubscript: "__lx_msdk_crypto__" as NSString)
-    context.setObject(startHTTP, forKeyedSubscript: "__lx_msdk_http__" as NSString)
-    context.setObject(cancelHTTP, forKeyedSubscript: "__lx_msdk_http_cancel__" as NSString)
-    context.setObject(done, forKeyedSubscript: "__lx_msdk_call_done__" as NSString)
+    let setupError: MusicSDKRuntimeError? = jsQueue.sync {
+      context.setObject(crypto, forKeyedSubscript: "__lx_msdk_crypto__" as NSString)
+      context.setObject(startHTTP, forKeyedSubscript: "__lx_msdk_http__" as NSString)
+      context.setObject(cancelHTTP, forKeyedSubscript: "__lx_msdk_http_cancel__" as NSString)
+      context.setObject(done, forKeyedSubscript: "__lx_msdk_call_done__" as NSString)
 
-    context.exception = nil
-    context.evaluateScript(script)
-    if let exception = context.exception {
-      throw MusicSDKRuntimeError.javascript(exception.toString() ?? "unknown")
+      context.exception = nil
+      context.evaluateScript(script)
+      if let exception = context.exception {
+        return .javascript(exception.toString() ?? "unknown")
+      }
+      guard context.objectForKeyedSubscript("__lx_msdk_call__")?.isUndefined == false else {
+        return .scriptMissing
+      }
+      return nil
     }
-    guard context.objectForKeyedSubscript("__lx_msdk_call__")?.isUndefined == false else {
-      throw MusicSDKRuntimeError.scriptMissing
+    if let setupError {
+      throw setupError
     }
   }
 
@@ -114,19 +124,24 @@ final class MusicSDKRuntime {
       }
       locked { timeoutTasks[id] = task }
 
-      guard let function = context.objectForKeyedSubscript("__lx_msdk_call__"),
-            !function.isUndefined else {
-        finishCall(id: id, error: MusicSDKRuntimeError.scriptMissing)
-        return
-      }
+      jsQueue.async { [weak self] in
+        guard let self else { return }
+        self.activeCallID = id
+        defer { self.activeCallID = nil }
+        guard let function = self.context.objectForKeyedSubscript("__lx_msdk_call__"),
+              !function.isUndefined else {
+          self.finishCall(id: id, error: MusicSDKRuntimeError.scriptMissing)
+          return
+        }
 
-      context.exception = nil
-      function.call(withArguments: [String(id), source, module, method, argsJSON])
-      if let exception = context.exception {
-        finishCall(
-          id: id,
-          error: MusicSDKRuntimeError.javascript(exception.toString() ?? "unknown")
-        )
+        self.context.exception = nil
+        function.call(withArguments: [String(id), source, module, method, argsJSON])
+        if let exception = self.context.exception {
+          self.finishCall(
+            id: id,
+            error: MusicSDKRuntimeError.javascript(exception.toString() ?? "unknown")
+          )
+        }
       }
     }
   }
@@ -197,8 +212,8 @@ final class MusicSDKRuntime {
     if let timeout = payload["timeout"] { options["timeout"] = timeout }
 
     let cancel = http.request(url: url, options: options) { [weak self] result in
-      DispatchQueue.main.async {
-        guard let self else { return }
+      guard let self else { return }
+      self.jsQueue.async {
         switch result {
         case .success(let response):
           self.deliverHTTP(id: id, payload: [
@@ -211,16 +226,32 @@ final class MusicSDKRuntime {
         }
       }
     }
-    locked { httpCancels[id] = cancel }
+    locked {
+      httpCancels[id] = cancel
+      if let callID = activeCallID {
+        callHTTPIDs[callID, default: []].insert(id)
+        httpCalls[id] = callID
+      }
+    }
   }
 
   private func cancelHTTP(id: Int) {
-    let cancel = locked { httpCancels.removeValue(forKey: id) }
+    let cancel = locked {
+      if let callID = httpCalls.removeValue(forKey: id) {
+        callHTTPIDs[callID]?.remove(id)
+      }
+      return httpCancels.removeValue(forKey: id)
+    }
     cancel?()
   }
 
   private func deliverHTTP(id: Int, payload: [String: Any]) {
-    locked { _ = httpCancels.removeValue(forKey: id) }
+    locked {
+      if let callID = httpCalls.removeValue(forKey: id) {
+        callHTTPIDs[callID]?.remove(id)
+      }
+      _ = httpCancels.removeValue(forKey: id)
+    }
     let json = (try? JSONSerialization.data(withJSONObject: payload))
       .flatMap { String(data: $0, encoding: .utf8) }
       ?? "{\"error\":\"encode failed\"}"
@@ -229,19 +260,38 @@ final class MusicSDKRuntime {
   }
 
   private func finishCall(id: Int, json: String) {
-    let pair = locked {
-      (continuations.removeValue(forKey: id), timeoutTasks.removeValue(forKey: id))
-    }
-    pair.1?.cancel()
-    pair.0?.resume(returning: json)
+    let cleanup = cleanupCall(id: id)
+    cleanup.cancels.forEach { $0() }
+    cleanup.timeoutTask?.cancel()
+    cleanup.continuation?.resume(returning: json)
   }
 
   private func finishCall(id: Int, error: Error) {
-    let pair = locked {
-      (continuations.removeValue(forKey: id), timeoutTasks.removeValue(forKey: id))
+    let cleanup = cleanupCall(id: id)
+    cleanup.cancels.forEach { $0() }
+    cleanup.timeoutTask?.cancel()
+    cleanup.continuation?.resume(throwing: error)
+  }
+
+  private func cleanupCall(
+    id: Int
+  ) -> (
+    continuation: CheckedContinuation<String, Error>?,
+    timeoutTask: Task<Void, Never>?,
+    cancels: [() -> Void]
+  ) {
+    locked {
+      let httpIDs = callHTTPIDs.removeValue(forKey: id) ?? []
+      let cancels = httpIDs.compactMap { httpID -> (() -> Void)? in
+        httpCalls.removeValue(forKey: httpID)
+        return httpCancels.removeValue(forKey: httpID)
+      }
+      return (
+        continuations.removeValue(forKey: id),
+        timeoutTasks.removeValue(forKey: id),
+        cancels
+      )
     }
-    pair.1?.cancel()
-    pair.0?.resume(throwing: error)
   }
 
   private func decodeObject(_ json: String) -> [String: Any]? {
@@ -268,3 +318,4 @@ final class MusicSDKRuntime {
 }
 
 extension MusicSDKRuntime: MusicSDKCalling {}
+extension MusicSDKRuntime: @unchecked Sendable {}

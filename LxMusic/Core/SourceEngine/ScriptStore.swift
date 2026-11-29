@@ -357,3 +357,39 @@ final class ScriptStore: ObservableObject {
     )
   }
 }
+
+enum SourceReorder {
+  static func canReorder(in scripts: [ScriptMeta], draggingID: String) -> Bool {
+    guard draggingID != ScriptSourceManager.bundledScriptID else { return false }
+    return scripts.filter { $0.id != ScriptSourceManager.bundledScriptID }.count > 1
+  }
+
+  static func reorderedIDs(_ ids: [String], from source: Int, to destination: Int) -> [String] {
+    guard ids.indices.contains(source),
+          destination >= 0,
+          destination <= ids.count else { return ids }
+    var result = ids
+    let id = result.remove(at: source)
+    let adjusted = destination - (source < destination ? 1 : 0)
+    result.insert(id, at: max(0, min(adjusted, result.count)))
+    return result
+  }
+
+  static func destinationIndex(
+    in scripts: [ScriptMeta],
+    draggingID: String,
+    centers: [String: Double],
+    y: Double
+  ) -> Int? {
+    let userScripts = scripts.filter { $0.id != ScriptSourceManager.bundledScriptID }
+    guard userScripts.count > 1,
+          userScripts.contains(where: { $0.id == draggingID }) else { return nil }
+    let remaining = userScripts.filter { $0.id != draggingID }
+    let before = remaining.filter { meta in
+      guard let center = centers[meta.id] else { return false }
+      return center < y
+    }.count
+    guard before < remaining.count else { return scripts.count }
+    return scripts.firstIndex { $0.id == remaining[before].id }
+  }
+}

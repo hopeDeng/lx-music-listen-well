@@ -34,6 +34,26 @@ struct MultiSelectModel {
   }
 }
 
+struct OnlineSongSelectionKey: Hashable {
+  let source: String
+  let id: String
+  let occurrence: Int
+}
+
+func onlineSongSelectionKey(_ song: OnlineSong) -> OnlineSongSelectionKey {
+  OnlineSongSelectionKey(source: song.source, id: song.id, occurrence: 0)
+}
+
+func onlineSongSelectionKeys(_ songs: [OnlineSong]) -> [OnlineSongSelectionKey] {
+  var counts: [OnlineSongSelectionKey: Int] = [:]
+  return songs.map { song in
+    let base = onlineSongSelectionKey(song)
+    let occurrence = counts[base, default: 0]
+    counts[base] = occurrence + 1
+    return OnlineSongSelectionKey(source: base.source, id: base.id, occurrence: occurrence)
+  }
+}
+
 func multiSelectIndices<Value: Hashable>(of selected: Set<Value>, in ordered: [Value]) -> Set<Int> {
   Set(selected.compactMap { value in ordered.firstIndex(of: value) })
 }

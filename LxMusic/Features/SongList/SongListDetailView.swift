@@ -25,6 +25,7 @@ struct SongListDetailView: View {
   @EnvironmentObject private var detailChrome: DetailChromeState
   @Environment(\.dismiss) private var dismiss
 
+  @State private var chromeID: UUID?
   @State private var isCollecting = false
   @State private var duplicateTarget: UserPlaylist?
   @State private var showDuplicateAlert = false
@@ -71,12 +72,11 @@ struct SongListDetailView: View {
     .background(themeManager.color("c-app-background").ignoresSafeArea())
     .navigationBarHidden(true)
     .onAppear {
-      detailChrome.title = displayName
-      detailChrome.onBack = { dismiss() }
+      chromeID = detailChrome.push(title: displayName, onBack: { dismiss() })
     }
     .onDisappear {
-      detailChrome.title = nil
-      detailChrome.onBack = nil
+      if let chromeID { detailChrome.remove(id: chromeID) }
+      chromeID = nil
     }
     .task {
       if viewModel.songs.isEmpty { await viewModel.load() }

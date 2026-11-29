@@ -85,6 +85,106 @@ struct OnlineSongList: Equatable, Identifiable {
   }
 }
 
+struct OnlineArtistInfo: Equatable, Identifiable {
+  let id: String
+  let label: String
+  let value: String
+
+  init(raw: [String: JSONValue]) {
+    let label = raw["label"]?.stringValue ?? ""
+    let value = raw["value"]?.stringValue ?? ""
+    self.init(label: label, value: value)
+  }
+
+  init(label: String, value: String) {
+    self.id = "\(label)-\(value)"
+    self.label = label
+    self.value = value
+  }
+}
+
+struct OnlineArtist: Equatable, Identifiable {
+  let id: String
+  let name: String
+  let img: String?
+  let desc: String?
+  let infos: [OnlineArtistInfo]
+  let source: String
+  let raw: [String: JSONValue]
+
+  init(raw: [String: JSONValue], fallbackSource: String) {
+    self.raw = raw
+    name = raw["name"]?.stringValue ?? ""
+    img = raw["img"]?.stringValue ?? raw["picUrl"]?.stringValue ?? raw["cover"]?.stringValue
+    desc = raw["desc"]?.stringValue
+    source = raw["source"]?.stringValue ?? fallbackSource
+    infos = (raw["infos"]?.arrayValue ?? []).map { OnlineArtistInfo(raw: $0.objectValue ?? [:]) }
+      .filter { !$0.label.isEmpty && !$0.value.isEmpty }
+    id = raw["id"]?.stringValue ?? raw["name"]?.stringValue ?? "\(source)_\(name)"
+  }
+
+  init(
+    id: String,
+    name: String,
+    img: String?,
+    desc: String?,
+    infos: [OnlineArtistInfo],
+    source: String,
+    raw: [String: JSONValue]
+  ) {
+    self.id = id
+    self.name = name
+    self.img = img
+    self.desc = desc
+    self.infos = infos
+    self.source = source
+    self.raw = raw
+  }
+
+  var legacyObject: [String: Any] {
+    var object: [String: Any] = [
+      "id": id,
+      "name": name,
+      "source": source,
+      "infos": infos.map { ["label": $0.label, "value": $0.value] },
+    ]
+    if let img { object["img"] = img }
+    if let desc { object["desc"] = desc }
+    return object
+  }
+}
+
+struct OnlineArtistDetail: Equatable {
+  let id: String
+  let name: String
+  let img: String?
+  let desc: String?
+  let infos: [OnlineArtistInfo]
+  let source: String
+  let raw: [String: JSONValue]
+
+  init(raw: [String: JSONValue], fallbackSource: String, fallback: OnlineArtist? = nil) {
+    self.raw = raw
+    let infos = (raw["infos"]?.arrayValue ?? []).map { OnlineArtistInfo(raw: $0.objectValue ?? [:]) }
+      .filter { !$0.label.isEmpty && !$0.value.isEmpty && $0.label != "简介" }
+    id = raw["id"]?.stringValue ?? fallback?.id ?? raw["name"]?.stringValue ?? fallback?.name ?? ""
+    name = raw["name"]?.stringValue ?? fallback?.name ?? ""
+    img = raw["img"]?.stringValue ?? raw["picUrl"]?.stringValue ?? raw["cover"]?.stringValue ?? fallback?.img
+    desc = raw["desc"]?.stringValue ?? fallback?.desc
+    source = raw["source"]?.stringValue ?? fallback?.source ?? fallbackSource
+    let fallbackInfos = (fallback?.infos ?? []).filter { $0.label != "简介" }
+    self.infos = infos.isEmpty ? fallbackInfos : infos
+  }
+}
+
+struct OnlineArtistSearchResult: Equatable {
+  let list: [OnlineArtist]
+  let allPage: Int
+  let total: Int
+  let limit: Int
+  let source: String
+}
+
 struct OnlineBoard: Equatable, Identifiable {
   let id: String
   let name: String

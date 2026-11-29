@@ -3,6 +3,7 @@ import kg from '../../Vendor/music-sdk/src/utils/musicSdk/kg/index.js'
 import tx from '../../Vendor/music-sdk/src/utils/musicSdk/tx/index.js'
 import wy from '../../Vendor/music-sdk/src/utils/musicSdk/wy/index.js'
 import mg from '../../Vendor/music-sdk/src/utils/musicSdk/mg/index.js'
+import createArtist from './artist.js'
 import { httpFetch } from '../../Vendor/music-sdk/src/utils/request'
 import { formatPlayTime, decodeName } from '../../Vendor/music-sdk/src/utils/index'
 import { formatSinger } from '../../Vendor/music-sdk/src/utils/musicSdk/kw/util'
@@ -66,6 +67,10 @@ kw.leaderboard.getList = async (bangid, page = 1) => {
 }
 
 const sources = { kw, kg, tx, wy, mg }
+
+Object.keys(sources).forEach(key => {
+  sources[key].artist = createArtist(key)
+})
 
 globalThis.__lx_msdk_call__ = async function (callID, source, module, method, argsJSON) {
   let payload

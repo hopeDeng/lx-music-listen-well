@@ -115,10 +115,31 @@ final class LocalAwareSourceProvider: SourceURLProviding {
 
   var isLoaded: Bool { remote.isLoaded }
 
+  var sourceCandidates: [ScriptSourceCandidate] { remote.sourceCandidates }
+
+  func sourceCandidates(for song: MusicInfo) -> [ScriptSourceCandidate] {
+    if local.url(for: song) != nil {
+      return [ScriptSourceCandidate(id: "local", name: "")]
+    }
+    return remote.sourceCandidates
+  }
+
   func musicURL(for song: MusicInfo) async throws -> URL {
     if let url = local.url(for: song) {
       return url
     }
     return try await remote.musicURL(for: song)
+  }
+
+  func musicURL(for song: MusicInfo, sourceID: String) async throws -> URL {
+    if let url = local.url(for: song) {
+      return url
+    }
+    return try await remote.musicURL(for: song, sourceID: sourceID)
+  }
+
+  func picURL(for song: MusicInfo, sourceID: String) async -> URL? {
+    if local.url(for: song) != nil { return nil }
+    return await remote.picURL(for: song, sourceID: sourceID)
   }
 }

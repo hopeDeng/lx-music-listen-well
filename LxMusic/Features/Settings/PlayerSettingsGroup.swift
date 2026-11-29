@@ -99,8 +99,256 @@ struct PlayerSettingsGroup: View {
   }
 }
 
+struct SoundEffectSheet: View {
+  @EnvironmentObject private var settings: LxSettings
+  @EnvironmentObject private var themeManager: LxThemeManager
+  @State private var draft = SoundEffectSettings()
+  @Environment(\.dismiss) private var dismiss
+
+  var body: some View {
+    VStack(spacing: 0) {
+      header
+      ScrollView {
+        VStack(alignment: .leading, spacing: 20) {
+          eqSection
+          reverbSection
+          surroundSection
+          pitchSection
+        }
+        .padding(15)
+      }
+    }
+    .background(themeManager.color("c-app-background"))
+    .onAppear { draft = SoundEffectSettings(settings: settings) }
+    .onChange(of: settings.revision) { _ in draft = SoundEffectSettings(settings: settings) }
+  }
+
+  private var header: some View {
+    HStack {
+      Text("音效设置")
+        .font(.system(size: 16, weight: .semibold))
+        .foregroundColor(themeManager.color("c-font"))
+      Spacer()
+      Button(i18n.t("done")) { dismiss() }
+        .buttonStyle(.plain)
+        .foregroundColor(themeManager.color("c-primary"))
+    }
+    .padding(.horizontal, 15)
+    .frame(height: 48)
+    .background(themeManager.color("c-content-background"))
+    .overlay(alignment: .bottom) {
+      Rectangle()
+        .fill(themeManager.color("c-border-background"))
+        .frame(height: 1)
+    }
+  }
+
+  @EnvironmentObject private var i18n: LxI18n
+
+  private var eqSection: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      HStack {
+        Text("均衡器")
+          .font(.system(size: 15, weight: .semibold))
+          .foregroundColor(themeManager.color("c-font"))
+        Spacer()
+        Button("重置") {
+          for index in draft.eqGains.indices { draft.eqGains[index] = 0 }
+          commit()
+        }
+        .buttonStyle(.plain)
+        .foregroundColor(themeManager.color("c-primary"))
+      }
+      ForEach(Array(zip(SoundEffectKey.eqFrequencies.indices, SoundEffectKey.eqFrequencies)), id: \.1) { index, frequency in
+        HStack(spacing: 8) {
+          Text("\(frequency) Hz")
+            .font(.system(size: 11))
+            .foregroundColor(themeManager.color("c-font-label"))
+            .frame(width: 48, alignment: .leading)
+          Slider(
+            value: Binding(
+              get: { draft.eqGains[index] },
+              set: { draft.eqGains[index] = $0; commit() }
+            ),
+            in: -15...15,
+            step: 1
+          )
+          .tint(themeManager.color("c-primary"))
+          Text(String(format: "%+.0f dB", draft.eqGains[index]))
+            .font(.system(size: 11))
+            .foregroundColor(themeManager.color("c-font-label"))
+            .frame(width: 48, alignment: .trailing)
+        }
+      }
+      ScrollView(.horizontal, showsIndicators: false) {
+        HStack(spacing: 8) {
+          ForEach(SoundEffectCatalog.eqPresets) { preset in
+            Button(preset.name) {
+              draft.eqGains = preset.gains
+              commit()
+            }
+            .font(.system(size: 12))
+            .padding(.horizontal, 10)
+            .frame(height: 30)
+            .background(themeManager.color("c-button-background"))
+            .foregroundColor(themeManager.color("c-button-font"))
+            .clipShape(Capsule())
+          }
+        }
+      }
+    }
+  }
+
+  private var reverbSection: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Text("环境混响")
+        .font(.system(size: 15, weight: .semibold))
+        .foregroundColor(themeManager.color("c-font"))
+      Menu {
+        Button("关闭") {
+          draft.convolutionFileName = ""
+          commit()
+        }
+        ForEach(SoundEffectCatalog.reverbPresets) { preset in
+          Button(preset.name) {
+            draft.convolutionFileName = preset.fileName
+            draft.mainGain = preset.mainGain
+            draft.sendGain = preset.sendGain
+            commit()
+          }
+        }
+      } label: {
+        HStack {
+          Text(selectedReverbName)
+            .font(.system(size: 14))
+          Spacer()
+          Image(systemName: "chevron.down")
+            .font(.system(size: 12))
+        }
+        .foregroundColor(themeManager.color("c-font"))
+        .padding(.horizontal, 12)
+        .frame(height: 38)
+        .background(themeManager.color("c-content-background"))
+        .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+      }
+      gainSlider(title: "原声", value: Binding(
+        get: { draft.mainGain },
+        set: { draft.mainGain = $0; commit() }
+      ))
+      gainSlider(title: "混响", value: Binding(
+        get: { draft.sendGain },
+        set: { draft.sendGain = $0; commit() }
+      ))
+    }
+  }
+
+  private var surroundSection: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      Toggle("3D 环绕", isOn: Binding(
+        get: { draft.pannerEnabled },
+        set: { draft.pannerEnabled = $0; commit() }
+      ))
+      .tint(themeManager.color("c-primary"))
+      .foregroundColor(themeManager.color("c-font"))
+      HStack(spacing: 8) {
+        Text("半径")
+          .font(.system(size: 11))
+          .foregroundColor(themeManager.color("c-font-label"))
+          .frame(width: 28)
+        Slider(value: Binding(
+          get: { draft.pannerRadius },
+          set: { draft.pannerRadius = $0; commit() }
+        ), in: 1...30, step: 1)
+        .tint(themeManager.color("c-primary"))
+        Text(String(format: "%.1f", draft.pannerRadius / 10))
+          .font(.system(size: 11))
+          .foregroundColor(themeManager.color("c-font-label"))
+          .frame(width: 30)
+      }
+      HStack(spacing: 8) {
+        Text("速度")
+          .font(.system(size: 11))
+          .foregroundColor(themeManager.color("c-font-label"))
+          .frame(width: 28)
+        Slider(value: Binding(
+          get: { draft.pannerSpeed },
+          set: { draft.pannerSpeed = $0; commit() }
+        ), in: 1...50, step: 1)
+        .tint(themeManager.color("c-primary"))
+        Text(String(format: "%.1f", draft.pannerSpeed / 10))
+          .font(.system(size: 11))
+          .foregroundColor(themeManager.color("c-font-label"))
+          .frame(width: 30)
+      }
+    }
+  }
+
+  private var pitchSection: some View {
+    VStack(alignment: .leading, spacing: 12) {
+      HStack {
+        Text("音调")
+          .font(.system(size: 15, weight: .semibold))
+          .foregroundColor(themeManager.color("c-font"))
+        Spacer()
+        Button("重置") {
+          draft.pitch = 1
+          commit()
+        }
+        .buttonStyle(.plain)
+        .foregroundColor(themeManager.color("c-primary"))
+      }
+      HStack(spacing: 8) {
+        Text("0.50x")
+          .font(.system(size: 11))
+          .foregroundColor(themeManager.color("c-font-label"))
+        Slider(value: Binding(
+          get: { draft.pitch },
+          set: { draft.pitch = $0; commit() }
+        ), in: 0.5...1.5, step: 0.01)
+        .tint(themeManager.color("c-primary"))
+        Text("1.50x")
+          .font(.system(size: 11))
+          .foregroundColor(themeManager.color("c-font-label"))
+      }
+      Text(String(format: "当前 %.2fx", draft.pitch))
+        .font(.system(size: 12))
+        .foregroundColor(themeManager.color("c-font-label"))
+    }
+  }
+
+  private var selectedReverbName: String {
+    SoundEffectCatalog.reverbPreset(fileName: draft.convolutionFileName)?.name ?? "关闭"
+  }
+
+  private func gainSlider(title: String, value: Binding<Double>) -> some View {
+    HStack(spacing: 8) {
+      Text(title)
+        .font(.system(size: 11))
+        .foregroundColor(themeManager.color("c-font-label"))
+        .frame(width: 28)
+      Slider(value: value, in: 0...50, step: 1)
+        .tint(themeManager.color("c-primary"))
+      Text("\(Int(value.wrappedValue * 10))%")
+        .font(.system(size: 11))
+        .foregroundColor(themeManager.color("c-font-label"))
+        .frame(width: 38, alignment: .trailing)
+    }
+  }
+
+  private func commit() {
+    draft.clamp()
+    draft.write(to: settings)
+  }
+}
+
 #Preview {
   let container = PreviewContainer.make()
   return PlayerSettingsGroup()
+    .previewEnvironment(container)
+}
+
+#Preview("音效设置") {
+  let container = PreviewContainer.make()
+  return SoundEffectSheet()
     .previewEnvironment(container)
 }

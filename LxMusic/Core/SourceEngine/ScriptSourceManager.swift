@@ -1,5 +1,10 @@
 import Foundation
 
+struct ScriptSourceCandidate: Equatable {
+  let id: String
+  let name: String
+}
+
 @MainActor
 final class ScriptSourceManager: ObservableObject {
   private struct LoadedSource {
@@ -13,6 +18,7 @@ final class ScriptSourceManager: ObservableObject {
   @Published private(set) var initInfo: InitInfo?
   @Published private(set) var loadedSourceNames: [String] = []
   @Published private(set) var failedSourceNames: [String] = []
+  @Published private(set) var sourceCandidates: [ScriptSourceCandidate] = []
 
   static let apiURLKey = "source.apiURL"
   static let apiKeyKey = "source.apiKey"
@@ -27,6 +33,7 @@ final class ScriptSourceManager: ObservableObject {
   private let bundledScript: String?
   private let defaults: UserDefaults
   private var loadedSources: [LoadedSource] = []
+  private var allLoadedSources: [LoadedSource] = []
   private var loadGeneration = 0
 
   init(
@@ -132,57 +139,77 @@ final class ScriptSourceManager: ObservableObject {
     loadGeneration += 1
     let generation = loadGeneration
 
-    // 旧多启用语义一次性迁移为 apiSource 单选。
     scriptStore.migrateActiveSource(settings: defaults)
 
-    // 解析唯一激活源；id 不存在时回退内置 default。
-    var meta: ScriptMeta?
-    if activeSourceID != "default" {
-      meta = scriptStore.scripts.first { $0.id == activeSourceID }
-    }
-    if meta == nil {
-      meta = resolveBundledMeta()
-    }
-    guard let activeMeta = meta else {
+    let bundledMeta = resolveBundledMeta()
+    guard let activeMeta = resolveActiveMeta() else {
       applyFailure(SourceRuntimeError.preloadMissing.localizedDescription, generation: generation)
       return
     }
-
-    var script: String
-    do {
-      script = try scriptStore.script(for: activeMeta)
-    } catch {
-      applyFailure(error.localizedDescription, generation: generation)
-      return
+    var metas: [ScriptMeta] = []
+    func appendUnique(_ meta: ScriptMeta) {
+      guard !metas.contains(where: { $0.id == meta.id }) else { return }
+      metas.append(meta)
     }
-    if activeMeta.id == Self.bundledScriptID {
-      script = Self.applyServerOverride(script, apiURL: apiURL, apiKey: apiKey)
+    appendUnique(activeMeta)
+    scriptStore.scripts.filter { $0.id != Self.bundledScriptID && $0.enabled }.forEach(appendUnique)
+    if let bundledMeta { appendUnique(bundledMeta) }
+    var loaded: [LoadedSource] = []
+    var failedNames: [String] = []
+
+    for meta in metas {
+      do {
+        var script = try scriptStore.script(for: meta)
+        if meta.id == Self.bundledScriptID {
+          script = Self.applyServerOverride(script, apiURL: apiURL, apiKey: apiKey)
+        }
+        let runtime = SourceRuntime(http: httpClient)
+        let info = try await runtime.load(script: script, meta: meta, preload: preloadScript)
+        guard generation == loadGeneration else { return }
+        loaded.append(LoadedSource(meta: meta, runtime: runtime, info: info))
+      } catch {
+        guard generation == loadGeneration else { return }
+        failedNames.append(meta.name)
+      }
     }
 
-    do {
-      let runtime = SourceRuntime(http: httpClient)
-      let info = try await runtime.load(
-        script: script,
-        meta: activeMeta,
-        preload: preloadScript
-      )
-      guard generation == loadGeneration else { return }
-      loadedSources = [LoadedSource(meta: activeMeta, runtime: runtime, info: info)]
-      loadedSourceNames = [activeMeta.name]
-      failedSourceNames = []
-      initInfo = info
-      scriptName = activeMeta.name
+    guard generation == loadGeneration else { return }
+    allLoadedSources = loaded
+    let loadedByID = Dictionary(uniqueKeysWithValues: loaded.map { ($0.meta.id, $0) })
+    sourceCandidates = metas.compactMap { meta -> ScriptSourceCandidate? in
+      guard loadedByID[meta.id] != nil else { return nil }
+      return ScriptSourceCandidate(id: meta.id, name: meta.name)
+    }
+
+    if let active = loadedByID[activeMeta.id] {
+      loadedSources = [active]
+      loadedSourceNames = [active.meta.name]
+      failedSourceNames = failedNames
+      initInfo = active.info
+      scriptName = active.meta.name
       scriptError = nil
-    } catch {
-      // 加载失败暴露 errorMessage，不静默回退其它脚本。
-      guard generation == loadGeneration else { return }
+    } else {
       loadedSources = []
       loadedSourceNames = []
-      failedSourceNames = [activeMeta.name]
+      failedSourceNames = failedNames.isEmpty ? [activeMeta.name] : failedNames
       initInfo = nil
       scriptName = "加载失败"
-      scriptError = "\(activeMeta.name)：\(error.localizedDescription)"
+      scriptError = "\(activeMeta.name)：\(failedNames.first ?? SourceRuntimeError.preloadMissing.localizedDescription)"
     }
+  }
+
+  private func resolveActiveMeta() -> ScriptMeta? {
+    if activeSourceID != "default",
+       let meta = scriptStore.scripts.first(where: { $0.id == activeSourceID }) {
+      if meta.enabled { return meta }
+      if let enabled = scriptStore.scripts.first(where: {
+        $0.id != Self.bundledScriptID && $0.enabled
+      }) {
+        return enabled
+      }
+      return resolveBundledMeta()
+    }
+    return resolveBundledMeta()
   }
 
   private func resolveBundledMeta() -> ScriptMeta? {
@@ -196,6 +223,8 @@ final class ScriptSourceManager: ObservableObject {
   private func applyFailure(_ message: String, generation: Int) {
     guard generation == loadGeneration else { return }
     loadedSources = []
+    allLoadedSources = []
+    sourceCandidates = []
     loadedSourceNames = []
     failedSourceNames = []
     initInfo = nil
@@ -242,7 +271,21 @@ final class ScriptSourceManager: ObservableObject {
   }
 
   func rawLyric(for song: MusicInfo) async throws -> LyricPayload {
-    guard let loaded = loadedSources.first else {
+    guard let sourceID = loadedSources.first?.meta.id else {
+      throw SourceRuntimeError.initFailed("音源尚未加载")
+    }
+    return try await rawLyric(for: song, sourceID: sourceID)
+  }
+
+  func rawLyric(for song: MusicInfo, sourceID: String?) async throws -> LyricPayload {
+    if let sourceID {
+      return try await rawLyric(for: song, sourceID: sourceID)
+    }
+    return try await rawLyric(for: song)
+  }
+
+  func rawLyric(for song: MusicInfo, sourceID: String) async throws -> LyricPayload {
+    guard let loaded = allLoadedSources.first(where: { $0.meta.id == sourceID }) else {
       throw SourceRuntimeError.initFailed("音源尚未加载")
     }
     guard let source = loaded.info.sources[song.source] else {
@@ -255,7 +298,14 @@ final class ScriptSourceManager: ObservableObject {
   }
 
   func musicURL(for song: MusicInfo) async throws -> URL {
-    guard let loaded = loadedSources.first else {
+    guard let sourceID = loadedSources.first?.meta.id else {
+      throw SourceRuntimeError.initFailed("音源尚未加载")
+    }
+    return try await musicURL(for: song, sourceID: sourceID)
+  }
+
+  func musicURL(for song: MusicInfo, sourceID: String) async throws -> URL {
+    guard let loaded = allLoadedSources.first(where: { $0.meta.id == sourceID }) else {
       throw SourceRuntimeError.initFailed("音源尚未加载")
     }
     guard let source = loaded.info.sources[song.source] else {
@@ -280,7 +330,12 @@ final class ScriptSourceManager: ObservableObject {
   /// 不 throw：无 pic action / 校验失败 / 超时均返回 nil，调用方回退 song.picUrl。
   /// S6-T5 单选激活：仅当前激活脚本；内置源无 pic action 时快速 nil。
   func picURL(for song: MusicInfo) async -> URL? {
-    guard let loaded = loadedSources.first,
+    guard let sourceID = loadedSources.first?.meta.id else { return nil }
+    return await picURL(for: song, sourceID: sourceID)
+  }
+
+  func picURL(for song: MusicInfo, sourceID: String) async -> URL? {
+    guard let loaded = allLoadedSources.first(where: { $0.meta.id == sourceID }),
           let source = loaded.info.sources[song.source],
           source.actions.contains("pic") else { return nil }
     return try? await loaded.runtime.picURL(source: song.source, musicInfo: song)

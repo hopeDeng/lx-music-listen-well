@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 /// 播放详情页（中间区恢复自 79cf0fa）：
 /// Header（返回/歌名歌手/定时/设置）+ 旋转黑胶唱片 + 固定高度歌词
@@ -20,8 +21,12 @@ struct NowPlayingView: View {
   @State private var showSetting = false
   @State private var showTimeout = false
   @State private var showAddTo = false
+  @State private var showSoundEffect = false
   @State private var showComments = false
   @State private var showLyricDetail = false
+  @State private var showQueue = false
+  @State private var showShare = false
+  @State private var showShareCopied = false
   @State private var angle: Double = 0
 
   private let ticker = Timer.publish(every: 0.05, on: .main, in: .common).autoconnect()
@@ -37,6 +42,29 @@ struct NowPlayingView: View {
       playerSection
     }
     .background(themeManager.color("c-app-background").ignoresSafeArea())
+    .overlay(alignment: .top) {
+      if let toast = playback.toast {
+        Text(i18n.t(toast))
+          .font(.system(size: 13, weight: .medium))
+          .foregroundColor(themeManager.color("c-font"))
+          .padding(.horizontal, 16)
+          .padding(.vertical, 10)
+          .background(themeManager.color("c-content-background").opacity(0.96))
+          .clipShape(Capsule())
+          .overlay(Capsule().stroke(themeManager.color("c-line"), lineWidth: 1))
+          .padding(.top, 8)
+          .transition(.move(edge: .top).combined(with: .opacity))
+          .task {
+            let id = playback.toastID
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            if playback.toastID == id {
+              playback.toast = nil
+              playback.toastID = nil
+            }
+          }
+      }
+    }
+    .animation(.easeInOut(duration: 0.2), value: playback.toast)
     .onReceive(ticker) { _ in
       guard player.state.isPlaying else { return }
       angle = (angle + 0.3).truncatingRemainder(dividingBy: 360)
@@ -54,6 +82,18 @@ struct NowPlayingView: View {
       if let song = currentSong {
         AddToPlaylistSheet(songs: [OnlineSong(musicInfo: song)])
       }
+    }
+    .sheet(isPresented: $showSoundEffect) {
+      SoundEffectSheet()
+    }
+    .sheet(isPresented: $showQueue) {
+      PlayerQueueSheet(playback: playback)
+    }
+    .sheet(isPresented: $showShare) {
+      ShareSheet(items: [shareText])
+    }
+    .alert(i18n.t("copy_name_tip"), isPresented: $showShareCopied) {
+      Button(i18n.t("ok"), role: .cancel) {}
     }
     .sheet(isPresented: $showComments) {
       if let song = currentSong {
@@ -88,7 +128,7 @@ struct NowPlayingView: View {
 
         Color.clear.frame(width: 40, height: 44)
       }
-      .frame(width: 84)
+      .frame(width: 124)
 
       VStack(spacing: 2) {
         Text(currentSong?.name ?? "")
@@ -137,8 +177,19 @@ struct NowPlayingView: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+
+        Button {
+          performShare()
+        } label: {
+          Image(systemName: "square.and.arrow.up")
+            .font(.system(size: 17, weight: .medium))
+            .foregroundColor(themeManager.color("c-font"))
+            .frame(width: 40, height: 44)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
       }
-      .frame(width: 84)
+      .frame(width: 124)
     }
     .padding(.horizontal, 8)
   }
@@ -369,14 +420,17 @@ struct NowPlayingView: View {
     .padding(.vertical, 18)
   }
 
-  /// MoreBtn：全屏歌词/收藏到/模式/评论
+  /// MoreBtn：播放队列/收藏到/音效/模式/评论
   private var moreButtons: some View {
     HStack(spacing: 0) {
-      moreButton(icon: "text.alignleft") {
-        showLyricDetail = true
+      moreButtonAsset("QueueList") {
+        showQueue = true
       }
       moreButton(icon: "text.badge.plus") {
         showAddTo = true
+      }
+      moreButton(icon: "waveform.path.ecg") {
+        showSoundEffect = true
       }
       moreButton(icon: playback.playMode.symbol) {
         // 按序循环 5 模式（didSet 写 player.togglePlayMethod）
@@ -386,6 +440,22 @@ struct NowPlayingView: View {
         showComments = true
       }
     }
+  }
+
+  private func moreButtonAsset(
+    _ name: String,
+    action: @escaping () -> Void
+  ) -> some View {
+    Button(action: action) {
+      Image(name)
+        .renderingMode(.template)
+        .font(.system(size: 19))
+        .foregroundColor(themeManager.color("c-font"))
+        .frame(maxWidth: .infinity)
+        .frame(height: 40)
+        .contentShape(Rectangle())
+    }
+    .buttonStyle(.plain)
   }
 
   private func moreButton(
@@ -403,6 +473,25 @@ struct NowPlayingView: View {
     }
     .buttonStyle(.plain)
     .disabled(disabled)
+  }
+
+  private var shareText: String {
+    guard let song = currentSong else { return "" }
+    let format = settings.string("download.fileName")
+    let title = format
+      .replacingOccurrences(of: "歌手", with: song.singer)
+      .replacingOccurrences(of: "歌名", with: song.name)
+    let detail = OnlineSong(musicInfo: song).detailPageURL().map(\.absoluteString) ?? ""
+    return detail.isEmpty ? title : "\(title)\n\(detail)"
+  }
+
+  private func performShare() {
+    if settings.string("common.shareType") == "clipboard" {
+      UIPasteboard.general.string = shareText
+      showShareCopied = true
+    } else {
+      showShare = true
+    }
   }
 
   private func formatTime(_ time: Double) -> String {

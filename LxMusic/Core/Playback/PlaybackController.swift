@@ -7,6 +7,7 @@ protocol AudioPlaying: AnyObject {
   var errorMessage: String? { get }
   var onNext: (() -> Void)? { get set }
   var onPrevious: (() -> Void)? { get set }
+  var onFailure: (() -> Void)? { get set }
   var rate: Float { get set }
   var volume: Float { get set }
 
@@ -25,14 +26,47 @@ extension PlayerEngine: AudioPlaying {}
 @MainActor
 protocol SourceURLProviding: AnyObject {
   var isLoaded: Bool { get }
+  var sourceCandidates: [ScriptSourceCandidate] { get }
+  func sourceCandidates(for song: MusicInfo) -> [ScriptSourceCandidate]
   func musicURL(for song: MusicInfo) async throws -> URL
+  func musicURL(for song: MusicInfo, sourceID: String) async throws -> URL
+  func picURL(for song: MusicInfo, sourceID: String) async -> URL?
+}
+
+extension SourceURLProviding {
+  var sourceCandidates: [ScriptSourceCandidate] { [] }
+  func sourceCandidates(for song: MusicInfo) -> [ScriptSourceCandidate] { sourceCandidates }
+  func musicURL(for song: MusicInfo, sourceID: String) async throws -> URL {
+    try await musicURL(for: song)
+  }
+  func picURL(for song: MusicInfo, sourceID: String) async -> URL? { nil }
 }
 
 extension ScriptSourceManager: SourceURLProviding, RawLyricProviding {}
 
+enum PlaybackSourceURLValidator {
+  static func isPlayable(_ url: URL) -> Bool {
+    if url.isFileURL { return true }
+    guard let scheme = url.scheme?.lowercased(),
+          scheme == "http" || scheme == "https" else { return false }
+    let path = url.path.lowercased()
+    let firstComponent = url.pathComponents.first { $0 != "/" }?.lowercased()
+    return firstComponent != "play_detail"
+      && !path.hasSuffix(".html")
+      && !path.hasSuffix(".htm")
+  }
+}
+
 @MainActor
 protocol LyricLoading {
   func lyric(for song: MusicInfo) async -> Lyric?
+  func lyric(for song: MusicInfo, sourceID: String?) async -> Lyric?
+}
+
+extension LyricLoading {
+  func lyric(for song: MusicInfo, sourceID: String?) async -> Lyric? {
+    await lyric(for: song)
+  }
 }
 
 extension LyricService: LyricLoading {}
@@ -48,6 +82,9 @@ final class PlaybackController: ObservableObject {
   @Published private(set) var currentListID: String?
   @Published private(set) var loadingSongID: String?
   @Published private(set) var lyric: Lyric?
+  @Published private(set) var currentPlayedSourceName: String?
+  @Published var toast: String?
+  @Published var toastID: UUID?
   @Published var errorMessage: String?
   @Published var lyricOffset: TimeInterval {
     didSet {
@@ -101,6 +138,7 @@ final class PlaybackController: ObservableObject {
     let songs: [MusicInfo]
     let index: Int
     let time: Double
+    var sourceName: String? = nil
   }
 
   /// 随机模式已播历史（去重 append，不持久化；对照 Android store/player playedList）。
@@ -118,7 +156,10 @@ final class PlaybackController: ObservableObject {
   /// 不喜欢判定（DislikeStore.hasDislike），nil 时不跳过（对照 Android dislike 切歌）。
   private let dislike: ((MusicInfo) -> Bool)?
   private var loadTask: Task<Void, Never>?
+  private var autoNextTask: Task<Void, Never>?
   private var lyricTask: Task<Void, Never>?
+  private var failedSourceIDs: Set<String> = []
+  private var currentCandidateID: String?
   private var saveTimer: Timer?
   private var sleepTimer: SleepTimer?
   /// 定时退出「播完当前曲再退出」标志（对照 Android timeoutExit.ts）。
@@ -156,6 +197,7 @@ final class PlaybackController: ObservableObject {
     player.volume = Float(volume)
     player.onNext = { [weak self] in self?.playNext(manual: false) }
     player.onPrevious = { [weak self] in self?.playPrevious() }
+    player.onFailure = { [weak self] in self?.handlePlaybackFailure() }
     restorePlayInfoIfEnabled()
     startSaveTimer()
   }
@@ -263,6 +305,17 @@ final class PlaybackController: ObservableObject {
     loadAndPlayCurrent()
   }
 
+  func appendToQueue(_ songs: [MusicInfo]) {
+    var existing = Set(queue.map { "\($0.source)#\($0.id)" })
+    let additions = songs.filter { song in
+      let key = "\(song.source)#\(song.id)"
+      guard existing.insert(key).inserted else { return false }
+      return true
+    }
+    guard !additions.isEmpty else { return }
+    queue.append(contentsOf: additions)
+  }
+
   func playNext(_ song: MusicInfo) {
     guard let currentIndex, queue.indices.contains(currentIndex) else {
       play(song)
@@ -327,25 +380,34 @@ final class PlaybackController: ObservableObject {
     loadAndPlayCurrent()
   }
 
-  private func hydratedCover(for song: MusicInfo) async -> MusicInfo {
-    if let picUrl = song.picUrl, !picUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty { return song }
-    guard let resolved = await coverResolver.url(for: song) else { return song }
-    let picUrl = resolved.trimmingCharacters(in: .whitespacesAndNewlines)
+  private func hydratedCover(for song: MusicInfo, sourceID: String?) async -> MusicInfo {
+    func withPicURL(_ picUrl: String) -> MusicInfo {
+      MusicInfo(
+        id: song.id,
+        name: song.name,
+        singer: song.singer,
+        source: song.source,
+        interval: song.interval,
+        albumName: song.albumName,
+        picUrl: picUrl,
+        meta: song.meta
+      )
+    }
+    if let sourceID, let resolved = await sources.picURL(for: song, sourceID: sourceID)?.absoluteString {
+      let picUrl = resolved.trimmingCharacters(in: .whitespacesAndNewlines)
+      if !picUrl.isEmpty { return withPicURL(picUrl) }
+    }
+    if let picUrl = song.picUrl, !picUrl.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty {
+      return song
+    }
+    guard let fallback = await coverResolver.url(for: song) else { return song }
+    let picUrl = fallback.trimmingCharacters(in: .whitespacesAndNewlines)
     guard !picUrl.isEmpty else { return song }
-    return MusicInfo(
-      id: song.id,
-      name: song.name,
-      singer: song.singer,
-      source: song.source,
-      interval: song.interval,
-      albumName: song.albumName,
-      picUrl: picUrl,
-      meta: song.meta
-    )
+    return withPicURL(picUrl)
   }
 
-  private func hydrateCurrentCover(for song: MusicInfo, at index: Int) async {
-    let hydrated = await hydratedCover(for: song)
+  private func hydrateCurrentCover(for song: MusicInfo, at index: Int, sourceID: String?) async {
+    let hydrated = await hydratedCover(for: song, sourceID: sourceID)
     guard !Task.isCancelled else { return }
     guard currentIndex == index, queue.indices.contains(index), queue[index] == song else { return }
     guard player.current?.id == song.id, player.current?.source == song.source else { return }
@@ -357,36 +419,56 @@ final class PlaybackController: ObservableObject {
   }
 
   private func loadAndPlayCurrent() {
+    loadAndPlayCurrent(resetFailedSources: true, notifySongPlayed: true)
+  }
+
+  private func loadAndPlayCurrent(resetFailedSources: Bool, notifySongPlayed: Bool = true) {
     guard let currentIndex, queue.indices.contains(currentIndex) else { return }
     if !playedList.contains(currentIndex) {
       playedList.append(currentIndex)
     }
     let song = queue[currentIndex]
     loadTask?.cancel()
+    autoNextTask?.cancel()
     lyricTask?.cancel()
+    if resetFailedSources { failedSourceIDs = [] }
+    currentCandidateID = nil
     lyric = nil
     loadingSongID = song.id
     errorMessage = nil
-    onSongPlayed?(song)
+    toast = nil
+    toastID = nil
+    currentPlayedSourceName = nil
+    if notifySongPlayed { onSongPlayed?(song) }
 
     loadTask = Task { [weak self] in
       guard let self else { return }
       let index = currentIndex
-      // 对照 Android playerEvent.ts:89-114 前台语义：失败同曲重试一次，仍败延迟后自动 next。
-      // Backlog：后台直接 next、URL 刷新 2 次完整重试、25s 加载超时兜底。
-      var lastError: Error?
-      for _ in 0..<2 {
+      let candidates = sources.sourceCandidates(for: song).filter {
+        !failedSourceIDs.contains($0.id)
+      }
+      let attempts = candidates.isEmpty && failedSourceIDs.isEmpty
+        ? [ScriptSourceCandidate(id: "default", name: "")]
+        : candidates
+      var lastError: Error? = attempts.isEmpty ? SourceRuntimeError.invalidResponse : nil
+      for candidate in attempts {
         do {
-          let url = try await sources.musicURL(for: song)
+          let url = try await sources.musicURL(for: song, sourceID: candidate.id)
           guard !Task.isCancelled else { return }
+          guard PlaybackSourceURLValidator.isPlayable(url) else {
+            lastError = SourceRuntimeError.invalidResponse
+            continue
+          }
+          currentPlayedSourceName = candidate.name.isEmpty ? nil : candidate.name
+          currentCandidateID = candidate.id
           player.play(song, url: url)
           if let time = pendingRestoreTime {
             player.seek(to: time)
             pendingRestoreTime = nil
           }
-          loadLyric(for: song)
+          loadLyric(for: song, sourceID: candidate.id)
           loadingSongID = nil
-          await hydrateCurrentCover(for: song, at: index)
+          await hydrateCurrentCover(for: song, at: index, sourceID: candidate.id)
           lastError = nil
           break
         } catch {
@@ -394,25 +476,54 @@ final class PlaybackController: ObservableObject {
           lastError = error
         }
       }
-      if let lastError {
-        errorMessage = lastError.localizedDescription
-        loadingSongID = nil
-        if autoNextDelay > 0 {
-          try? await Task.sleep(nanoseconds: UInt64(autoNextDelay * 1_000_000_000))
-        }
-        guard !Task.isCancelled,
-              current?.id == song.id, current?.source == song.source else { return }
-        playNext(manual: false)
-        return
+      if lastError != nil {
+        handleAllSourcesFailure(for: song)
       }
     }
   }
 
-  private func loadLyric(for song: MusicInfo) {
+  private func handlePlaybackFailure() {
+    guard let song = current else { return }
+    if let failedID = currentCandidateID {
+      failedSourceIDs.insert(failedID)
+    }
+    currentCandidateID = nil
+    errorMessage = player.errorMessage
+    let remaining = sources.sourceCandidates(for: song).filter {
+      !failedSourceIDs.contains($0.id)
+    }
+    if remaining.isEmpty {
+      handleAllSourcesFailure(for: song)
+    } else {
+      loadAndPlayCurrent(resetFailedSources: false, notifySongPlayed: false)
+    }
+  }
+
+  private func handleAllSourcesFailure(for song: MusicInfo) {
+    player.pause()
+    toast = "player__all_sources_failed"
+    toastID = UUID()
+    errorMessage = nil
+    currentPlayedSourceName = nil
+    currentCandidateID = nil
+    loadingSongID = nil
+    autoNextTask?.cancel()
+    autoNextTask = Task { [weak self] in
+      guard let self else { return }
+      if autoNextDelay > 0 {
+        try? await Task.sleep(nanoseconds: UInt64(autoNextDelay * 1_000_000_000))
+      }
+      guard !Task.isCancelled,
+            current?.id == song.id, current?.source == song.source else { return }
+      playNext(manual: false)
+    }
+  }
+
+  private func loadLyric(for song: MusicInfo, sourceID: String?) {
     guard let lyrics else { return }
     lyricTask?.cancel()
     lyricTask = Task { [weak self] in
-      let lyric = await lyrics.lyric(for: song)
+      let lyric = await lyrics.lyric(for: song, sourceID: sourceID)
       guard !Task.isCancelled, let self, self.current?.id == song.id else { return }
       self.lyric = lyric
     }
@@ -433,6 +544,7 @@ final class PlaybackController: ObservableObject {
           info.songs.indices.contains(info.index) else { return }
     queue = info.songs
     currentIndex = info.index
+    currentPlayedSourceName = info.sourceName
     player.restoreCurrent(info.songs[info.index])
     let time = settingBool(Self.isSavePlayTimeKey, default: false) ? info.time : 0
     pendingRestoreTime = time
@@ -453,7 +565,9 @@ final class PlaybackController: ObservableObject {
   private func savePlayInfoIfEnabled() {
     guard let currentIndex, queue.indices.contains(currentIndex) else { return }
     let time = settingBool(Self.isSavePlayTimeKey, default: false) ? player.state.currentTime : 0
-    let info = SavedPlayInfo(songs: queue, index: currentIndex, time: time)
+    let info = SavedPlayInfo(
+      songs: queue, index: currentIndex, time: time, sourceName: currentPlayedSourceName
+    )
     if let data = try? JSONEncoder().encode(info) {
       defaults.set(data, forKey: Self.savedPlayInfoKey)
     }

@@ -12,7 +12,8 @@ enum AddToPlaylistCommit {
     locationType: String?,
     add: ([MusicInfo], [String], String?) -> Void,
     move: ([MusicInfo], String, [String], String) -> Void,
-    removeFromQueue: (MusicInfo) -> Void
+    removeFromQueue: (MusicInfo) -> Void,
+    appendToQueue: ([MusicInfo]) -> Void = { _ in }
   ) -> Bool {
     let ids = validTargetIDs.filter { selectedIDs.contains($0) }
     guard !ids.isEmpty else { return false }
@@ -25,6 +26,9 @@ enum AddToPlaylistCommit {
       }
     } else {
       add(infos, ids, nil)
+      if ids.contains(tempID) {
+        appendToQueue(infos)
+      }
     }
     return true
   }
@@ -383,7 +387,8 @@ struct AddToPlaylistSheet: View {
 
   private var targets: [PlaylistTarget] {
     if isMove { return moveTargets }
-    var result = [PlaylistTarget(id: UserLibraryStore.loveID, name: library.loveList.name, symbol: "heart.fill")]
+    var result = [PlaylistTarget(id: UserLibraryStore.tempID, name: "播放队列", symbol: "music.note.list")]
+    result += [PlaylistTarget(id: UserLibraryStore.loveID, name: library.loveList.name, symbol: "heart.fill")]
     result += library.userPlaylists.map {
       PlaylistTarget(id: $0.id, name: $0.name, symbol: "music.note.list")
     }
@@ -492,6 +497,9 @@ struct AddToPlaylistSheet: View {
   }
 
   private func isAdded(_ info: MusicInfo, to targetID: String) -> Bool {
+    if targetID == UserLibraryStore.tempID {
+      return playback?.queue.contains { $0.id == info.id && $0.source == info.source } ?? false
+    }
     if targetID == UserLibraryStore.loveID {
       return library.isLoved(info)
     }
@@ -533,6 +541,9 @@ struct AddToPlaylistSheet: View {
           return
         }
         playback?.removeFromQueue(at: index)
+      },
+      appendToQueue: { songs in
+        playback?.appendToQueue(songs)
       }
     )
     guard submitted else {

@@ -42,6 +42,64 @@ final class PagerScrollConfiguratorTests: XCTestCase {
     XCTAssertFalse(refreshed.bounces)
   }
 
+  func testOnlineListRowsDoNotBlockVerticalOrPagerScrolling() async throws {
+    let container = PreviewContainer.make()
+    let songs = (0..<60).map { previewSong("scroll-\($0)", "歌曲\($0)", "歌手") }
+    let host = UIHostingController(rootView:
+      TabView {
+        OnlineListView(songs: songs, playback: container.playback)
+          .tag(0)
+        Text("第二页")
+          .tag(1)
+      }
+      .tabViewStyle(.page(indexDisplayMode: .never))
+      .background(
+        PagerScrollConfigurator(enabled: true)
+          .frame(width: 0, height: 0)
+      )
+      .previewEnvironment(container)
+    )
+    let probeWindow = UIWindow(frame: UIScreen.main.bounds)
+    probeWindow.rootViewController = host
+    probeWindow.makeKeyAndVisible()
+    window = probeWindow
+    host.loadViewIfNeeded()
+    host.view.layoutIfNeeded()
+    for _ in 0..<20 {
+      await Task.yield()
+      try? await Task.sleep(nanoseconds: 10_000_000)
+    }
+
+    let views = Self.descendants(in: host.view)
+    let scrolls = views.compactMap { $0 as? UIScrollView }
+    guard let pager = scrolls.first(where: { $0.isPagingEnabled }),
+          let vertical = scrolls.first(where: {
+            !$0.isPagingEnabled && $0.contentSize.height > $0.bounds.height
+          }) else {
+      XCTFail("hosting 层级中应同时有分页滚动视图和纵向歌曲列表")
+      return
+    }
+
+    XCTAssertTrue(pager.isScrollEnabled, "首页横滑分页不能被歌曲行禁用")
+    XCTAssertTrue(vertical.isScrollEnabled, "歌曲列表纵向滚动不能被长按手势禁用")
+    XCTAssertTrue(pager.contentSize.width > pager.bounds.width,
+                  "首页分页滚动视图需保留多页内容宽度")
+    XCTAssertTrue(vertical.contentSize.height > vertical.bounds.height,
+                  "歌曲列表需保留超出一屏的内容高度")
+    XCTAssertTrue(vertical.panGestureRecognizer.isEnabled,
+                  "歌曲列表纵向 pan 手势需保持启用")
+    XCTAssertTrue(pager.panGestureRecognizer.isEnabled,
+                  "首页分页 pan 手势需保持启用")
+  }
+
+  private static func descendants(in view: UIView) -> [UIView] {
+    var result = [view]
+    for subview in view.subviews {
+      result.append(contentsOf: descendants(in: subview))
+    }
+    return result
+  }
+
   private func makeScroll() -> UIScrollView {
     let scroll = UIScrollView()
     scroll.isPagingEnabled = true

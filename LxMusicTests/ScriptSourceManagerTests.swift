@@ -296,11 +296,191 @@ final class ScriptSourceManagerTests: XCTestCase {
     XCTAssertEqual(manager.failedSourceNames, ["坏音源"])
   }
 
+  func testLoadExposesCandidatesWithActiveSourceFirst() async throws {
+    let defaults = UserDefaults(suiteName: "ScriptSourceManagerTests.\(UUID().uuidString)")!
+    let fixture = try makeStoreWithScripts([
+      ("音源A", sourceScript(name: "音源A", url: "https://cdn.example.com/a.mp3", fails: false)),
+      ("音源B", sourceScript(name: "音源B", url: "https://cdn.example.com/b.mp3", fails: false)),
+      ("音源C", sourceScript(name: "音源C", url: "https://cdn.example.com/c.mp3", fails: false)),
+    ])
+    defaults.set(fixture.metas[1].id, forKey: ScriptStore.apiSourceKey)
+    let manager = makeManager(store: fixture.store, defaults: defaults)
+
+    await manager.loadScript()
+
+    XCTAssertEqual(manager.sourceCandidates.map(\.id), [
+      fixture.metas[1].id, fixture.metas[0].id, fixture.metas[2].id,
+    ])
+    XCTAssertEqual(manager.sourceCandidates.map(\.name), ["音源B", "音源A", "音源C"])
+  }
+
+  func testLoadExcludesDisabledSourcesFromCandidates() async throws {
+    let defaults = UserDefaults(suiteName: "ScriptSourceManagerTests.\(UUID().uuidString)")!
+    let fixture = try makeStoreWithScripts([
+      ("音源A", sourceScript(name: "音源A", url: "https://cdn.example.com/a.mp3", fails: false)),
+      ("音源B", sourceScript(name: "音源B", url: "https://cdn.example.com/b.mp3", fails: false)),
+      ("音源C", sourceScript(name: "音源C", url: "https://cdn.example.com/c.mp3", fails: false)),
+    ])
+    fixture.store.setEnabled(fixture.metas[0].id, enabled: false)
+    fixture.store.setEnabled(fixture.metas[2].id, enabled: false)
+    defaults.set(fixture.metas[1].id, forKey: ScriptStore.apiSourceKey)
+    let manager = makeManager(store: fixture.store, defaults: defaults)
+
+    await manager.loadScript()
+
+    XCTAssertEqual(manager.sourceCandidates.map(\.id), [fixture.metas[1].id])
+    XCTAssertEqual(manager.sourceCandidates.map(\.name), ["音源B"])
+  }
+
+  func testLoadUsesFirstEnabledWhenActiveIsDisabled() async throws {
+    let defaults = UserDefaults(suiteName: "ScriptSourceManagerTests.\(UUID().uuidString)")!
+    let fixture = try makeStoreWithScripts([
+      ("音源A", sourceScript(name: "音源A", url: "https://cdn.example.com/a.mp3", fails: false)),
+      ("音源B", sourceScript(name: "音源B", url: "https://cdn.example.com/b.mp3", fails: false)),
+    ])
+    fixture.store.setEnabled(fixture.metas[0].id, enabled: false)
+    defaults.set(fixture.metas[0].id, forKey: ScriptStore.apiSourceKey)
+    let manager = makeManager(store: fixture.store, defaults: defaults)
+
+    await manager.loadScript()
+
+    XCTAssertEqual(manager.loadedSourceNames, ["音源B"])
+    XCTAssertEqual(manager.sourceCandidates.map(\.id), [fixture.metas[1].id])
+  }
+
+  func testLoadFallsBackToBundledWhenAllUserScriptsDisabled() async throws {
+    let defaults = UserDefaults(suiteName: "ScriptSourceManagerTests.\(UUID().uuidString)")!
+    let fixture = try makeStoreWithScripts([
+      ("音源A", sourceScript(name: "音源A", url: "https://cdn.example.com/a.mp3", fails: false)),
+    ])
+    try fixture.store.installBundledDefault(script, name: "内置音源")
+    fixture.store.setEnabled(fixture.metas[0].id, enabled: false)
+    defaults.set(fixture.metas[0].id, forKey: ScriptStore.apiSourceKey)
+    let manager = makeManager(store: fixture.store, defaults: defaults)
+
+    await manager.loadScript()
+
+    XCTAssertEqual(manager.loadedSourceNames, ["内置音源"])
+    XCTAssertEqual(manager.sourceCandidates.map(\.id), [ScriptSourceManager.bundledScriptID])
+  }
+
+  func testLoadIncludesBundledDefaultWhenActiveIsUserScript() async throws {
+    let directory = FileManager.default.temporaryDirectory
+      .appendingPathComponent(UUID().uuidString, isDirectory: true)
+    try FileManager.default.createDirectory(at: directory, withIntermediateDirectories: true)
+    let store = ScriptStore(directory: directory.appendingPathComponent("store", isDirectory: true))
+    let customURL = directory.appendingPathComponent("custom.js")
+    try sourceScript(
+      name: "自定义源", url: "https://cdn.example.com/custom.mp3", fails: false
+    ).write(to: customURL, atomically: true, encoding: .utf8)
+    let custom = try store.importScript(from: customURL)
+    let defaults = UserDefaults(suiteName: "ScriptSourceManagerTests.\(UUID().uuidString)")!
+    defaults.set(custom.id, forKey: ScriptStore.apiSourceKey)
+    let manager = ScriptSourceManager(
+      scriptStore: store,
+      httpClient: HTTPClient(),
+      preloadScript: preload,
+      bundledScript: script,
+      defaults: defaults
+    )
+
+    await manager.loadScript()
+
+    XCTAssertEqual(manager.sourceCandidates.map(\.id), [
+      custom.id, ScriptSourceManager.bundledScriptID,
+    ])
+    XCTAssertFalse(manager.sourceCandidates.isEmpty)
+  }
+
+  func testMusicURLUsesRequestedSourceID() async throws {
+    let defaults = UserDefaults(suiteName: "ScriptSourceManagerTests.\(UUID().uuidString)")!
+    let fixture = try makeStoreWithScripts([
+      ("音源A", sourceScript(name: "音源A", url: "https://cdn.example.com/a.mp3", fails: false)),
+      ("音源B", sourceScript(name: "音源B", url: "https://cdn.example.com/b.mp3", fails: false)),
+    ])
+    defaults.set(fixture.metas[1].id, forKey: ScriptStore.apiSourceKey)
+    let manager = makeManager(store: fixture.store, defaults: defaults)
+    await manager.loadScript()
+
+    let url = try await manager.musicURL(for: song(), sourceID: fixture.metas[0].id)
+
+    XCTAssertEqual(url.absoluteString, "https://cdn.example.com/a.mp3")
+  }
+
+  func testRawLyricUsesRequestedSourceID() async throws {
+    let defaults = UserDefaults(suiteName: "ScriptSourceManagerTests.\(UUID().uuidString)")!
+    let fixture = try makeStoreWithScripts([
+      ("音源A", lyricScript(name: "音源A", lyric: "[00:00.00]A")),
+      ("音源B", lyricScript(name: "音源B", lyric: "[00:00.00]B")),
+    ])
+    defaults.set(fixture.metas[1].id, forKey: ScriptStore.apiSourceKey)
+    let manager = makeManager(store: fixture.store, defaults: defaults)
+    await manager.loadScript()
+
+    let payload = try await manager.rawLyric(for: localSong(), sourceID: fixture.metas[0].id)
+
+    XCTAssertEqual(payload.lyric, "[00:00.00]A")
+  }
+
+  func testPicURLUsesRequestedSourceID() async throws {
+    let defaults = UserDefaults(suiteName: "ScriptSourceManagerTests.\(UUID().uuidString)")!
+    let fixture = try makeStoreWithScripts([
+      ("音源A", picScript(name: "音源A", url: "https://cdn.example.com/a.jpg")),
+      ("音源B", picScript(name: "音源B", url: "https://cdn.example.com/b.jpg")),
+    ])
+    defaults.set(fixture.metas[1].id, forKey: ScriptStore.apiSourceKey)
+    let manager = makeManager(store: fixture.store, defaults: defaults)
+    await manager.loadScript()
+
+    let url = await manager.picURL(for: localSong(), sourceID: fixture.metas[0].id)
+
+    XCTAssertEqual(url?.absoluteString, "https://cdn.example.com/a.jpg")
+  }
+
   private func song() -> MusicInfo {
     MusicInfo(
       id: "1", name: "song", singer: "artist", source: "kw",
       meta: ["songmid": .string("1")]
     )
+  }
+
+  private func localSong() -> MusicInfo {
+    MusicInfo(
+      id: "1", name: "song", singer: "artist", source: "local",
+      meta: ["fileName": .string("1.mp3")]
+    )
+  }
+
+  private func lyricScript(name: String, lyric: String) -> String {
+    """
+    // @name \(name)
+    const { EVENT_NAMES, on, send } = globalThis.lx
+    on(EVENT_NAMES.request, async ({ action }) => {
+      if (action !== 'lyric') throw new Error('unsupported action')
+      return { lyric: '\(lyric)' }
+    })
+    send(EVENT_NAMES.inited, {
+      sources: {
+        local: { type: 'music', actions: ['lyric'], qualitys: [] }
+      }
+    })
+    """
+  }
+
+  private func picScript(name: String, url: String) -> String {
+    """
+    // @name \(name)
+    const { EVENT_NAMES, on, send } = globalThis.lx
+    on(EVENT_NAMES.request, async ({ action }) => {
+      if (action !== 'pic') throw new Error('unsupported action')
+      return '\(url)'
+    })
+    send(EVENT_NAMES.inited, {
+      sources: {
+        local: { type: 'music', actions: ['pic'], qualitys: [] }
+      }
+    })
+    """
   }
 
   private func sourceScript(name: String, url: String?, fails: Bool) -> String {

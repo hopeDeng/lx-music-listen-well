@@ -11,6 +11,7 @@ final class PreviewCoverageTests: XCTestCase {
     XCTAssertTrue(source.contains("func previewOnlineList"))
     XCTAssertTrue(source.contains("PreviewFakeCommentService"))
     XCTAssertTrue(source.contains("PreviewFakeBoardService"))
+    XCTAssertTrue(source.contains("PreviewFakeArtistService"))
   }
 
   func testEveryViewFileHasMatchingPreviewCount() throws {

@@ -1,10 +1,35 @@
 import SwiftUI
 import UIKit
 
-/// 详情页接管 shell 顶栏：非 nil 时 topBar 显示返回按钮与详情标题。
+struct DetailChromeEntry {
+  let id: UUID
+  let title: String
+  let onBack: () -> Void
+}
+
 final class DetailChromeState: ObservableObject {
-  @Published var title: String?
-  @Published var onBack: (() -> Void)?
+  @Published private(set) var title: String?
+  @Published private(set) var onBack: (() -> Void)?
+  private var entries: [DetailChromeEntry] = []
+
+  func push(title: String, onBack: @escaping () -> Void) -> UUID {
+    let entry = DetailChromeEntry(id: UUID(), title: title, onBack: onBack)
+    entries.append(entry)
+    applyTop()
+    return entry.id
+  }
+
+  func remove(id: UUID) {
+    guard let index = entries.firstIndex(where: { $0.id == id }) else { return }
+    entries.remove(at: index)
+    applyTop()
+  }
+
+  private func applyTop() {
+    let top = entries.last
+    title = top?.title
+    onBack = top?.onBack
+  }
 }
 
 /// 导航壳，复刻 Android `src/screens/Home/`：
@@ -44,7 +69,10 @@ struct DrawerTabShell: View {
   ) {
     self.container = container
     _playback = ObservedObject(wrappedValue: container.playback)
-    _search = StateObject(wrappedValue: SearchViewModel(service: container.onlineService))
+    _search = StateObject(wrappedValue: SearchViewModel(
+      service: container.onlineService,
+      artistService: container.onlineService
+    ))
     _songList = StateObject(wrappedValue: SongListCategoryViewModel(service: container.onlineService, source: "kw"))
     _leaderboard = StateObject(wrappedValue: LeaderboardViewModel(service: container.onlineService))
     self.onOpenPlayer = onOpenPlayer
@@ -120,7 +148,8 @@ struct DrawerTabShell: View {
           SearchView(
             viewModel: search,
             playback: playback,
-            songListService: container.onlineService
+            songListService: container.onlineService,
+            artistService: container.onlineService
           )
         }
         .tag(LxNavTab.search)

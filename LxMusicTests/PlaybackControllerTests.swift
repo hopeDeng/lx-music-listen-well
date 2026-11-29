@@ -8,6 +8,7 @@ private final class FakePlayer: AudioPlaying {
   var errorMessage: String?
   var onNext: (() -> Void)?
   var onPrevious: (() -> Void)?
+  var onFailure: (() -> Void)?
   var played: [(MusicInfo, URL)] = []
   var pauseCount = 0
   var seeks: [Double] = []
@@ -20,6 +21,12 @@ private final class FakePlayer: AudioPlaying {
     current = music
     played.append((music, url))
   }
+  func failCurrentPlayback() {
+    errorMessage = "media failed"
+    state.isPlaying = false
+    onFailure?()
+  }
+
   func restoreCurrent(_ music: MusicInfo) {
     events.append("restore:\(music.id)")
     current = music
@@ -45,21 +52,42 @@ private final class FakePlayer: AudioPlaying {
 private final class FakeSource: SourceURLProviding {
   var isLoaded = true
   var error: Error?
-  /// 指定歌曲永远失败（模拟坏 URL）。
   var failingIDs: Set<String> = []
-  /// 前 N 次请求失败后成功（模拟瞬时错误）。
+  var failingSourceIDs: Set<String> = []
   var failuresRemaining = 0
+  var sourceCandidates: [ScriptSourceCandidate] = [
+    ScriptSourceCandidate(id: "default", name: ""),
+  ]
   var requested: [MusicInfo] = []
+  var requestedSourceIDs: [String] = []
+  var picURLs: [String: String] = [:]
+  var urlOverrides: [String: URL] = [:]
+
+  func picURL(for song: MusicInfo, sourceID: String) async -> URL? {
+    guard let value = picURLs[sourceID] else { return nil }
+    return URL(string: value)
+  }
 
   func musicURL(for song: MusicInfo) async throws -> URL {
+    try await musicURL(for: song, sourceID: sourceCandidates.first?.id ?? "")
+  }
+
+  func musicURL(for song: MusicInfo, sourceID: String) async throws -> URL {
     requested.append(song)
-    if failingIDs.contains(song.id) { throw SourceRuntimeError.initFailed("boom") }
+    requestedSourceIDs.append(sourceID)
+    if failingIDs.contains(song.id) || failingSourceIDs.contains(sourceID) {
+      throw SourceRuntimeError.initFailed("boom")
+    }
     if failuresRemaining > 0 {
       failuresRemaining -= 1
       throw SourceRuntimeError.initFailed("transient")
     }
     if let error { throw error }
-    return URL(string: "https://cdn.test/\(song.id).mp3")!
+    if let override = urlOverrides[sourceID] { return override }
+    if sourceID == "default" {
+      return URL(string: "https://cdn.test/\(song.id).mp3")!
+    }
+    return URL(string: "https://cdn.test/\(sourceID)/\(song.id).mp3")!
   }
 }
 
@@ -67,9 +95,15 @@ private final class FakeSource: SourceURLProviding {
 private final class FakeLyrics: LyricLoading {
   var lyrics: [String: Lyric] = [:]
   private(set) var requested: [MusicInfo] = []
+  private(set) var requestedSourceIDs: [String] = []
 
   func lyric(for song: MusicInfo) async -> Lyric? {
+    await lyric(for: song, sourceID: nil)
+  }
+
+  func lyric(for song: MusicInfo, sourceID: String?) async -> Lyric? {
     requested.append(song)
+    requestedSourceIDs.append(sourceID ?? "")
     return lyrics[song.id]
   }
 }
@@ -202,16 +236,17 @@ final class PlaybackControllerTests: XCTestCase {
     XCTAssertEqual(controller.currentIndex, 1)
   }
 
-  func testLoadFailureSetsError() async {
+  func testLoadFailureShowsToastInsteadOfError() async {
     let player = FakePlayer()
     let source = FakeSource()
     source.error = SourceRuntimeError.initFailed("boom")
     let controller = PlaybackController(player: player, sources: source)
 
     controller.play(queue: [song("a")], startingAt: 0)
-    await waitUntil { controller.errorMessage != nil }
+    await waitUntil { controller.toast != nil }
 
-    XCTAssertEqual(controller.errorMessage, "音源脚本初始化失败：boom")
+    XCTAssertEqual(controller.toast, "player__all_sources_failed")
+    XCTAssertNil(controller.errorMessage)
     XCTAssertTrue(player.played.isEmpty)
     XCTAssertEqual(controller.currentIndex, 0)
   }
@@ -268,7 +303,7 @@ final class PlaybackControllerTests: XCTestCase {
     let controller = PlaybackController(player: player, sources: source, lyrics: lyrics)
 
     controller.play(queue: [song("a")], startingAt: 0)
-    await waitUntil { controller.errorMessage != nil }
+    await waitUntil { controller.toast != nil }
 
     XCTAssertTrue(lyrics.requested.isEmpty)
     XCTAssertNil(controller.lyric)
@@ -743,7 +778,7 @@ final class PlaybackControllerTests: XCTestCase {
     return try? JSONDecoder().decode(PlaybackController.SavedPlayInfo.self, from: data)
   }
 
-  func testLoadFailureRetriesOnceThenAutoNext() async {
+  func testLoadFailureTriesEachSourceOnceThenAutoNext() async {
     let player = FakePlayer()
     let source = FakeSource()
     source.failingIDs = ["a"]
@@ -753,16 +788,20 @@ final class PlaybackControllerTests: XCTestCase {
     controller.play(queue: [song("a"), song("b")], startingAt: 0)
     await waitUntil { player.played.count == 1 }
 
-    XCTAssertEqual(source.requested.filter { $0.id == "a" }.count, 2) // 同曲重试一次
+    XCTAssertEqual(source.requested.filter { $0.id == "a" }.count, 1)
     XCTAssertEqual(controller.currentIndex, 1)
     XCTAssertEqual(player.played.last?.0.id, "b")
-    XCTAssertNil(controller.errorMessage) // 下一曲成功后错误清除
+    XCTAssertNil(controller.errorMessage)
   }
 
-  func testRetrySuccessDoesNotAutoNext() async {
+  func testFallbackSourceSuccessDoesNotAutoNext() async {
     let player = FakePlayer()
     let source = FakeSource()
-    source.failuresRemaining = 1
+    source.sourceCandidates = [
+      ScriptSourceCandidate(id: "active", name: "激活源"),
+      ScriptSourceCandidate(id: "second", name: "第二源"),
+    ]
+    source.failingSourceIDs = ["active"]
     let controller = PlaybackController(
       player: player, sources: source, defaults: freshDefaults(), autoNextDelay: 0
     )
@@ -770,10 +809,278 @@ final class PlaybackControllerTests: XCTestCase {
     await waitUntil { player.played.count == 1 }
     try? await Task.sleep(nanoseconds: 100_000_000)
 
-    XCTAssertEqual(source.requested.count, 2)
+    XCTAssertEqual(source.requestedSourceIDs, ["active", "second"])
+    XCTAssertEqual(player.played.last?.1.absoluteString, "https://cdn.test/second/a.mp3")
+    XCTAssertEqual(controller.currentPlayedSourceName, "第二源")
     XCTAssertEqual(controller.currentIndex, 0)
-    XCTAssertEqual(player.played.count, 1) // 重试成功不切歌
+    XCTAssertNil(controller.toast)
+  }
+
+  func testPlaybackSourceURLValidatorAcceptsOnlyAudioLikeURLs() {
+    XCTAssertFalse(PlaybackSourceURLValidator.isPlayable(
+      URL(string: "http://www.kuwo.cn/play_detail/38043971")!
+    ))
+    XCTAssertFalse(PlaybackSourceURLValidator.isPlayable(
+      URL(string: "https://example.com/song.html")!
+    ))
+    XCTAssertFalse(PlaybackSourceURLValidator.isPlayable(
+      URL(string: "https://example.com/song.HTM")!
+    ))
+    XCTAssertTrue(PlaybackSourceURLValidator.isPlayable(
+      URL(string: "https://cdn.example.com/song.mp3?token=abc")!
+    ))
+    XCTAssertTrue(PlaybackSourceURLValidator.isPlayable(
+      URL(fileURLWithPath: "/tmp/song.flac")
+    ))
+    XCTAssertTrue(PlaybackSourceURLValidator.isPlayable(
+      URL(string: "https://cdn.example.com/music/play_detail/track.mp3")!
+    ))
+  }
+
+  func testDetailPageURLIsRejectedAndNextSourceIsUsed() async {
+    let player = FakePlayer()
+    let source = FakeSource()
+    source.sourceCandidates = [
+      ScriptSourceCandidate(id: "active", name: "激活源"),
+      ScriptSourceCandidate(id: "second", name: "第二源"),
+    ]
+    source.urlOverrides = [
+      "active": URL(string: "http://www.kuwo.cn/play_detail/38043971")!,
+    ]
+    let controller = PlaybackController(
+      player: player, sources: source, defaults: freshDefaults(), autoNextDelay: 0
+    )
+
+    controller.play(queue: [song("a"), song("b")], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+    try? await Task.sleep(nanoseconds: 100_000_000)
+
+    XCTAssertEqual(source.requestedSourceIDs, ["active", "second"])
+    XCTAssertEqual(player.played.last?.1.absoluteString, "https://cdn.test/second/a.mp3")
+    XCTAssertEqual(controller.currentPlayedSourceName, "第二源")
+    XCTAssertNil(controller.toast)
+  }
+
+  func testAllDetailPageURLsShowToastAndAutoNext() async {
+    let player = FakePlayer()
+    let source = FakeSource()
+    source.sourceCandidates = [
+      ScriptSourceCandidate(id: "active", name: "激活源"),
+      ScriptSourceCandidate(id: "second", name: "第二源"),
+    ]
+    source.urlOverrides = [
+      "active": URL(string: "http://www.kuwo.cn/play_detail/38043971")!,
+      "second": URL(string: "https://www.kuwo.cn/play_detail/38043971")!,
+    ]
+    let controller = PlaybackController(
+      player: player, sources: source, defaults: freshDefaults(), autoNextDelay: 0.4
+    )
+
+    controller.play(queue: [song("a"), song("b")], startingAt: 0)
+    await waitUntil(timeout: 2) { controller.toast != nil }
+
+    XCTAssertEqual(source.requestedSourceIDs, ["active", "second"])
+    XCTAssertTrue(player.played.isEmpty)
+    XCTAssertNil(controller.currentPlayedSourceName)
+    await waitUntil(timeout: 2) { controller.currentIndex == 1 }
+  }
+
+  func testEngineFailureRetriesNextSource() async {
+    let player = FakePlayer()
+    let source = FakeSource()
+    source.sourceCandidates = [
+      ScriptSourceCandidate(id: "active", name: "激活源"),
+      ScriptSourceCandidate(id: "second", name: "第二源"),
+    ]
+    let controller = PlaybackController(
+      player: player, sources: source, defaults: freshDefaults(), autoNextDelay: 0
+    )
+
+    controller.play(queue: [song("a"), song("b")], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+    player.failCurrentPlayback()
+    await waitUntil { player.played.count == 2 }
+
+    XCTAssertEqual(source.requestedSourceIDs, ["active", "second"])
+    XCTAssertEqual(player.played.last?.1.absoluteString, "https://cdn.test/second/a.mp3")
+    XCTAssertEqual(controller.currentPlayedSourceName, "第二源")
+    XCTAssertEqual(controller.currentIndex, 0)
+    XCTAssertNil(controller.toast)
+  }
+
+  func testAllEngineFailuresShowToastAndAutoNext() async {
+    let player = FakePlayer()
+    let source = FakeSource()
+    source.sourceCandidates = [
+      ScriptSourceCandidate(id: "active", name: "激活源"),
+      ScriptSourceCandidate(id: "second", name: "第二源"),
+    ]
+    let controller = PlaybackController(
+      player: player, sources: source, defaults: freshDefaults(), autoNextDelay: 0.4
+    )
+
+    controller.play(queue: [song("a"), song("b")], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+    player.failCurrentPlayback()
+    await waitUntil { player.played.count == 2 }
+    player.failCurrentPlayback()
+    await waitUntil(timeout: 2) { controller.toast != nil }
+
+    XCTAssertEqual(source.requestedSourceIDs, ["active", "second"])
+    XCTAssertNil(controller.currentPlayedSourceName)
+    await waitUntil(timeout: 2) { controller.currentIndex == 1 }
+  }
+
+  func testEngineFailureUsesCurrentCandidatesWhenSourceListShrinks() async {
+    let player = FakePlayer()
+    let source = FakeSource()
+    source.sourceCandidates = [
+      ScriptSourceCandidate(id: "active", name: "激活源"),
+      ScriptSourceCandidate(id: "second", name: "第二源"),
+    ]
+    source.urlOverrides = [
+      "third": URL(string: "https://cdn.test/third/a.mp3")!,
+    ]
+    let controller = PlaybackController(
+      player: player, sources: source, defaults: freshDefaults(), autoNextDelay: 10
+    )
+
+    controller.play(queue: [song("a")], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+    player.failCurrentPlayback()
+    await waitUntil { player.played.count == 2 }
+    source.sourceCandidates = [ScriptSourceCandidate(id: "third", name: "第三源")]
+    player.failCurrentPlayback()
+    await waitUntil { source.requestedSourceIDs.contains("third") }
+
+    XCTAssertEqual(player.played.last?.1.absoluteString, "https://cdn.test/third/a.mp3")
+    XCTAssertEqual(controller.currentPlayedSourceName, "第三源")
+  }
+
+  func testLoadFailureStopsPreviousPlaybackWhenAllSourcesFail() async {
+    let player = FakePlayer()
+    let source = FakeSource()
+    source.failingIDs = ["b"]
+    let controller = PlaybackController(
+      player: player, sources: source, defaults: freshDefaults(), autoNextDelay: 10
+    )
+
+    controller.play(queue: [song("a"), song("b")], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+    player.state.isPlaying = true
+    let pausesBefore = player.pauseCount
+
+    controller.playNext()
+    await waitUntil(timeout: 2) { player.pauseCount > pausesBefore }
+
+    XCTAssertGreaterThan(player.pauseCount, pausesBefore)
+  }
+
+  func testFallbackSuccessLoadsLyricFromSuccessfulSource() async {
+    let player = FakePlayer()
+    let source = FakeSource()
+    source.sourceCandidates = [
+      ScriptSourceCandidate(id: "active", name: "激活源"),
+      ScriptSourceCandidate(id: "second", name: "第二源"),
+    ]
+    source.failingSourceIDs = ["active"]
+    let lyrics = FakeLyrics()
+    let controller = PlaybackController(
+      player: player, sources: source, lyrics: lyrics,
+      defaults: freshDefaults(), autoNextDelay: 0
+    )
+    controller.play(queue: [song("a")], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+    try? await Task.sleep(nanoseconds: 100_000_000)
+
+    XCTAssertEqual(lyrics.requestedSourceIDs, ["second"])
+  }
+
+  func testFallbackSuccessLoadsCoverFromSuccessfulSource() async {
+    let player = FakePlayer()
+    let source = FakeSource()
+    source.sourceCandidates = [
+      ScriptSourceCandidate(id: "active", name: "激活源"),
+      ScriptSourceCandidate(id: "second", name: "第二源"),
+    ]
+    source.failingSourceIDs = ["active"]
+    source.picURLs = ["second": "https://cdn.test/second/cover.jpg"]
+    let controller = PlaybackController(
+      player: player, sources: source, defaults: freshDefaults(), autoNextDelay: 0
+    )
+    controller.play(queue: [song("a")], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+    try? await Task.sleep(nanoseconds: 100_000_000)
+
+    XCTAssertEqual(player.refreshedArtworkURLs.last, "https://cdn.test/second/cover.jpg")
+  }
+
+  func testFallbackSuccessOverridesExistingCoverWithSuccessfulSource() async {
+    let player = FakePlayer()
+    let source = FakeSource()
+    source.sourceCandidates = [
+      ScriptSourceCandidate(id: "active", name: "激活源"),
+      ScriptSourceCandidate(id: "second", name: "第二源"),
+    ]
+    source.failingSourceIDs = ["active"]
+    source.picURLs = ["second": "https://cdn.test/second/cover.jpg"]
+    let controller = PlaybackController(
+      player: player, sources: source, defaults: freshDefaults(), autoNextDelay: 0
+    )
+    let withCover = MusicInfo(
+      id: "a", name: "song-a", singer: "artist", source: "kw",
+      picUrl: "https://platform.test/cover.jpg"
+    )
+    controller.play(queue: [withCover], startingAt: 0)
+    await waitUntil { player.played.count == 1 }
+    try? await Task.sleep(nanoseconds: 100_000_000)
+
+    XCTAssertEqual(player.refreshedArtworkURLs.last, "https://cdn.test/second/cover.jpg")
+  }
+
+  func testAllSourceFailuresShowsToastAndAutoNext() async {
+    let player = FakePlayer()
+    let source = FakeSource()
+    source.sourceCandidates = [
+      ScriptSourceCandidate(id: "active", name: "激活源"),
+      ScriptSourceCandidate(id: "second", name: "第二源"),
+    ]
+    source.failingIDs = ["a"]
+    let controller = PlaybackController(
+      player: player, sources: source, defaults: freshDefaults(), autoNextDelay: 0.4
+    )
+    controller.play(queue: [song("a"), song("b")], startingAt: 0)
+
+    await waitUntil(timeout: 2) { controller.toast != nil }
+
+    XCTAssertEqual(source.requestedSourceIDs, ["active", "second"])
     XCTAssertNil(controller.errorMessage)
+    XCTAssertNil(controller.currentPlayedSourceName)
+    await waitUntil(timeout: 2) { controller.currentIndex == 1 }
+    XCTAssertEqual(controller.currentIndex, 1)
+  }
+
+  func testConsecutiveFailuresGetDistinctToastIDs() async {
+    let player = FakePlayer()
+    let source = FakeSource()
+    source.sourceCandidates = [
+      ScriptSourceCandidate(id: "default", name: ""),
+    ]
+    source.failingIDs = ["a", "b"]
+    let controller = PlaybackController(
+      player: player, sources: source, defaults: freshDefaults(), autoNextDelay: 10
+    )
+
+    controller.play(queue: [song("a")], startingAt: 0)
+    await waitUntil { controller.toast != nil }
+    let firstToastID = controller.toastID
+    XCTAssertNotNil(firstToastID)
+
+    controller.play(queue: [song("b")], startingAt: 0)
+    await waitUntil { controller.toastID != nil && controller.toastID != firstToastID }
+
+    XCTAssertNotNil(controller.toastID)
+    XCTAssertNotEqual(controller.toastID, firstToastID)
   }
 
   func testTimeoutPlayedModeExitsAfterSongEnd() async {
@@ -875,6 +1182,18 @@ final class PlaybackControllerTests: XCTestCase {
     XCTAssertEqual(player.seeks, [42])
   }
 
+  func testRestoreShowsSavedPlayedSourceName() {
+    let defaults = freshDefaults()
+    let info = PlaybackController.SavedPlayInfo(
+      songs: [song("a")], index: 0, time: 10, sourceName: "激活源"
+    )
+    defaults.set(try! JSONEncoder().encode(info), forKey: PlaybackController.savedPlayInfoKey)
+
+    let controller = PlaybackController(player: FakePlayer(), sources: FakeSource(), defaults: defaults)
+
+    XCTAssertEqual(controller.currentPlayedSourceName, "激活源")
+  }
+
   func testRestoreAppliesSavedTimeWhenSongLoads() async {
     let defaults = freshDefaults()
     defaults.set(true, forKey: "player.isSavePlayTime")
@@ -964,17 +1283,18 @@ final class PlaybackControllerTests: XCTestCase {
     let s = source("LxMusic/Core/Playback/PlaybackController.swift")
     let container = source("LxMusic/App/AppContainer.swift")
     let engine = source("LxMusic/Core/Player/PlayerEngine.swift")
-    let helpers = (s.components(separatedBy: "private func hydratedCover(for song: MusicInfo) async -> MusicInfo").last ?? "")
+    let helpers = (s.components(separatedBy: "private func hydratedCover(for song: MusicInfo, sourceID: String?) async -> MusicInfo").last ?? "")
       .components(separatedBy: "private func loadAndPlayCurrent()").first ?? ""
     let load = (s.components(separatedBy: "private func loadAndPlayCurrent()").last ?? "")
-      .components(separatedBy: "private func loadLyric(for song: MusicInfo)").first ?? ""
+      .components(separatedBy: "private func loadLyric(for song: MusicInfo, sourceID: String?)").first ?? ""
     let restore = (engine.components(separatedBy: "func restoreCurrent(_ music: MusicInfo)").last ?? "")
       .components(separatedBy: "\n  }").first ?? ""
 
     XCTAssertTrue(s.contains("private let coverResolver: OnlineCoverResolving"))
     XCTAssertTrue(s.contains("coverResolver: OnlineCoverResolving = NoopOnlineCoverResolver()"))
     XCTAssertTrue(container.contains("coverResolver: coverResolver"))
-    XCTAssertTrue(helpers.contains("private func hydrateCurrentCover(for song: MusicInfo, at index: Int) async"))
+    XCTAssertTrue(helpers.contains("private func hydrateCurrentCover(for song: MusicInfo, at index: Int, sourceID: String?) async"))
+    XCTAssertTrue(helpers.contains("sources.picURL(for: song, sourceID: sourceID)"))
     XCTAssertTrue(helpers.contains("trimmingCharacters(in: .whitespacesAndNewlines)"))
     XCTAssertTrue(helpers.contains("queue[index] = hydrated"))
     XCTAssertTrue(helpers.contains("player.restoreCurrent(hydrated)"))
@@ -986,20 +1306,20 @@ final class PlaybackControllerTests: XCTestCase {
     } else {
       XCTFail("restoreCurrent / refreshNowPlayingArtwork 片段缺失")
     }
-    XCTAssertTrue(load.contains("await hydrateCurrentCover(for: song, at: index)"))
+    XCTAssertTrue(load.contains("await hydrateCurrentCover(for: song, at: index, sourceID: candidate.id)"))
     XCTAssertFalse(restore.contains("nowPlaying.update("))
     if let play = load.range(of: "player.play(song, url: url)"),
        let seek = load.range(of: "player.seek(to: time)"),
-       let lyric = load.range(of: "loadLyric(for: song)"),
-       let hydration = load.range(of: "await hydrateCurrentCover(for: song, at: index)") {
+       let lyric = load.range(of: "loadLyric(for: song, sourceID: candidate.id)"),
+       let hydration = load.range(of: "await hydrateCurrentCover(for: song, at: index, sourceID: candidate.id)") {
       XCTAssertLessThan(play.lowerBound, seek.lowerBound)
       XCTAssertLessThan(seek.lowerBound, lyric.lowerBound)
       XCTAssertLessThan(lyric.lowerBound, hydration.lowerBound)
     } else {
       XCTFail("player.play / seek / loadLyric / hydration 片段缺失")
     }
-    if let lyric = load.range(of: "loadLyric(for: song)"),
-       let hydration = load.range(of: "await hydrateCurrentCover(for: song, at: index)") {
+    if let lyric = load.range(of: "loadLyric(for: song, sourceID: candidate.id)"),
+       let hydration = load.range(of: "await hydrateCurrentCover(for: song, at: index, sourceID: candidate.id)") {
       let lyricToHydration = String(load[lyric.upperBound..<hydration.lowerBound])
       XCTAssertTrue(lyricToHydration.contains("loadingSongID = nil"))
     } else {

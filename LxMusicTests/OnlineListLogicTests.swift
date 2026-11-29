@@ -76,6 +76,22 @@ final class OnlineListLogicTests: XCTestCase {
     XCTAssertEqual(multiSelectValues(at: [0, 3, 2], in: ids), ["a", "c"])
   }
 
+  func testOnlineSongSelectionKeysDisambiguateDuplicates() {
+    let songs = [
+      OnlineSong(musicInfo: MusicInfo(id: "same", name: "A", singer: "X", source: "kw")),
+      OnlineSong(musicInfo: MusicInfo(id: "other", name: "B", singer: "Y", source: "kw")),
+      OnlineSong(musicInfo: MusicInfo(id: "same", name: "C", singer: "Z", source: "kw")),
+    ]
+
+    let keys = onlineSongSelectionKeys(songs)
+
+    XCTAssertEqual(keys.count, 3)
+    XCTAssertEqual(Set(keys).count, 3)
+    XCTAssertEqual(keys[0], OnlineSongSelectionKey(source: "kw", id: "same", occurrence: 0))
+    XCTAssertEqual(keys[1], OnlineSongSelectionKey(source: "kw", id: "other", occurrence: 0))
+    XCTAssertEqual(keys[2], OnlineSongSelectionKey(source: "kw", id: "same", occurrence: 1))
+  }
+
   func testAddToPlaylistCommitFiltersInvalidTargetsAndWritesBeforeQueueRemoval() {
     let infos = [MusicInfo(id: "1", name: "歌曲1", singer: "歌手", source: "kw")]
     var events: [String] = []
@@ -114,5 +130,26 @@ final class OnlineListLogicTests: XCTestCase {
 
     XCTAssertFalse(submitted)
     XCTAssertTrue(events.isEmpty)
+  }
+
+  func testAddToPlaylistCommitAppendsToPlayQueueTarget() {
+    let infos = [MusicInfo(id: "1", name: "歌曲1", singer: "歌手", source: "kw")]
+    var events: [String] = []
+    let submitted = AddToPlaylistCommit.execute(
+      infos: infos,
+      selectedIDs: [UserLibraryStore.tempID],
+      validTargetIDs: [UserLibraryStore.tempID, "a"],
+      isMove: false,
+      sourceListID: nil,
+      tempID: UserLibraryStore.tempID,
+      locationType: nil,
+      add: { songs, ids, location in events.append("add:\(ids.joined(separator: ",")):\(location ?? "-")") },
+      move: { _, _, _, _ in events.append("move") },
+      removeFromQueue: { _ in events.append("remove") },
+      appendToQueue: { songs in events.append("queue:\(songs.count)") }
+    )
+
+    XCTAssertTrue(submitted)
+    XCTAssertEqual(events, ["add:temp:-", "queue:1"])
   }
 }

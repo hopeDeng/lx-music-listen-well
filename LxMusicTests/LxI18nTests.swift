@@ -25,4 +25,10 @@ final class LxI18nTests: XCTestCase {
     let i18n = LxI18n(langId: "en-us")
     XCTAssertFalse(i18n.t("cancel").isEmpty)
   }
+
+  func testArtistTypeLocalization() {
+    XCTAssertEqual(LxI18n(langId: "zh-cn").t("search_type_artist"), "艺人")
+    XCTAssertEqual(LxI18n(langId: "zh-tw").t("search_type_artist"), "藝人")
+    XCTAssertEqual(LxI18n(langId: "en-us").t("search_type_artist"), "Artist")
+  }
 }

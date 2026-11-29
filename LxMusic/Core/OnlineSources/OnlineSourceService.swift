@@ -237,6 +237,106 @@ final class OnlineSourceService {
     )
   }
 
+  func artistSearch(source: String, text: String, page: Int, limit: Int = 20) async throws -> OnlineArtistSearchResult {
+    let value = try await invoke(
+      cacheKey: "artist-search|\(source)|\(page)|\(limit)|\(text)",
+      source: source,
+      module: "artist",
+      method: "search",
+      arguments: [text, page, limit]
+    )
+    let object = try objectValue(value)
+    let list = (object["list"]?.arrayValue ?? []).map {
+      OnlineArtist(raw: $0.objectValue ?? [:], fallbackSource: source)
+    }
+    let total = object["total"]?.intValue ?? list.count
+    let effectiveLimit = object["limit"]?.intValue ?? limit
+    let allPage = object["allPage"]?.intValue
+      ?? max(1, Int(ceil(Double(total) / Double(max(effectiveLimit, 1)))))
+    return OnlineArtistSearchResult(
+      list: list,
+      allPage: allPage,
+      total: total,
+      limit: effectiveLimit,
+      source: object["source"]?.stringValue ?? source
+    )
+  }
+
+  func artistDetail(source: String, artist: OnlineArtist) async throws -> OnlineArtistDetail {
+    let value = try await invoke(
+      cacheKey: "artist-detail|\(source)|\(artist.id)",
+      source: source,
+      module: "artist",
+      method: "detail",
+      arguments: [artist.legacyObject]
+    )
+    return OnlineArtistDetail(
+      raw: try objectValue(value),
+      fallbackSource: source,
+      fallback: artist
+    )
+  }
+
+  func artistSongs(source: String, artist: OnlineArtist, page: Int, limit: Int = 20) async throws -> OnlineSearchResult {
+    let value = try await invoke(
+      cacheKey: "artist-songs|\(source)|\(artist.id)|\(page)|\(limit)",
+      source: source,
+      module: "artist",
+      method: "songs",
+      arguments: [artist.legacyObject, page, limit]
+    )
+    return try searchResult(from: value, source: source, fallbackLimit: limit)
+  }
+
+  func artistAlbums(source: String, artist: OnlineArtist, page: Int, limit: Int = 20) async throws -> OnlineSongListResult {
+    let value = try await invoke(
+      cacheKey: "artist-albums|\(source)|\(artist.id)|\(page)|\(limit)",
+      source: source,
+      module: "artist",
+      method: "albums",
+      arguments: [artist.legacyObject, page, limit]
+    )
+    let object = try objectValue(value)
+    let lists = (object["list"]?.arrayValue ?? []).map {
+      OnlineSongList(raw: $0.objectValue ?? [:], fallbackSource: source)
+    }
+    let total = object["total"]?.intValue ?? lists.count
+    let effectiveLimit = object["limit"]?.intValue ?? limit
+    let allPage = object["allPage"]?.intValue
+      ?? max(1, Int(ceil(Double(total) / Double(max(effectiveLimit, 1)))))
+    return OnlineSongListResult(
+      list: lists,
+      allPage: allPage,
+      total: total,
+      limit: effectiveLimit,
+      source: object["source"]?.stringValue ?? source
+    )
+  }
+
+  func artistAlbumSongs(
+    source: String,
+    artist: OnlineArtist,
+    album: OnlineSongList,
+    page: Int,
+    limit: Int = 20
+  ) async throws -> OnlineSearchResult {
+    var albumObject: [String: Any] = [
+      "id": album.id,
+      "name": album.name,
+      "source": album.source,
+    ]
+    if let img = album.img { albumObject["img"] = img }
+    if let author = album.author { albumObject["author"] = author }
+    let value = try await invoke(
+      cacheKey: "artist-album-songs|\(source)|\(artist.id)|\(album.id)|\(page)|\(limit)",
+      source: source,
+      module: "artist",
+      method: "albumSongs",
+      arguments: [artist.legacyObject, albumObject, page, limit]
+    )
+    return try searchResult(from: value, source: source, fallbackLimit: limit)
+  }
+
   private func searchResult(from value: JSONValue, source: String, fallbackLimit: Int) throws -> OnlineSearchResult {
     let object = try objectValue(value)
     let songs = songs(from: object["list"], source: source)
@@ -272,8 +372,10 @@ final class OnlineSourceService {
     arguments: [Any]
   ) async throws -> JSONValue {
     let json: String
+    let didFetch: Bool
     if let cacheKey = cacheKey, let cached = cache.value(for: cacheKey) {
       json = cached
+      didFetch = false
     } else {
       json = try await runtime.call(
         source: source,
@@ -281,14 +383,18 @@ final class OnlineSourceService {
         method: method,
         arguments: arguments
       )
-      if let cacheKey = cacheKey {
-        cache.set(json, for: cacheKey)
-      }
+      didFetch = true
     }
 
     let envelope = try JSONDecoder().decode(Envelope.self, from: Data(json.utf8))
     guard envelope.ok else {
+      if let cacheKey = cacheKey {
+        cache.remove(for: cacheKey)
+      }
       throw OnlineSourceError.javascript(envelope.error ?? "unknown")
+    }
+    if didFetch, let cacheKey = cacheKey {
+      cache.set(json, for: cacheKey)
     }
     return envelope.result ?? .null
   }
@@ -325,4 +431,70 @@ protocol OnlineSongListProviding {
   func songListDetail(source: String, id: String, page: Int, limit: Int) async throws -> OnlineSongListDetail
 }
 
-extension OnlineSourceService: OnlineSearching, OnlineBoardProviding, OnlineSongListProviding, OnlineCommentProviding {}
+protocol OnlineArtistProviding {
+  func artistSearch(source: String, text: String, page: Int, limit: Int) async throws -> OnlineArtistSearchResult
+  func artistDetail(source: String, artist: OnlineArtist) async throws -> OnlineArtistDetail
+  func artistSongs(source: String, artist: OnlineArtist, page: Int, limit: Int) async throws -> OnlineSearchResult
+  func artistAlbums(source: String, artist: OnlineArtist, page: Int, limit: Int) async throws -> OnlineSongListResult
+  func artistAlbumSongs(
+    source: String,
+    artist: OnlineArtist,
+    album: OnlineSongList,
+    page: Int,
+    limit: Int
+  ) async throws -> OnlineSearchResult
+}
+
+extension OnlineSourceService: OnlineSearching, OnlineBoardProviding, OnlineSongListProviding, OnlineCommentProviding, OnlineArtistProviding {}
+
+struct ArtistAlbumSongListService: OnlineSongListProviding {
+  private let artistService: OnlineArtistProviding
+  private let artist: OnlineArtist
+  private let album: OnlineSongList
+
+  init(artistService: OnlineArtistProviding, artist: OnlineArtist, album: OnlineSongList) {
+    self.artistService = artistService
+    self.artist = artist
+    self.album = album
+  }
+
+  func songListSearch(source: String, text: String, page: Int, limit: Int) async throws -> OnlineSongListResult {
+    throw OnlineSourceError.invalidResponse
+  }
+
+  func songListTags(source: String) async throws -> OnlineSongListTagInfo {
+    throw OnlineSourceError.invalidResponse
+  }
+
+  func songListByTag(
+    source: String,
+    sortId: String,
+    tagId: String,
+    page: Int,
+    limit: Int
+  ) async throws -> OnlineSongListResult {
+    throw OnlineSourceError.invalidResponse
+  }
+
+  func songListDetail(source: String, id: String, page: Int, limit: Int) async throws -> OnlineSongListDetail {
+    let result = try await artistService.artistAlbumSongs(
+      source: source,
+      artist: artist,
+      album: album,
+      page: page,
+      limit: limit
+    )
+    var info: [String: JSONValue] = ["name": .string(album.name)]
+    if let img = album.img { info["img"] = .string(img) }
+    if let author = album.author { info["author"] = .string(author) }
+    if let playCount = album.playCount { info["playCount"] = .string(playCount) }
+    return OnlineSongListDetail(
+      list: result.list,
+      allPage: result.allPage,
+      total: result.total,
+      limit: result.limit,
+      source: result.source,
+      info: OnlineSongListInfo(raw: info)
+    )
+  }
+}

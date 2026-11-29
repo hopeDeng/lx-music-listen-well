@@ -49,6 +49,26 @@ final class OnlineSourceServiceTests: XCTestCase {
     XCTAssertEqual(count, 1)
   }
 
+  func testFailureResponseIsNotCached() async throws {
+    var responses = [
+      #"{"ok":false,"error":"boom"}"#,
+      envelope(#"{"list":[{"songmid":"1","name":"A","singer":"B","source":"kw"}],"allPage":1,"total":1,"limit":30,"source":"kw"}"#),
+    ]
+    let caller = FakeCaller { _, _, _ in responses.removeFirst() }
+    let service = OnlineSourceService(runtime: caller, cache: OnlineSourceCache(ttl: 60))
+
+    do {
+      _ = try await service.search(source: "kw", text: "a", page: 1, limit: 30)
+      XCTFail("expected javascript error")
+    } catch {
+      XCTAssertEqual(error.localizedDescription, "在线源返回错误：boom")
+    }
+
+    let result = try await service.search(source: "kw", text: "a", page: 1, limit: 30)
+    XCTAssertEqual(result.list.first?.name, "A")
+    XCTAssertEqual(caller.calls.count, 2)
+  }
+
   func testTipSearchUsesKW() async throws {
     let caller = FakeCaller { source, module, method in
       XCTAssertEqual(source, "kw")
@@ -225,5 +245,97 @@ final class OnlineSourceServiceTests: XCTestCase {
     } catch OnlineSourceError.javascript(let message) {
       XCTAssertEqual(message, "boom")
     }
+  }
+
+  func testArtistSearchParsesAndCaches() async throws {
+    var count = 0
+    let caller = FakeCaller { source, module, method in
+      XCTAssertEqual(source, "tx")
+      XCTAssertEqual(module, "artist")
+      XCTAssertEqual(method, "search")
+      count += 1
+      return envelope(#"{"list":[{"id":"tx-artist","name":"周杰伦","img":"https://i/a.jpg","source":"tx","infos":[{"label":"地区","value":"中国台湾"}]}],"allPage":3,"total":60,"limit":20,"source":"tx"}"#)
+    }
+    let service = OnlineSourceService(runtime: caller, cache: OnlineSourceCache(ttl: 60))
+    let result = try await service.artistSearch(source: "tx", text: "周杰伦", page: 1, limit: 20)
+    XCTAssertEqual(result.list.first?.name, "周杰伦")
+    XCTAssertEqual(result.list.first?.source, "tx")
+    XCTAssertEqual(result.list.first?.infos.first?.label, "地区")
+    XCTAssertEqual(result.allPage, 3)
+    XCTAssertEqual(result.total, 60)
+    _ = try await service.artistSearch(source: "tx", text: "周杰伦", page: 1, limit: 20)
+    XCTAssertEqual(count, 1)
+    let arguments = try XCTUnwrap(caller.calls.first?.3)
+    XCTAssertEqual(arguments[0] as? String, "周杰伦")
+    XCTAssertEqual(arguments[1] as? Int, 1)
+    XCTAssertEqual(arguments[2] as? Int, 20)
+  }
+
+  func testArtistDetailSongsAndAlbumsCallArtistModule() async throws {
+    let caller = FakeCaller { _, module, method in
+      XCTAssertEqual(module, "artist")
+      switch method {
+      case "detail":
+        return envelope(#"{"id":"tx-artist","name":"周杰伦","img":"https://i/a.jpg","desc":"简介","infos":[{"label":"歌曲数","value":"407"}],"source":"tx"}"#)
+      case "songs":
+        return envelope(#"{"list":[{"songmid":"tx-song","name":"晴天","singer":"周杰伦","source":"tx"}],"allPage":2,"total":40,"limit":20,"source":"tx"}"#)
+      case "albums":
+        return envelope(#"{"list":[{"id":"tx-album","name":"叶惠美","author":"周杰伦","img":"https://i/album.jpg","source":"tx"}],"allPage":1,"total":10,"limit":20,"source":"tx"}"#)
+      default:
+        XCTFail("unexpected artist method \(method)")
+        return envelope("{}")
+      }
+    }
+    let service = OnlineSourceService(runtime: caller, cache: OnlineSourceCache(ttl: 60))
+    let artist = OnlineArtist(id: "tx-artist", name: "周杰伦", img: "https://i/a.jpg", desc: nil, infos: [], source: "tx", raw: [:])
+
+    let detail = try await service.artistDetail(source: "tx", artist: artist)
+    XCTAssertEqual(detail.name, "周杰伦")
+    XCTAssertEqual(detail.desc, "简介")
+    XCTAssertEqual(detail.infos.map(\.value), ["407"])
+
+    let songs = try await service.artistSongs(source: "tx", artist: artist, page: 2, limit: 20)
+    XCTAssertEqual(songs.list.first?.name, "晴天")
+    XCTAssertEqual(songs.allPage, 2)
+
+    let albums = try await service.artistAlbums(source: "tx", artist: artist, page: 1, limit: 20)
+    XCTAssertEqual(albums.list.first?.name, "叶惠美")
+    XCTAssertEqual(albums.list.first?.id, "tx-album")
+
+    XCTAssertEqual(caller.calls.map(\.2), ["detail", "songs", "albums"])
+    let detailArgument = try XCTUnwrap(caller.calls[0].3.first as? [String: Any])
+    XCTAssertEqual(detailArgument["id"] as? String, "tx-artist")
+    XCTAssertEqual(caller.calls[1].3[1] as? Int, 2)
+  }
+
+  func testArtistAlbumSongsCallsArtistModule() async throws {
+    let caller = FakeCaller { _, module, method in
+      XCTAssertEqual(module, "artist")
+      XCTAssertEqual(method, "albumSongs")
+      return envelope(#"{"list":[{"songmid":"tx-album-song","name":"晴天","singer":"周杰伦","source":"tx","albumName":"叶惠美","albumId":"tx-album"}],"allPage":1,"total":1,"limit":20,"source":"tx"}"#)
+    }
+    let service = OnlineSourceService(runtime: caller, cache: OnlineSourceCache(ttl: 60))
+    let artist = OnlineArtist(id: "tx-artist", name: "周杰伦", img: nil, desc: nil, infos: [], source: "tx", raw: [:])
+    let album = OnlineSongList(raw: [
+      "id": .string("tx-album"),
+      "name": .string("叶惠美"),
+      "source": .string("tx"),
+    ], fallbackSource: "tx")
+
+    let result = try await service.artistAlbumSongs(
+      source: "tx",
+      artist: artist,
+      album: album,
+      page: 1,
+      limit: 20
+    )
+
+    XCTAssertEqual(result.list.first?.name, "晴天")
+    XCTAssertEqual(result.list.first?.albumName, "叶惠美")
+    let arguments = try XCTUnwrap(caller.calls.first?.3)
+    let albumArgument = try XCTUnwrap(arguments[1] as? [String: Any])
+    XCTAssertEqual(albumArgument["id"] as? String, "tx-album")
+    XCTAssertEqual(arguments[2] as? Int, 1)
+    XCTAssertEqual(arguments[3] as? Int, 20)
   }
 }

@@ -8,6 +8,7 @@ struct MultipleModeBar: View {
   /// 当前列表总数，用于全选/反选判定
   let count: Int
   var onExit: () -> Void = {}
+  var onMore: (() -> Void)? = nil
 
   @EnvironmentObject private var themeManager: LxThemeManager
   @EnvironmentObject private var i18n: LxI18n
@@ -33,6 +34,17 @@ struct MultipleModeBar: View {
       barButton(title: i18n.t("list_select_cancel")) {
         model.reset()
         onExit()
+      }
+      if let onMore {
+        Button(action: onMore) {
+          Image(systemName: "ellipsis.circle")
+            .font(.system(size: 17))
+            .foregroundColor(themeManager.color("c-button-font"))
+            .padding(.horizontal, 14)
+            .frame(maxHeight: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
       }
     }
     .frame(height: 40)

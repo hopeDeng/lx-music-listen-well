@@ -71,6 +71,29 @@ struct RootView: View {
           }
       }
     }
+    .overlay(alignment: .top) {
+      if let toast = playback.toast {
+        Text(i18n.t(toast))
+          .font(.system(size: 13, weight: .medium))
+          .foregroundColor(LxTheme.text)
+          .padding(.horizontal, 16)
+          .padding(.vertical, 10)
+          .background(LxTheme.surface2.opacity(0.96))
+          .clipShape(Capsule())
+          .overlay(Capsule().stroke(LxTheme.line, lineWidth: 1))
+          .padding(.top, 8)
+          .transition(.move(edge: .top).combined(with: .opacity))
+          .task {
+            let id = playback.toastID
+            try? await Task.sleep(nanoseconds: 2_500_000_000)
+            if playback.toastID == id {
+              playback.toast = nil
+              playback.toastID = nil
+            }
+          }
+      }
+    }
+    .animation(.easeInOut(duration: 0.2), value: playback.toast)
     .preferredColorScheme(
       ThemeDecision.prefersDarkAppearance(isDarkTheme: themeManager.active.isDark) ? .dark : .light
     )

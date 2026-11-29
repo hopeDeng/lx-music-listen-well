@@ -64,6 +64,62 @@ struct PreviewFakeSearchService: OnlineSearching {
   }
 }
 
+struct PreviewFakeArtistService: OnlineArtistProviding {
+  func artistSearch(source: String, text: String, page: Int, limit: Int) async throws -> OnlineArtistSearchResult {
+    let artist = OnlineArtist(
+      raw: ["id": .string("artist-1"), "name": .string(text), "source": .string(source)],
+      fallbackSource: source
+    )
+    return OnlineArtistSearchResult(
+      list: [artist], allPage: 1, total: 1, limit: limit, source: source
+    )
+  }
+  func artistDetail(source: String, artist: OnlineArtist) async throws -> OnlineArtistDetail {
+    OnlineArtistDetail(
+      raw: [
+        "name": .string(artist.name),
+        "desc": .string("华语歌手"),
+        "infos": .array([.object(["label": .string("地区"), "value": .string("中国台湾")])]),
+      ],
+      fallbackSource: source,
+      fallback: artist
+    )
+  }
+  func artistSongs(source: String, artist: OnlineArtist, page: Int, limit: Int) async throws -> OnlineSearchResult {
+    OnlineSearchResult(
+      list: [previewSong("s1", "晴天", artist.name), previewSong("s2", "稻香", artist.name)],
+      allPage: 1,
+      total: 2,
+      limit: limit,
+      source: source
+    )
+  }
+  func artistAlbums(source: String, artist: OnlineArtist, page: Int, limit: Int) async throws -> OnlineSongListResult {
+    OnlineSongListResult(
+      list: [previewList("l1", "叶惠美")],
+      allPage: 1,
+      total: 1,
+      limit: limit,
+      source: source
+    )
+  }
+  func artistAlbumSongs(
+    source: String,
+    artist: OnlineArtist,
+    album: OnlineSongList,
+    page: Int,
+    limit: Int
+  ) async throws -> OnlineSearchResult {
+    OnlineSearchResult(
+      list: [previewSong("s1", "晴天", artist.name)],
+      allPage: 1,
+      total: 1,
+      limit: limit,
+      source: source
+    )
+  }
+}
+
 struct PreviewFakeSongListService: OnlineSongListProviding {
   func songListSearch(source: String, text: String, page: Int, limit: Int) async throws -> OnlineSongListResult {
     OnlineSongListResult(

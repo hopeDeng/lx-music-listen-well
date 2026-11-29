@@ -39,10 +39,24 @@ struct LxPlayerBar: View {
                 .foregroundColor(themeManager.color("c-font-label"))
                 .lineLimit(1)
 
-                Text("\(formatTime(player.state.currentTime))/\(durationText(current))")
-                  .font(.system(size: 11))
-                  .foregroundColor(themeManager.color("c-font-label").opacity(0.75))
-                  .lineLimit(1)
+                HStack(spacing: 4) {
+                  if let sourceName = playback.currentPlayedSourceName, !sourceName.isEmpty {
+                    Text(sourceName)
+                      .font(.system(size: 9))
+                      .foregroundColor(themeManager.color("c-primary"))
+                      .lineLimit(1)
+                      .truncationMode(.tail)
+                      .frame(maxWidth: 96, alignment: .leading)
+                      .padding(.horizontal, 5)
+                      .padding(.vertical, 1)
+                      .background(Capsule().fill(themeManager.color("c-primary").opacity(0.12)))
+                  }
+
+                  Text("\(formatTime(player.state.currentTime))/\(durationText(current))")
+                    .font(.system(size: 11))
+                    .foregroundColor(themeManager.color("c-font-label").opacity(0.75))
+                    .lineLimit(1)
+                }
               }
               .frame(maxWidth: .infinity, alignment: .leading)
             }

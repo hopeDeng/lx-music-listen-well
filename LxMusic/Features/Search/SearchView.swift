@@ -12,6 +12,7 @@ struct SearchView: View {
   @ObservedObject var viewModel: SearchViewModel
   @ObservedObject var playback: PlaybackController
   let songListService: OnlineSongListProviding
+  let artistService: OnlineArtistProviding
 
   @EnvironmentObject private var themeManager: LxThemeManager
   @EnvironmentObject private var i18n: LxI18n
@@ -95,7 +96,11 @@ struct SearchView: View {
   }
 
   private func modeTitle(_ mode: SearchViewModel.Mode) -> String {
-    i18n.t(mode == .song ? "search_type_music" : "search_type_songlist")
+    switch mode {
+    case .song: return i18n.t("search_type_music")
+    case .songList: return i18n.t("search_type_songlist")
+    case .artist: return i18n.t("search_type_artist")
+    }
   }
 
   /// 搜索输入框（对照 HeaderBar/SearchInput + common/Input：高 32 字号 14 + clear）
@@ -178,7 +183,8 @@ struct SearchView: View {
 
   @ViewBuilder
   private var resultsView: some View {
-    if viewModel.mode == .song {
+    switch viewModel.mode {
+    case .song:
       OnlineListView(
         songs: viewModel.songs,
         status: viewModel.listStatus,
@@ -187,8 +193,96 @@ struct SearchView: View {
         onLoadMore: { Task { await viewModel.loadMore() } },
         onRefresh: { Task { await viewModel.search() } }
       )
-    } else {
+    case .songList:
       songListResults
+    case .artist:
+      artistResults
+    }
+  }
+
+  private var artistResults: some View {
+    ScrollView(showsIndicators: false) {
+      LazyVGrid(
+        columns: [GridItem(.adaptive(minimum: 150, maximum: 240), spacing: 10, alignment: .top)],
+        alignment: .leading,
+        spacing: 12
+      ) {
+        ForEach(Array(viewModel.artists.enumerated()), id: \.offset) { index, artist in
+          NavigationLink {
+            ArtistDetailView(
+              service: artistService,
+              artist: artist,
+              playback: playback
+            )
+          } label: {
+            artistCard(artist)
+          }
+          .buttonStyle(.plain)
+          .onAppear {
+            if index == viewModel.artists.count - 1, viewModel.artistStatus == .idle {
+              Task { await viewModel.loadMoreArtists() }
+            }
+          }
+        }
+      }
+      .padding(15)
+
+      artistFooter
+        .padding(.bottom, 15)
+    }
+  }
+
+  private func artistCard(_ artist: OnlineArtist) -> some View {
+    VStack(alignment: .leading, spacing: 5) {
+      CoverArt(url: artist.img, seed: artist.id, radius: 4)
+        .overlay(alignment: .topTrailing) {
+          Text(sourceName(artist.source))
+            .font(.system(size: 9))
+            .foregroundColor(.white)
+            .padding(.horizontal, 4)
+            .padding(.vertical, 2)
+            .background(Color.black.opacity(0.3))
+            .clipShape(RoundedRectangle(cornerRadius: 2, style: .continuous))
+            .padding(3)
+        }
+      Text(artist.name)
+        .font(.system(size: 12))
+        .foregroundColor(themeManager.color("c-font"))
+        .lineLimit(2)
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+  }
+
+  @ViewBuilder
+  private var artistFooter: some View {
+    switch viewModel.artistStatus {
+    case .idle:
+      EmptyView()
+    case .loading:
+      HStack(spacing: 6) {
+        ProgressView()
+        Text(i18n.t("list_loading"))
+          .font(.system(size: 12))
+          .foregroundColor(themeManager.color("c-font-label"))
+      }
+      .frame(maxWidth: .infinity)
+      .padding(10)
+    case .end:
+      Text(i18n.t("list_end"))
+        .font(.system(size: 12))
+        .foregroundColor(themeManager.color("c-font-label"))
+        .frame(maxWidth: .infinity)
+        .padding(10)
+    case .error:
+      Text(i18n.t("list_error"))
+        .font(.system(size: 12))
+        .foregroundColor(themeManager.color("c-font-label"))
+        .frame(maxWidth: .infinity)
+        .padding(10)
+        .onTapGesture {
+          Task { await viewModel.retryArtistSearch() }
+        }
     }
   }
 
@@ -300,13 +394,389 @@ struct SearchView: View {
   }
 }
 
+struct ArtistDetailView: View {
+  @ObservedObject var playback: PlaybackController
+  @StateObject private var viewModel: ArtistDetailViewModel
+  private let artistService: OnlineArtistProviding
+  private let artist: OnlineArtist
+
+  @State private var section: ArtistDetailViewModel.Section = .songs
+  @State private var chromeID: UUID?
+  @State private var showDescription = false
+  @EnvironmentObject private var themeManager: LxThemeManager
+  @EnvironmentObject private var i18n: LxI18n
+  @EnvironmentObject private var detailChrome: DetailChromeState
+  @Environment(\.dismiss) private var dismiss
+
+  init(
+    service: OnlineArtistProviding,
+    artist: OnlineArtist,
+    playback: PlaybackController
+  ) {
+    self.artistService = service
+    self.artist = artist
+    self.playback = playback
+    _viewModel = StateObject(wrappedValue: ArtistDetailViewModel(service: service, artist: artist))
+  }
+
+  var body: some View {
+    VStack(spacing: 0) {
+      artistHeader
+      artistTabs
+      content
+    }
+    .background(themeManager.color("c-app-background").ignoresSafeArea())
+    .navigationBarHidden(true)
+    .onAppear {
+      chromeID = detailChrome.push(title: displayName, onBack: { dismiss() })
+    }
+    .onDisappear {
+      if let chromeID { detailChrome.remove(id: chromeID) }
+      chromeID = nil
+    }
+    .sheet(isPresented: $showDescription) {
+      ArtistDescriptionSheet(title: displayName, description: viewModel.detail.desc ?? "")
+    }
+    .task {
+      if !viewModel.hasLoadedOnce {
+        await viewModel.load()
+      }
+    }
+  }
+
+  private var artistTabs: some View {
+    VStack(spacing: 0) {
+      HStack(spacing: 0) {
+        artistTab(.songs, title: i18n.t("artist_tab_songs"))
+        artistTab(.albums, title: i18n.t("artist_tab_albums"))
+      }
+      .frame(maxWidth: .infinity, minHeight: 40, maxHeight: 40)
+      Rectangle()
+        .fill(themeManager.color("c-border-background"))
+        .frame(height: 1)
+    }
+    .frame(height: 41)
+    .background(themeManager.color("c-content-background"))
+    .overlay(alignment: .bottom) { selectionUnderline }
+  }
+
+  private var selectionUnderline: some View {
+    HStack(spacing: 0) {
+      Rectangle()
+        .fill(section == .songs ? themeManager.color("c-primary-background-active") : Color.clear)
+      Rectangle()
+        .fill(section == .albums ? themeManager.color("c-primary-background-active") : Color.clear)
+    }
+    .frame(height: 2)
+    .allowsHitTesting(false)
+  }
+
+  private func artistTab(_ target: ArtistDetailViewModel.Section, title: String) -> some View {
+    Text(title)
+      .font(.system(size: 14, weight: section == target ? .semibold : .regular))
+      .foregroundColor(themeManager.color(section == target ? "c-primary-font-active" : "c-font-label"))
+      .frame(maxWidth: .infinity, minHeight: 40, maxHeight: 40)
+      .contentShape(Rectangle())
+      .onTapGesture { section = target }
+  }
+
+  private var artistHeader: some View {
+    VStack(spacing: 0) {
+      HStack(alignment: .top, spacing: 12) {
+        CoverArt(url: viewModel.detail.img ?? artist.img, seed: artist.id, radius: 6)
+          .frame(width: 96, height: 96)
+          .clipShape(RoundedRectangle(cornerRadius: 6, style: .continuous))
+        VStack(alignment: .leading, spacing: 5) {
+          LazyVGrid(
+            columns: [GridItem(.flexible()), GridItem(.flexible())],
+            alignment: .leading,
+            spacing: 5
+          ) {
+            ForEach(Array(viewModel.detail.infos.enumerated()), id: \.offset) { _, info in
+              HStack(spacing: 6) {
+                Text(info.label)
+                  .font(.system(size: 12))
+                  .foregroundColor(themeManager.color("c-font-label"))
+                Text(info.value)
+                  .font(.system(size: 12))
+                  .foregroundColor(themeManager.color("c-font"))
+                  .lineLimit(1)
+              }
+            }
+          }
+          Spacer(minLength: 0)
+          VStack(alignment: .leading, spacing: 3) {
+            if let desc = viewModel.detail.desc, !desc.isEmpty {
+              Text(desc)
+                .font(.system(size: 12))
+                .foregroundColor(themeManager.color("c-font-label"))
+                .lineLimit(3)
+                .frame(maxWidth: .infinity, alignment: .topLeading)
+                .contentShape(Rectangle())
+                .onTapGesture { showDescription = true }
+            }
+            if viewModel.detailLoadFailed {
+              Text(i18n.t("list_error"))
+                .font(.system(size: 11))
+                .foregroundColor(themeManager.color("c-font-label"))
+                .onTapGesture {
+                  Task { await viewModel.reloadDetail() }
+                }
+            }
+          }
+        }
+        .frame(maxWidth: .infinity, minHeight: 96, maxHeight: 96, alignment: .leading)
+      }
+      .padding(.horizontal, 10)
+      .padding(.vertical, 10)
+      Rectangle()
+        .fill(themeManager.color("c-border-background"))
+        .frame(height: 1)
+    }
+    .background(themeManager.color("c-content-background"))
+  }
+
+  @ViewBuilder
+  private var content: some View {
+    switch section {
+    case .songs:
+      VStack(spacing: 0) {
+        playAllButton
+        OnlineListView(
+          songs: viewModel.songs,
+          status: viewModel.songStatus,
+          playback: playback,
+          onLoadMore: { Task { await retrySongs() } },
+          onRefresh: { Task { await viewModel.reloadSongs() } },
+          errorView: AnyView(
+            Text(i18n.t("list_error"))
+              .font(.system(size: 12))
+              .foregroundColor(themeManager.color("c-font-label"))
+              .frame(maxWidth: .infinity)
+              .padding(10)
+              .contentShape(Rectangle())
+              .onTapGesture { Task { await retrySongs() } }
+          ),
+          showsBuiltInHeader: false
+        )
+      }
+    case .albums:
+      albumResults
+    }
+  }
+
+  private func retrySongs() async {
+    if viewModel.songs.isEmpty {
+      await viewModel.reloadSongs()
+    } else {
+      await viewModel.loadMoreSongs()
+    }
+  }
+
+  private var albumResults: some View {
+    ScrollView(showsIndicators: false) {
+      LazyVGrid(
+        columns: [GridItem(.adaptive(minimum: 110, maximum: 180), spacing: 12, alignment: .top)],
+        alignment: .leading,
+        spacing: 14
+      ) {
+        ForEach(Array(viewModel.albums.enumerated()), id: \.element.id) { index, album in
+          NavigationLink {
+            SongListDetailView(
+              service: ArtistAlbumSongListService(
+                artistService: artistService,
+                artist: artist,
+                album: album
+              ),
+              source: album.source,
+              id: album.id,
+              title: album.name,
+              cover: album.img,
+              listInfo: album,
+              playback: playback
+            )
+          } label: {
+            albumCard(album)
+          }
+          .buttonStyle(.plain)
+          .onAppear {
+            if index == viewModel.albums.count - 1, viewModel.albumStatus == .idle {
+              Task { await viewModel.loadMoreAlbums() }
+            }
+          }
+        }
+      }
+      .padding(15)
+      albumFooter
+        .padding(.bottom, 15)
+    }
+    .refreshable {
+      await viewModel.reloadAlbums()
+    }
+  }
+
+  private func albumCard(_ album: OnlineSongList) -> some View {
+    VStack(alignment: .leading, spacing: 5) {
+      CoverArt(url: album.img, seed: album.id, radius: 4)
+      Text(album.name)
+        .font(.system(size: 12))
+        .foregroundColor(themeManager.color("c-font"))
+        .lineLimit(2)
+        .multilineTextAlignment(.leading)
+        .frame(maxWidth: .infinity, alignment: .leading)
+    }
+  }
+
+  @ViewBuilder
+  private var albumFooter: some View {
+    switch viewModel.albumStatus {
+    case .idle:
+      EmptyView()
+    case .loading:
+      HStack(spacing: 6) {
+        ProgressView()
+        Text(i18n.t("list_loading"))
+          .font(.system(size: 12))
+          .foregroundColor(themeManager.color("c-font-label"))
+      }
+      .frame(maxWidth: .infinity)
+      .padding(10)
+    case .end:
+      Text(i18n.t("list_end"))
+        .font(.system(size: 12))
+        .foregroundColor(themeManager.color("c-font-label"))
+        .frame(maxWidth: .infinity)
+        .padding(10)
+    case .error:
+      Text(i18n.t("list_error"))
+        .font(.system(size: 12))
+        .foregroundColor(themeManager.color("c-font-label"))
+        .frame(maxWidth: .infinity)
+        .padding(10)
+        .contentShape(Rectangle())
+        .onTapGesture {
+          Task { await viewModel.reloadAlbums() }
+        }
+    }
+  }
+
+  private var playAllButton: some View {
+    HStack {
+      Button {
+        guard !viewModel.songs.isEmpty else { return }
+        playback.play(
+          queue: viewModel.songs.map(MusicInfo.init(onlineSong:)),
+          startingAt: 0
+        )
+      } label: {
+        HStack(spacing: 4) {
+          Image(systemName: "play.fill")
+            .font(.system(size: 10, weight: .bold))
+          Text(i18n.t("play_all"))
+            .font(.system(size: 12, weight: .semibold))
+            .lineLimit(1)
+        }
+        .foregroundColor(.white)
+        .padding(.horizontal, 10)
+        .frame(height: 32)
+        .background(LxTheme.gradient)
+        .clipShape(Capsule())
+      }
+      .buttonStyle(.plain)
+      .disabled(viewModel.songs.isEmpty)
+      .opacity(viewModel.songs.isEmpty ? 0.5 : 1)
+      Spacer()
+    }
+    .padding(.horizontal, 10)
+    .padding(.vertical, 8)
+    .background(themeManager.color("c-content-background"))
+    .overlay(alignment: .bottom) {
+      Rectangle()
+        .fill(themeManager.color("c-border-background"))
+        .frame(height: 1)
+    }
+  }
+
+  private var displayName: String {
+    if !viewModel.detail.name.isEmpty { return viewModel.detail.name }
+    return artist.name
+  }
+}
+
+struct ArtistDescriptionSheet: View {
+  let title: String
+  let description: String
+  @EnvironmentObject private var themeManager: LxThemeManager
+  @EnvironmentObject private var i18n: LxI18n
+  @Environment(\.dismiss) private var dismiss
+
+  var body: some View {
+    VStack(spacing: 0) {
+      HStack {
+        Text(title)
+          .font(.system(size: 16, weight: .semibold))
+          .foregroundColor(themeManager.color("c-font"))
+          .lineLimit(1)
+        Spacer()
+        Button(i18n.t("done")) { dismiss() }
+          .buttonStyle(.plain)
+          .foregroundColor(themeManager.color("c-primary"))
+      }
+      .padding(.horizontal, 15)
+      .frame(height: 48)
+      .background(themeManager.color("c-content-background"))
+      ScrollView {
+        Text(description)
+          .font(.system(size: 14))
+          .foregroundColor(themeManager.color("c-font"))
+          .frame(maxWidth: .infinity, alignment: .topLeading)
+          .padding(15)
+      }
+    }
+    .background(themeManager.color("c-app-background"))
+  }
+}
+
 #Preview {
   let container = PreviewContainer.make()
-  let viewModel = SearchViewModel(service: PreviewFakeSearchService())
+  let viewModel = SearchViewModel(
+    service: PreviewFakeSearchService(),
+    artistService: PreviewFakeArtistService()
+  )
   return SearchView(
     viewModel: viewModel,
     playback: container.playback,
-    songListService: PreviewFakeSongListService()
+    songListService: PreviewFakeSongListService(),
+    artistService: PreviewFakeArtistService()
+  )
+  .previewEnvironment(container)
+}
+
+#Preview("Artist Detail") {
+  let container = PreviewContainer.make()
+  let artist = OnlineArtist(
+    id: "wy-artist",
+    name: "周杰伦",
+    img: nil,
+    desc: nil,
+    infos: [],
+    source: "wy",
+    raw: [:]
+  )
+  return ArtistDetailView(
+    service: PreviewFakeArtistService(),
+    artist: artist,
+    playback: container.playback
+  )
+  .previewEnvironment(container)
+  .environmentObject(DetailChromeState())
+}
+
+#Preview("Artist Description") {
+  let container = PreviewContainer.make()
+  return ArtistDescriptionSheet(
+    title: "周杰伦",
+    description: "周杰伦，华语流行歌手、音乐人。"
   )
   .previewEnvironment(container)
 }

@@ -6,7 +6,7 @@ final class FakeWSConnection: WSConnection {
   private(set) var sent: [String] = []
   private var buffer: [String] = []
   private var closedCode: Int?
-  private var continuation: CheckedContinuation<String, Error>?
+  private var continuation: UnsafeContinuation<String, Error>?
 
   func send(_ text: String) async throws {
     sent.append(text)
@@ -15,7 +15,7 @@ final class FakeWSConnection: WSConnection {
   func receive() async throws -> String {
     if !buffer.isEmpty { return buffer.removeFirst() }
     if let code = closedCode { throw SyncTransportError.closed(code: code) }
-    return try await withCheckedThrowingContinuation { continuation = $0 }
+    return try await withUnsafeThrowingContinuation { continuation = $0 }
   }
 
   func close(code: Int) {

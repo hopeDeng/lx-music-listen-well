@@ -1,4 +1,5 @@
 import SwiftUI
+import UniformTypeIdentifiers
 
 /// 音源管理（对照 Android Basic/UserApiEditModal/List.tsx + ImportBtn.tsx）：
 /// 行 = name + v版本 + author + description + allowShowUpdateAlert 开关 + ×删除 confirm；
@@ -17,6 +18,8 @@ struct SourceManagerView: View {
   @State private var onlineURL = ""
   @State private var pendingDelete: ScriptMeta?
   @State private var showDeleteConfirm = false
+  @State private var dropTargetID: String?
+  @State private var isDroppingAtEnd = false
 
   /// 当前激活 id（""/bundled-default 归一为 "default"）。
   private var activeID: String {
@@ -96,6 +99,16 @@ struct SourceManagerView: View {
           Text(i18n.t("user_api_list_imported"))
         } footer: {
           Text(i18n.t("user_api_list_footer", ["max": "\(ScriptStore.maxUserScripts)"]))
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .contentShape(Rectangle())
+            .onDrop(of: [.text], isTargeted: $isDroppingAtEnd) { providers in
+              handleDrop(providers, targetID: nil)
+            }
+            .overlay(
+              RoundedRectangle(cornerRadius: 8)
+                .stroke(LxTheme.violet, lineWidth: 2)
+                .opacity(isDroppingAtEnd ? 1 : 0)
+            )
         }
       }
         .listStyle(.insetGrouped)
@@ -129,38 +142,42 @@ struct SourceManagerView: View {
 
   private func row(_ meta: ScriptMeta) -> some View {
     let isActive = rowID(meta) == activeID
-    let isBundled = meta.id == "bundled-default"
+    let isBundled = meta.id == ScriptSourceManager.bundledScriptID
+    let canReorder = SourceReorder.canReorder(in: store.scripts, draggingID: meta.id)
     return HStack(alignment: .center, spacing: 12) {
       VStack(alignment: .leading, spacing: 4) {
-        HStack(spacing: 6) {
-          Text(meta.name)
-            .font(.system(size: 14, weight: .medium))
-            .foregroundColor(isActive ? LxTheme.text : LxTheme.dim)
-            .lineLimit(1)
-          if !meta.version.isEmpty {
-            Text(Self.formatVersion(meta.version))
-              .font(.system(size: 12))
-              .foregroundColor(LxTheme.faint)
-          }
-          if !meta.author.isEmpty {
-            Text(meta.author)
-              .font(.system(size: 12))
-              .foregroundColor(LxTheme.faint)
+        VStack(alignment: .leading, spacing: 4) {
+          HStack(spacing: 6) {
+            Text(meta.name)
+              .font(.system(size: 14, weight: .medium))
+              .foregroundColor(isActive ? LxTheme.text : LxTheme.dim)
               .lineLimit(1)
+            if !meta.version.isEmpty {
+              Text(Self.formatVersion(meta.version))
+                .font(.system(size: 12))
+                .foregroundColor(LxTheme.faint)
+            }
+            if !meta.author.isEmpty {
+              Text(meta.author)
+                .font(.system(size: 12))
+                .foregroundColor(LxTheme.faint)
+                .lineLimit(1)
+            }
+            if isActive {
+              tag(i18n.t("user_api_in_use"), color: LxTheme.violet)
+            }
+            if manager.failedSourceNames.contains(meta.name) {
+              tag(i18n.t("setting_basic_source_status_failed"), color: LxTheme.pink)
+            }
           }
-          if isActive {
-            tag(i18n.t("user_api_in_use"), color: LxTheme.violet)
-          }
-          if manager.failedSourceNames.contains(meta.name) {
-            tag(i18n.t("setting_basic_source_status_failed"), color: LxTheme.pink)
+          if !meta.description.isEmpty {
+            Text(meta.description)
+              .font(.system(size: 12))
+              .foregroundColor(LxTheme.faint)
+              .lineLimit(2)
           }
         }
-        if !meta.description.isEmpty {
-          Text(meta.description)
-            .font(.system(size: 12))
-            .foregroundColor(LxTheme.faint)
-            .lineLimit(2)
-        }
+
         if !isBundled {
           Toggle(isOn: Binding(
             get: { meta.allowShowUpdateAlert },
@@ -195,6 +212,59 @@ struct SourceManagerView: View {
       }
     }
     .padding(.vertical, 4)
+    .contentShape(Rectangle())
+    .overlay(
+      RoundedRectangle(cornerRadius: 8)
+        .stroke(LxTheme.violet, lineWidth: 2)
+        .opacity(dropTargetID == meta.id ? 1 : 0)
+    )
+    .if(canReorder) { content in
+      content
+        .onDrag { NSItemProvider(object: meta.id as NSString) }
+    }
+    .if(!isBundled) { content in
+      content
+        .onDrop(of: [.text], isTargeted: dropTargetBinding(for: meta)) { providers in
+          handleDrop(providers, targetID: meta.id)
+        }
+    }
+  }
+
+  private func dropTargetBinding(for meta: ScriptMeta) -> Binding<Bool> {
+    Binding(
+      get: { dropTargetID == meta.id },
+      set: { dropTargetID = $0 ? meta.id : nil }
+    )
+  }
+
+  private func handleDrop(_ providers: [NSItemProvider], targetID: String?) -> Bool {
+    guard let provider = providers.first(where: {
+      $0.hasItemConformingToTypeIdentifier(UTType.text.identifier)
+    }) else { return false }
+    provider.loadObject(ofClass: NSString.self) { object, _ in
+      guard let draggedID = object as? String else { return }
+      DispatchQueue.main.async {
+        applyReorder(draggedID: draggedID, targetID: targetID)
+      }
+    }
+    return true
+  }
+
+  private func applyReorder(draggedID: String, targetID: String?) {
+    defer {
+      dropTargetID = nil
+      isDroppingAtEnd = false
+    }
+    guard SourceReorder.canReorder(in: store.scripts, draggingID: draggedID) else { return }
+    guard let sourceIndex = store.scripts.firstIndex(where: { $0.id == draggedID }) else { return }
+    if let targetID, targetID == draggedID { return }
+    let destination = targetID.flatMap { id in
+      store.scripts.firstIndex(where: { $0.id == id })
+    } ?? store.scripts.count
+    let ids = store.scripts.map(\.id)
+    guard SourceReorder.reorderedIDs(ids, from: sourceIndex, to: destination) != ids else { return }
+    store.move(fromOffsets: IndexSet(integer: sourceIndex), toOffset: destination)
+    reload()
   }
 
   /// 对照 Android List.tsx formatVersionName：/^\d/ 前加 v。
@@ -266,6 +336,17 @@ struct SourceManagerView: View {
       alertTitle = title
       alertMessage = message
       showAlert = true
+    }
+  }
+}
+
+private extension View {
+  @ViewBuilder
+  func `if`(_ condition: Bool, transform: (Self) -> some View) -> some View {
+    if condition {
+      transform(self)
+    } else {
+      self
     }
   }
 }

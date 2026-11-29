@@ -47,4 +47,40 @@ final class LxSettingsTests: XCTestCase {
     XCTAssertFalse(s.bool("theme.fontShadow"))
     XCTAssertFalse(s.bool("common.alwaysKeepStatusbarHeight"))
   }
+
+  func testSoundEffectDefaultsAndClamping() {
+    let s = make()
+    let defaults = SoundEffectSettings(settings: s)
+    XCTAssertEqual(defaults.eqGains, Array(repeating: 0, count: 10))
+    XCTAssertEqual(defaults.convolutionFileName, "")
+    XCTAssertEqual(defaults.mainGain, 10)
+    XCTAssertEqual(defaults.sendGain, 0)
+    XCTAssertFalse(defaults.pannerEnabled)
+    XCTAssertEqual(defaults.pannerRadius, 5)
+    XCTAssertEqual(defaults.pannerSpeed, 25)
+    XCTAssertEqual(defaults.pitch, 1)
+
+    var edited = SoundEffectSettings(
+      eqGains: Array(repeating: 99, count: 10),
+      convolutionFileName: "bright-hall.wav",
+      mainGain: 99,
+      sendGain: -4,
+      pannerEnabled: true,
+      pannerRadius: 99,
+      pannerSpeed: 99,
+      pitch: 9
+    )
+    edited.clamp()
+    XCTAssertEqual(edited.eqGains, Array(repeating: 15, count: 10))
+    XCTAssertEqual(edited.mainGain, 50)
+    XCTAssertEqual(edited.sendGain, 0)
+    XCTAssertEqual(edited.pannerRadius, 30)
+    XCTAssertEqual(edited.pannerSpeed, 50)
+    XCTAssertEqual(edited.pitch, 1.5)
+
+    edited.write(to: s)
+    let reread = SoundEffectSettings(settings: s)
+    XCTAssertEqual(reread.convolutionFileName, "bright-hall.wav")
+    XCTAssertEqual(reread.pitch, 1.5)
+  }
 }

@@ -3,6 +3,13 @@ import Foundation
 @MainActor
 protocol RawLyricProviding {
   func rawLyric(for song: MusicInfo) async throws -> LyricPayload
+  func rawLyric(for song: MusicInfo, sourceID: String?) async throws -> LyricPayload
+}
+
+extension RawLyricProviding {
+  func rawLyric(for song: MusicInfo, sourceID: String?) async throws -> LyricPayload {
+    try await rawLyric(for: song)
+  }
 }
 
 @MainActor
@@ -14,8 +21,12 @@ final class LyricService {
   }
 
   func lyric(for song: MusicInfo) async -> Lyric? {
+    await lyric(for: song, sourceID: nil)
+  }
+
+  func lyric(for song: MusicInfo, sourceID: String?) async -> Lyric? {
     for provider in providers {
-      guard let payload = try? await provider.rawLyric(for: song),
+      guard let payload = try? await provider.rawLyric(for: song, sourceID: sourceID),
             !payload.lyric.isEmpty else {
         continue
       }
