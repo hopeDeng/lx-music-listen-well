@@ -381,6 +381,15 @@ enum SourceReorder {
     return result
   }
 
+  static func canMove(from offsets: IndexSet, to destination: Int, in scripts: [ScriptMeta]) -> Bool {
+    guard offsets.count == 1, let source = offsets.first else { return false }
+    guard scripts.indices.contains(source), source > 0 else { return false }
+    guard destination > 0, destination <= scripts.count else { return false }
+    guard canReorder(in: scripts, draggingID: scripts[source].id) else { return false }
+    let ids = scripts.map(\.id)
+    return reorderedIDs(ids, from: source, to: destination) != ids
+  }
+
   static func destinationIndex(
     in scripts: [ScriptMeta],
     draggingID: String,

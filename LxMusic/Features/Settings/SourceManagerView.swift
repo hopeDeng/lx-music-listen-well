@@ -1,8 +1,7 @@
 import SwiftUI
-import UniformTypeIdentifiers
 
 /// 音源管理（对照 Android Basic/UserApiEditModal/List.tsx + ImportBtn.tsx）：
-/// 行 = name + v版本 + author + description + allowShowUpdateAlert 开关 + ×删除 confirm；
+/// 行 = name + v版本 + author + description + 编辑态上移/下移/检查更新/删除；
 /// 点击行单选激活（写 common.apiSource）；导入 local/online 两入口；用户脚本上限 20。
 struct SourceManagerView: View {
   @ObservedObject var store: ScriptStore
@@ -10,6 +9,8 @@ struct SourceManagerView: View {
   @EnvironmentObject private var settings: LxSettings
   @EnvironmentObject private var i18n: LxI18n
   @Environment(\.dismiss) private var dismiss
+  @Environment(\.editMode) private var editMode
+  @Environment(\.openURL) private var openURL
 
   @State private var alertTitle = ""
   @State private var alertMessage = ""
@@ -18,8 +19,12 @@ struct SourceManagerView: View {
   @State private var onlineURL = ""
   @State private var pendingDelete: ScriptMeta?
   @State private var showDeleteConfirm = false
-  @State private var dropTargetID: String?
-  @State private var isDroppingAtEnd = false
+  @State private var pendingUpdate: ScriptMeta?
+  @State private var showUpdateAlert = false
+
+  private var isEditing: Bool {
+    editMode?.wrappedValue.isEditing == true
+  }
 
   /// 当前激活 id（""/bundled-default 归一为 "default"）。
   private var activeID: String {
@@ -48,6 +53,11 @@ struct SourceManagerView: View {
               .buttonStyle(.plain)
               .foregroundColor(.blue)
             Spacer()
+            if store.userScriptCount > 0 {
+              EditButton()
+                .buttonStyle(.plain)
+                .foregroundColor(.blue)
+            }
             Menu {
               Button {
                 importLocal()
@@ -101,14 +111,6 @@ struct SourceManagerView: View {
           Text(i18n.t("user_api_list_footer", ["max": "\(ScriptStore.maxUserScripts)"]))
             .frame(maxWidth: .infinity, alignment: .leading)
             .contentShape(Rectangle())
-            .onDrop(of: [.text], isTargeted: $isDroppingAtEnd) { providers in
-              handleDrop(providers, targetID: nil)
-            }
-            .overlay(
-              RoundedRectangle(cornerRadius: 8)
-                .stroke(LxTheme.violet, lineWidth: 2)
-                .opacity(isDroppingAtEnd ? 1 : 0)
-            )
         }
       }
         .listStyle(.insetGrouped)
@@ -137,13 +139,19 @@ struct SourceManagerView: View {
       } message: { meta in
         Text(i18n.t("user_api_remove_tip", ["name": meta.name]))
       }
+      .alert(i18n.t("user_api_update_alert", ["name": pendingUpdate?.name ?? ""]), isPresented: $showUpdateAlert, presenting: pendingUpdate) { meta in
+        Button(i18n.t("user_api_update_alert_open_url")) {
+          guard let url = URL(string: meta.homepage) else { return }
+          openURL(url)
+        }
+        Button(i18n.t("cancel"), role: .cancel) {}
+      }
     }
   }
 
   private func row(_ meta: ScriptMeta) -> some View {
     let isActive = rowID(meta) == activeID
     let isBundled = meta.id == ScriptSourceManager.bundledScriptID
-    let canReorder = SourceReorder.canReorder(in: store.scripts, draggingID: meta.id)
     return HStack(alignment: .center, spacing: 12) {
       VStack(alignment: .leading, spacing: 4) {
         VStack(alignment: .leading, spacing: 4) {
@@ -178,93 +186,88 @@ struct SourceManagerView: View {
           }
         }
 
-        if !isBundled {
-          Toggle(isOn: Binding(
-            get: { meta.allowShowUpdateAlert },
-            set: { store.setAllowShowUpdateAlert(meta.id, enabled: $0) }
-          )) {
-            Text(i18n.t("user_api_allow_show_update_alert"))
-              .font(.system(size: 12))
-              .foregroundColor(LxTheme.dim)
-          }
-          .toggleStyle(.switch)
-          .tint(LxTheme.violet)
-          .fixedSize()
-        }
       }
       .contentShape(Rectangle())
       .onTapGesture { select(meta) }
 
       Spacer(minLength: 0)
 
-      if !isBundled {
-        Button {
-          pendingDelete = meta
-          showDeleteConfirm = true
-        } label: {
-          Image(systemName: "xmark")
-            .font(.system(size: 13, weight: .semibold))
-            .foregroundColor(LxTheme.faint)
-            .padding(8)
-            .contentShape(Rectangle())
+      if isEditing && !isBundled {
+        HStack(spacing: 4) {
+          if store.userScriptCount > 1 {
+            Button {
+              reorderRow(meta, upward: true)
+            } label: {
+              Image(systemName: "chevron.up")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(LxTheme.faint)
+                .padding(6)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!canReorderRow(meta, upward: true))
+            Button {
+              reorderRow(meta, upward: false)
+            } label: {
+              Image(systemName: "chevron.down")
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundColor(LxTheme.faint)
+                .padding(6)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!canReorderRow(meta, upward: false))
+          }
+          if URL(string: meta.homepage) != nil {
+            Button {
+              checkUpdate(meta)
+            } label: {
+              Text(i18n.t("user_api_check_update"))
+                .font(.system(size: 11))
+                .foregroundColor(LxTheme.faint)
+                .padding(.horizontal, 6)
+                .padding(.vertical, 8)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+          }
+          Button {
+            pendingDelete = meta
+            showDeleteConfirm = true
+          } label: {
+            Image(systemName: "xmark")
+              .font(.system(size: 13, weight: .semibold))
+              .foregroundColor(LxTheme.faint)
+              .padding(8)
+              .contentShape(Rectangle())
+          }
+          .buttonStyle(.plain)
         }
-        .buttonStyle(.plain)
       }
     }
     .padding(.vertical, 4)
     .contentShape(Rectangle())
-    .overlay(
-      RoundedRectangle(cornerRadius: 8)
-        .stroke(LxTheme.violet, lineWidth: 2)
-        .opacity(dropTargetID == meta.id ? 1 : 0)
-    )
-    .if(canReorder) { content in
-      content
-        .onDrag { NSItemProvider(object: meta.id as NSString) }
-    }
-    .if(!isBundled) { content in
-      content
-        .onDrop(of: [.text], isTargeted: dropTargetBinding(for: meta)) { providers in
-          handleDrop(providers, targetID: meta.id)
-        }
-    }
   }
 
-  private func dropTargetBinding(for meta: ScriptMeta) -> Binding<Bool> {
-    Binding(
-      get: { dropTargetID == meta.id },
-      set: { dropTargetID = $0 ? meta.id : nil }
-    )
+  private func canReorderRow(_ meta: ScriptMeta, upward: Bool) -> Bool {
+    guard let source = store.scripts.firstIndex(where: { $0.id == meta.id }) else { return false }
+    let destination = upward ? source - 1 : source + 2
+    return SourceReorder.canMove(from: IndexSet(integer: source), to: destination, in: store.scripts)
   }
 
-  private func handleDrop(_ providers: [NSItemProvider], targetID: String?) -> Bool {
-    guard let provider = providers.first(where: {
-      $0.hasItemConformingToTypeIdentifier(UTType.text.identifier)
-    }) else { return false }
-    provider.loadObject(ofClass: NSString.self) { object, _ in
-      guard let draggedID = object as? String else { return }
-      DispatchQueue.main.async {
-        applyReorder(draggedID: draggedID, targetID: targetID)
-      }
-    }
-    return true
-  }
-
-  private func applyReorder(draggedID: String, targetID: String?) {
-    defer {
-      dropTargetID = nil
-      isDroppingAtEnd = false
-    }
-    guard SourceReorder.canReorder(in: store.scripts, draggingID: draggedID) else { return }
-    guard let sourceIndex = store.scripts.firstIndex(where: { $0.id == draggedID }) else { return }
-    if let targetID, targetID == draggedID { return }
-    let destination = targetID.flatMap { id in
-      store.scripts.firstIndex(where: { $0.id == id })
-    } ?? store.scripts.count
-    let ids = store.scripts.map(\.id)
-    guard SourceReorder.reorderedIDs(ids, from: sourceIndex, to: destination) != ids else { return }
-    store.move(fromOffsets: IndexSet(integer: sourceIndex), toOffset: destination)
+  private func reorderRow(_ meta: ScriptMeta, upward: Bool) {
+    guard let source = store.scripts.firstIndex(where: { $0.id == meta.id }),
+          canReorderRow(meta, upward: upward) else { return }
+    let destination = upward ? source - 1 : source + 2
+    store.move(fromOffsets: IndexSet(integer: source), toOffset: destination)
     reload()
+  }
+
+  private func checkUpdate(_ meta: ScriptMeta) {
+    guard let url = URL(string: meta.homepage),
+          ["http", "https"].contains(url.scheme?.lowercased() ?? "") else { return }
+    pendingUpdate = meta
+    showUpdateAlert = true
   }
 
   /// 对照 Android List.tsx formatVersionName：/^\d/ 前加 v。

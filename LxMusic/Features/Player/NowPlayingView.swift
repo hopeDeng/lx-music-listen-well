@@ -423,7 +423,7 @@ struct NowPlayingView: View {
   /// MoreBtn：播放队列/收藏到/音效/模式/评论
   private var moreButtons: some View {
     HStack(spacing: 0) {
-      moreButtonAsset("QueueList") {
+      moreButton(icon: "list.bullet") {
         showQueue = true
       }
       moreButton(icon: "text.badge.plus") {
@@ -440,22 +440,6 @@ struct NowPlayingView: View {
         showComments = true
       }
     }
-  }
-
-  private func moreButtonAsset(
-    _ name: String,
-    action: @escaping () -> Void
-  ) -> some View {
-    Button(action: action) {
-      Image(name)
-        .renderingMode(.template)
-        .font(.system(size: 19))
-        .foregroundColor(themeManager.color("c-font"))
-        .frame(maxWidth: .infinity)
-        .frame(height: 40)
-        .contentShape(Rectangle())
-    }
-    .buttonStyle(.plain)
   }
 
   private func moreButton(

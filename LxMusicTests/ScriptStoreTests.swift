@@ -148,6 +148,68 @@ final class ScriptStoreTests: XCTestCase {
     )
   }
 
+  func testSourceReorderCanMoveAcceptsUserScriptMoves() throws {
+    let bundled = ScriptMeta(
+      id: ScriptSourceManager.bundledScriptID, name: "内置", description: "", version: "",
+      author: "", homepage: "", fileName: "bundled-default.js"
+    )
+    let a = ScriptMeta(
+      id: "a", name: "A", description: "", version: "",
+      author: "", homepage: "", fileName: "a.js"
+    )
+    let b = ScriptMeta(
+      id: "b", name: "B", description: "", version: "",
+      author: "", homepage: "", fileName: "b.js"
+    )
+    let c = ScriptMeta(
+      id: "c", name: "C", description: "", version: "",
+      author: "", homepage: "", fileName: "c.js"
+    )
+    let scripts = [bundled, a, b, c]
+
+    XCTAssertTrue(SourceReorder.canMove(from: IndexSet(integer: 2), to: 1, in: scripts))
+    XCTAssertTrue(SourceReorder.canMove(from: IndexSet(integer: 1), to: 3, in: scripts))
+  }
+
+  func testSourceReorderCanMoveRejectsInvalidMoves() throws {
+    let bundled = ScriptMeta(
+      id: ScriptSourceManager.bundledScriptID, name: "内置", description: "", version: "",
+      author: "", homepage: "", fileName: "bundled-default.js"
+    )
+    let a = ScriptMeta(
+      id: "a", name: "A", description: "", version: "",
+      author: "", homepage: "", fileName: "a.js"
+    )
+    let b = ScriptMeta(
+      id: "b", name: "B", description: "", version: "",
+      author: "", homepage: "", fileName: "b.js"
+    )
+    let c = ScriptMeta(
+      id: "c", name: "C", description: "", version: "",
+      author: "", homepage: "", fileName: "c.js"
+    )
+    let scripts = [bundled, a, b, c]
+
+    XCTAssertFalse(SourceReorder.canMove(from: IndexSet(integer: 0), to: 1, in: scripts))
+    XCTAssertFalse(SourceReorder.canMove(from: IndexSet(integer: 1), to: 0, in: scripts))
+    XCTAssertFalse(SourceReorder.canMove(from: IndexSet(integer: 1), to: 2, in: scripts))
+    XCTAssertFalse(SourceReorder.canMove(from: IndexSet(integer: 2), to: 99, in: scripts))
+    XCTAssertFalse(SourceReorder.canMove(from: IndexSet([1, 2]), to: 1, in: scripts))
+  }
+
+  func testSourceReorderCanMoveRejectsSingleUserScript() throws {
+    let bundled = ScriptMeta(
+      id: ScriptSourceManager.bundledScriptID, name: "内置", description: "", version: "",
+      author: "", homepage: "", fileName: "bundled-default.js"
+    )
+    let a = ScriptMeta(
+      id: "a", name: "A", description: "", version: "",
+      author: "", homepage: "", fileName: "a.js"
+    )
+
+    XCTAssertFalse(SourceReorder.canMove(from: IndexSet(integer: 1), to: 2, in: [bundled, a]))
+  }
+
   func testRemoveDeletesScriptFile() throws {
     let fixture = try makeImportedStore(["A", "B"])
     let removed = fixture.metas[0]

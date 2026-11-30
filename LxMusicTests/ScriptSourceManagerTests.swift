@@ -209,6 +209,43 @@ final class ScriptSourceManagerTests: XCTestCase {
     XCTAssertEqual(url.absoluteString, "https://cdn.example.com/128k.mp3")
   }
 
+  func testMusicURLRetriesHigherQualityWhenAACReturned() async throws {
+    let fixture = try makeStoreWithScripts([("AAC 重试", aacRetryScript())])
+    let manager = makeManager(store: fixture.store)
+    await manager.loadScript()
+    let url = try await manager.musicURL(for: songWithOnly128k())
+    XCTAssertEqual(url.absoluteString, "https://cdn.example.com/320k.mp3")
+    XCTAssertEqual(manager.preferredQuality, "128k")
+  }
+
+  func testMusicURLContinuesAfterHigherQualityRequestFails() async throws {
+    let fixture = try makeStoreWithScripts([("AAC 重试", aacRetryScript(failAt: ["320k"]))])
+    let manager = makeManager(store: fixture.store)
+    await manager.loadScript()
+    let url = try await manager.musicURL(for: songWithOnly128k())
+    XCTAssertEqual(url.absoluteString, "https://cdn.example.com/flac.mp3")
+  }
+
+  func testMusicURLThrowsQualityUnavailableWhenAllHigherQualitiesReturnAAC() async throws {
+    let fixture = try makeStoreWithScripts([("全 AAC", allAACScript)])
+    let manager = makeManager(store: fixture.store)
+    await manager.loadScript()
+    do {
+      _ = try await manager.musicURL(for: songWithOnly128k())
+      XCTFail("expected failure")
+    } catch {
+      XCTAssertEqual(error as? SourceRuntimeError, .qualityUnavailable)
+    }
+  }
+
+  func testMusicURLDoesNotRetryM4A() async throws {
+    let fixture = try makeStoreWithScripts([("M4A", m4aScript)])
+    let manager = makeManager(store: fixture.store)
+    await manager.loadScript()
+    let url = try await manager.musicURL(for: songWithOnly128k())
+    XCTAssertEqual(url.absoluteString, "https://cdn.example.com/128k.m4a")
+  }
+
   func testMusicURLBeforeLoadFails() async throws {
     let manager = try makeManager()
     let song = MusicInfo(id: "1", name: "song", singer: "artist", source: "kw")
@@ -455,6 +492,16 @@ final class ScriptSourceManagerTests: XCTestCase {
     )
   }
 
+  private func songWithOnly128k() -> MusicInfo {
+    MusicInfo(
+      id: "1", name: "song", singer: "artist", source: "kw",
+      meta: [
+        "songmid": .string("1"),
+        "_qualitys": .object(["128k": .object([:])]),
+      ]
+    )
+  }
+
   private func localSong() -> MusicInfo {
     MusicInfo(
       id: "1", name: "song", singer: "artist", source: "local",
@@ -538,6 +585,58 @@ final class ScriptSourceManagerTests: XCTestCase {
       bundledScript: nil,
       defaults: defaults
     )
+  }
+
+  private func aacRetryScript(failAt: [String] = []) -> String {
+    let failList = failAt.map { "'\($0)'" }.joined(separator: ",")
+    return """
+    // @name AAC 重试
+    const { EVENT_NAMES, on, send } = globalThis.lx
+    const failQualities = [\(failList)]
+    on(EVENT_NAMES.request, async ({ action, info }) => {
+      if (action !== 'musicUrl') throw new Error('unsupported action')
+      if (failQualities.includes(info.type)) throw new Error('quality failed')
+      const ext = info.type === '128k' ? 'aac' : 'mp3'
+      return 'https://cdn.example.com/' + info.type + '.' + ext
+    })
+    send(EVENT_NAMES.inited, {
+      sources: {
+        kw: { type: 'music', actions: ['musicUrl'], qualitys: ['128k', '320k', 'flac', 'flac24bit'] }
+      }
+    })
+    """
+  }
+
+  private var allAACScript: String {
+    """
+    // @name 全 AAC
+    const { EVENT_NAMES, on, send } = globalThis.lx
+    on(EVENT_NAMES.request, async ({ action, info }) => {
+      if (action !== 'musicUrl') throw new Error('unsupported action')
+      return 'https://cdn.example.com/' + info.type + '.aac'
+    })
+    send(EVENT_NAMES.inited, {
+      sources: {
+        kw: { type: 'music', actions: ['musicUrl'], qualitys: ['128k', '320k', 'flac', 'flac24bit'] }
+      }
+    })
+    """
+  }
+
+  private var m4aScript: String {
+    """
+    // @name M4A
+    const { EVENT_NAMES, on, send } = globalThis.lx
+    on(EVENT_NAMES.request, async ({ action }) => {
+      if (action !== 'musicUrl') throw new Error('unsupported action')
+      return 'https://cdn.example.com/128k.m4a'
+    })
+    send(EVENT_NAMES.inited, {
+      sources: {
+        kw: { type: 'music', actions: ['musicUrl'], qualitys: ['128k', '320k', 'flac', 'flac24bit'] }
+      }
+    })
+    """
   }
 
   /// 请求 URL 回显所请求音质（info.type），用于断言降级链结果。

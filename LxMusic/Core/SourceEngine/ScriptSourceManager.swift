@@ -313,6 +313,21 @@ final class ScriptSourceManager: ObservableObject {
     return try await musicURL(for: song, sourceID: sourceID)
   }
 
+  private static let qualityRetryOrder = ["128k", "320k", "flac", "flac24bit"]
+
+  private static func higherQualities(after quality: String, in available: [String]) -> [String] {
+    guard let index = qualityRetryOrder.firstIndex(of: quality) else { return [] }
+    return Array(qualityRetryOrder[(index + 1)...]).filter { available.contains($0) }
+  }
+
+  private func requestMusicURL(
+    for song: MusicInfo,
+    loaded: LoadedSource,
+    quality: String
+  ) async throws -> URL {
+    try await loaded.runtime.musicURL(source: song.source, musicInfo: song, quality: quality)
+  }
+
   func musicURL(for song: MusicInfo, sourceID: String) async throws -> URL {
     guard let loaded = allLoadedSources.first(where: { $0.meta.id == sourceID }) else {
       throw SourceRuntimeError.initFailed("音源尚未加载")
@@ -328,11 +343,20 @@ final class ScriptSourceManager: ObservableObject {
       song: Self.songQualities(song),
       source: source.qualitys
     )
-    return try await loaded.runtime.musicURL(
-      source: song.source,
-      musicInfo: song,
-      quality: quality
-    )
+    let initialURL = try await requestMusicURL(for: song, loaded: loaded, quality: quality)
+    guard initialURL.pathExtension.lowercased() == "aac" else { return initialURL }
+
+    for retryQuality in Self.higherQualities(after: quality, in: source.qualitys) {
+      do {
+        let url = try await requestMusicURL(for: song, loaded: loaded, quality: retryQuality)
+        if url.pathExtension.lowercased() != "aac" {
+          return url
+        }
+      } catch {
+        continue
+      }
+    }
+    throw SourceRuntimeError.qualityUnavailable
   }
 
   /// pic action provider（对照 Android userApi/index.ts:143-170 + preload:260-267）。

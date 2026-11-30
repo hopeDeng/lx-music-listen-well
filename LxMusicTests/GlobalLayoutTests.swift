@@ -32,7 +32,7 @@ final class GlobalLayoutTests: XCTestCase {
   func testQueueButtonLivesInPlayerBarNotTopBar() {
     let playerBar = source("LxMusic/Navigation/LxPlayerBar.swift")
     XCTAssertTrue(playerBar.contains("onOpenQueue"), "播放条应接收 onOpenQueue")
-    XCTAssertTrue(playerBar.contains("Image(\"QueueList\")"), "播放条应含队列图标")
+    XCTAssertTrue(playerBar.contains("Image(systemName: \"list.bullet\")"), "播放条应含系统风格队列图标")
 
     let shell = source("LxMusic/Navigation/DrawerTabShell.swift")
     let topBar = shell.components(separatedBy: "private var topBar").last ?? ""
@@ -99,23 +99,24 @@ final class GlobalLayoutTests: XCTestCase {
     XCTAssertTrue(nowPlaying.contains("playback.toastID"), "播放页 toast 需用 ID 避免旧计时器误清")
   }
 
-  func testSourceManagerViewUsesNativeDragDropReorder() {
+  func testSourceManagerViewUsesEditModeReorder() {
     let view = source("LxMusic/Features/Settings/SourceManagerView.swift")
-    XCTAssertTrue(view.contains(".onDrag {"), "用户脚本需使用系统原生拖动")
-    XCTAssertTrue(view.contains("NSItemProvider(object:"), "拖动需携带脚本 id")
-    XCTAssertTrue(view.contains(".onDrop(of: [.text], isTargeted:"), "目标行需原生接收投放")
-    XCTAssertTrue(view.contains("SourceReorder.canReorder"),
-                  "内置源与少于两个用户脚本需禁止拖动")
-    XCTAssertTrue(view.contains("SourceReorder.reorderedIDs"),
-                  "无实际移动时不能保存或刷新")
-    XCTAssertTrue(view.contains("store.move(fromOffsets: IndexSet(integer: sourceIndex), toOffset: destination)"),
-                  "松手需调用已有排序持久化 API")
+    XCTAssertTrue(view.contains("EditButton()"), "需提供编辑模式入口")
+    XCTAssertTrue(view.contains("if store.userScriptCount > 0"), "没有用户脚本时不显示编辑入口")
+    XCTAssertTrue(view.contains("if isEditing && !isBundled"), "删除与更新按钮仅在编辑模式显示")
+    XCTAssertTrue(view.contains("chevron.up"), "编辑模式需提供上移按钮")
+    XCTAssertTrue(view.contains("chevron.down"), "编辑模式需提供下移按钮")
+    XCTAssertTrue(view.contains("SourceReorder.canMove(from: IndexSet(integer: source), to: destination, in: store.scripts)"),
+                  "移动前需校验内置源与无变化移动")
+    XCTAssertTrue(view.contains("store.move(fromOffsets: IndexSet(integer: source), toOffset: destination)"),
+                  "校验通过后需复用已有排序持久化 API")
+    XCTAssertTrue(view.contains("user_api_check_update"), "编辑模式需提供检查更新按钮")
     XCTAssertTrue(view.contains("reload()"), "排序后需重新加载脚本源")
-    XCTAssertFalse(view.contains("LongPressGesture"), "不能再使用自定义长按手势")
-    XCTAssertFalse(view.contains("DragGesture"), "不能再使用自定义拖动手势")
-    XCTAssertFalse(view.contains("GeometryReader"), "不能再按几何位置写状态")
-    XCTAssertFalse(view.contains("rowCenters"), "不能再缓存行中心")
-    XCTAssertFalse(view.contains("@State private var draggingID"), "不能再保留拖动中的视图状态")
+    XCTAssertFalse(view.contains(".onMove"), "不再依赖系统移动事务")
+    XCTAssertFalse(view.contains("Toggle("), "不再显示允许更新弹窗开关")
+    XCTAssertFalse(view.contains("allowShowUpdateAlert"), "UI 不再使用 allowShowUpdateAlert")
+    XCTAssertFalse(view.contains(".onDrag"), "不能再使用自定义拖动")
+    XCTAssertFalse(view.contains(".onDrop"), "不能再使用自定义投放")
   }
 
   func testNowPlayingViewHasQueueAndShareEntries() {
@@ -128,6 +129,8 @@ final class GlobalLayoutTests: XCTestCase {
       .components(separatedBy: "// MARK: - 中间展示区").first ?? ""
 
     XCTAssertTrue(moreButtons.contains("showQueue = true"), "首个 MoreBtn 需打开播放队列")
+    XCTAssertTrue(moreButtons.contains("moreButton(icon: \"list.bullet\")"),
+                  "播放队列需使用与其他图标一致的系统图标")
     XCTAssertFalse(moreButtons.contains("moreButton(icon: \"text.alignleft\")"),
                    "首个 MoreBtn 不能再打开全屏歌词")
     XCTAssertTrue(view.contains(".sheet(isPresented: $showQueue)"), "播放页需能展示队列弹层")

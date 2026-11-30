@@ -76,7 +76,7 @@ struct LxPlayerBar: View {
             playback.playNext()
           }
           Button(action: onOpenQueue) {
-            Image("QueueList")
+            Image(systemName: "list.bullet")
               .renderingMode(.template)
               .resizable()
               .scaledToFit()
@@ -105,7 +105,7 @@ struct LxPlayerBar: View {
           controlButton("forward.fill", size: 22, tint: themeManager.color("c-font-label").opacity(0.5)) {}
             .disabled(true)
           Button(action: onOpenQueue) {
-            Image("QueueList")
+            Image(systemName: "list.bullet")
               .renderingMode(.template)
               .resizable()
               .scaledToFit()
