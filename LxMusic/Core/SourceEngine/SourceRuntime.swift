@@ -17,7 +17,17 @@ final class SourceRuntime {
   private var initContinuation: CheckedContinuation<InitInfo, Error>?
   private var pending: [String: PendingRequest] = [:]
   private var timeoutWorkItems: [String: DispatchWorkItem] = [:]
+  private var httpCancels: [String: [String: () -> Void]] = [:]
+  private let httpCancelLock = NSLock()
   private var isReady = false
+
+  deinit {
+    httpCancelLock.lock()
+    let cancels = httpCancels.values.flatMap { Array($0.values) }
+    httpCancels.removeAll()
+    httpCancelLock.unlock()
+    cancels.forEach { $0() }
+  }
 
   init(
     http: HTTPRequesting = HTTPClient(),
@@ -326,12 +336,26 @@ final class SourceRuntime {
           let requestKey = object["requestKey"] as? String,
           let url = object["url"] as? String else { return }
     let options = object["options"] as? [String: Any] ?? [:]
-    http.request(url: url, options: options) { [weak self] result in
+    let parentRequestKey = object["parentRequestKey"] as? String ?? requestKey
+    let cancel = http.request(url: url, options: options) { [weak self] result in
       guard let self = self else { return }
+      self.httpCancelLock.lock()
+      self.httpCancels[parentRequestKey]?.removeValue(forKey: requestKey)
+      self.httpCancelLock.unlock()
       self.queue.async {
         self.sendHTTPResult(result, requestKey: requestKey)
       }
     }
+    httpCancelLock.lock()
+    httpCancels[parentRequestKey, default: [:]][requestKey] = cancel
+    httpCancelLock.unlock()
+  }
+
+  private func cancelHTTP(_ requestKey: String) {
+    httpCancelLock.lock()
+    let cancels = httpCancels.removeValue(forKey: requestKey)?.map { $0.value } ?? []
+    httpCancelLock.unlock()
+    cancels.forEach { $0() }
   }
 
   private func sendHTTPResult(_ result: Result<HTTPResponse, Error>, requestKey: String) {
@@ -423,12 +447,14 @@ final class SourceRuntime {
   ) {
     pending.removeValue(forKey: requestKey)
     timeoutWorkItems.removeValue(forKey: requestKey)?.cancel()
+    cancelHTTP(requestKey)
     resume(pendingRequest, with: result)
   }
 
   private func failRequest(_ requestKey: String, _ error: Error) {
     guard let pendingRequest = pending.removeValue(forKey: requestKey) else { return }
     timeoutWorkItems.removeValue(forKey: requestKey)?.cancel()
+    cancelHTTP(requestKey)
     resume(pendingRequest, with: .failure(error))
   }
 }

@@ -1,6 +1,24 @@
 import XCTest
 @testable import LxMusic
 
+private final class NeverCompletingHTTP: HTTPRequesting {
+  private let lock = NSLock()
+  private(set) var cancelCount = 0
+
+  func request(
+    url: String,
+    options: [String: Any],
+    completion: @escaping (Result<HTTPResponse, Error>) -> Void
+  ) -> () -> Void {
+    { [weak self] in
+      guard let self else { return }
+      self.lock.lock()
+      self.cancelCount += 1
+      self.lock.unlock()
+    }
+  }
+}
+
 final class SourceRuntimeTests: XCTestCase {
   private var preload: String {
     let url = URL(fileURLWithPath: #filePath)
@@ -280,5 +298,29 @@ final class SourceRuntimeTests: XCTestCase {
     } catch {
       XCTAssertEqual(error as? SourceRuntimeError, .requestTimeout)
     }
+  }
+
+  func testRequestTimeoutCancelsUnderlyingHTTP() async throws {
+    let http = NeverCompletingHTTP()
+    let script = """
+    const { EVENT_NAMES, request, on, send } = globalThis.lx
+    on(EVENT_NAMES.request, () => new Promise(() => {
+      request('https://api.example.com/url', { method: 'get' }, () => {})
+    }))
+    send(EVENT_NAMES.inited, {
+      sources: { kw: { type: 'music', actions: ['musicUrl'], qualitys: ['128k'] } }
+    })
+    """
+    let runtime = SourceRuntime(http: http, requestTimeout: 0.2, initTimeout: 2)
+    _ = try await runtime.load(script: script, meta: meta, preload: preload)
+    let music = MusicInfo(id: "1", name: "song", singer: "artist", source: "kw", interval: nil, meta: [:])
+
+    do {
+      _ = try await runtime.musicURL(source: "kw", musicInfo: music, quality: "128k")
+      XCTFail("expected timeout")
+    } catch {
+      XCTAssertEqual(error as? SourceRuntimeError, .requestTimeout)
+    }
+    XCTAssertEqual(http.cancelCount, 1)
   }
 }

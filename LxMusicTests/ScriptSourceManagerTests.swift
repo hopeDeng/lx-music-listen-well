@@ -296,6 +296,17 @@ final class ScriptSourceManagerTests: XCTestCase {
     XCTAssertEqual(manager.failedSourceNames, ["坏音源"])
   }
 
+  func testCandidatesExposeScriptVersionAsCacheToken() async throws {
+    let fixture = try makeStoreWithScripts([
+      ("音源A", sourceScript(name: "音源A", url: "https://cdn.example.com/a.mp3", fails: false)),
+    ])
+    let manager = makeManager(store: fixture.store)
+
+    await manager.loadScript()
+
+    XCTAssertEqual(manager.sourceCandidates.first?.cacheToken, fixture.metas[0].version)
+  }
+
   func testLoadExposesCandidatesWithActiveSourceFirst() async throws {
     let defaults = UserDefaults(suiteName: "ScriptSourceManagerTests.\(UUID().uuidString)")!
     let fixture = try makeStoreWithScripts([

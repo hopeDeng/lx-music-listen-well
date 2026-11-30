@@ -365,6 +365,18 @@ final class ScriptStoreTests: XCTestCase {
     XCTAssertEqual(reloaded.scripts.first?.allowShowUpdateAlert, false)
   }
 
+  func testDisablingActiveScriptSelectsFirstEnabled() throws {
+    let defaults = makeDefaults()
+    let store = makeStore(defaults: defaults)
+    let first = try store.importScript(from: writeFixture("// @name A\n"))
+    let second = try store.importScript(from: writeFixture("// @name B\n"))
+    defaults.set(first.id, forKey: "common.apiSource")
+
+    store.setEnabled(first.id, enabled: false)
+
+    XCTAssertEqual(defaults.string(forKey: "common.apiSource"), second.id)
+  }
+
   func testMigrateActiveSourcePicksFirstEnabledOnce() throws {
     let defaults = makeDefaults()
     let store = makeStore(defaults: defaults)

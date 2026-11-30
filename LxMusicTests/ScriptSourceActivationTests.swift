@@ -3,7 +3,7 @@ import XCTest
 
 /// S6-T5 单选激活：common.apiSource 决定唯一加载源（"default"/""→bundled-default；
 /// user_api id→仅该脚本）；加载失败暴露 errorMessage，不再多源回退。
-/// enabled 字段保留兼容但不再参与回退；旧多启用一次性迁移为首个 enabled id。
+/// enabled 参与候选与激活回退；停用的激活源会同步切换到首个启用源或默认音源。
 @MainActor
 final class ScriptSourceActivationTests: XCTestCase {
   private var preload: String {
@@ -117,6 +117,7 @@ final class ScriptSourceActivationTests: XCTestCase {
     await fixture.manager.loadScript()
 
     XCTAssertEqual(fixture.manager.loadedSourceNames, ["用户B"])
+    XCTAssertEqual(fixture.defaults.string(forKey: "common.apiSource"), fixture.metas[1].id)
     let url = try await fixture.manager.musicURL(for: song())
     XCTAssertEqual(url.absoluteString, "https://cdn.example.com/b.mp3")
   }

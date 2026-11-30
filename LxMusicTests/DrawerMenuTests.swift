@@ -91,6 +91,45 @@ final class DrawerMenuTests: XCTestCase {
     XCTAssertFalse(basic.contains("common.showExitBtn"))
   }
 
+  func testBasicSourceOptionsExcludeDisabledScripts() {
+    let enabled = ScriptMeta(
+      id: "enabled",
+      name: "启用音源",
+      description: "",
+      version: "",
+      author: "",
+      homepage: "",
+      fileName: "enabled.js"
+    )
+    let disabled = ScriptMeta(
+      id: "disabled",
+      name: "停用音源",
+      description: "",
+      version: "",
+      author: "",
+      homepage: "",
+      fileName: "disabled.js",
+      enabled: false
+    )
+    let bundled = ScriptMeta(
+      id: ScriptSourceManager.bundledScriptID,
+      name: "内置音源",
+      description: "",
+      version: "",
+      author: "",
+      homepage: "",
+      fileName: "bundled.js"
+    )
+
+    let options = BasicSettingsGroup.apiSourceOptions(
+      scripts: [bundled, enabled, disabled],
+      defaultLabel: "默认音源"
+    )
+
+    XCTAssertEqual(options.map(\.id), ["default", "enabled"])
+    XCTAssertEqual(options.map(\.label), ["默认音源", "启用音源"])
+  }
+
   func testRemovedI18nKeysAreGoneFromAllLanguages() throws {
     let langDir = URL(fileURLWithPath: #filePath)
       .deletingLastPathComponent()

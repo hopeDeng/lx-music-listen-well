@@ -198,6 +198,7 @@ globalThis.lx_setup = (key, id, name, description, version, author, homepage, ra
   }
 
   const requestQueue = new Map()
+  let currentNativeRequestKey = null
   let isInitedApi = false
   let isShowedUpdateAlert = false
 
@@ -219,7 +220,7 @@ globalThis.lx_setup = (key, id, name, description, version, author, homepage, ra
       requestInfo,
     })
 
-    nativeCall(NATIVE_EVENTS_NAMES.request, { requestKey, url, options })
+    nativeCall(NATIVE_EVENTS_NAMES.request, { requestKey, parentRequestKey: currentNativeRequestKey, url, options })
     return requestInfo
   }
   const handleNativeResponse = ({ requestKey, error, response }) => {
@@ -235,8 +236,12 @@ globalThis.lx_setup = (key, id, name, description, version, author, homepage, ra
   const handleRequest = ({ requestKey, data }) => {
     // console.log(data)
     if (!events.request) return nativeCall(NATIVE_EVENTS_NAMES.response, { requestKey, status: false, errorMessage: 'Request event is not defined' })
+    currentNativeRequestKey = requestKey
+    const clearCurrentRequestKey = () => {
+      if (currentNativeRequestKey === requestKey) currentNativeRequestKey = null
+    }
     try {
-      events.request.call(globalThis.lx, { source: data.source, action: data.action, info: data.info }).then(response => {
+      Promise.resolve(events.request.call(globalThis.lx, { source: data.source, action: data.action, info: data.info })).then(response => {
         let result
         switch (data.action) {
           case 'musicUrl':
@@ -270,9 +275,10 @@ globalThis.lx_setup = (key, id, name, description, version, author, homepage, ra
       }).catch(err => {
         // console.log('handleRequest err', err)
         nativeCall(NATIVE_EVENTS_NAMES.response, { requestKey, status: false, errorMessage: err.message })
-      })
+      }).finally(clearCurrentRequestKey)
     } catch (err) {
       // console.log('handleRequest call err', err)
+      clearCurrentRequestKey()
       nativeCall(NATIVE_EVENTS_NAMES.response, { requestKey, status: false, errorMessage: err.message })
     }
   }

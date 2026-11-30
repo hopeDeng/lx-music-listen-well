@@ -12,6 +12,14 @@ struct BasicSettingsGroup: View {
 
   @Binding var showSourceManager: Bool
 
+  static func apiSourceOptions(scripts: [ScriptMeta], defaultLabel: String) -> [LxRadioOption] {
+    var options = [LxRadioOption(id: "default", label: defaultLabel)]
+    options += scripts
+      .filter { $0.id != ScriptSourceManager.bundledScriptID && $0.enabled }
+      .map { LxRadioOption(id: $0.id, label: $0.name) }
+    return options
+  }
+
   var body: some View {
     LxSection(title: i18n.t("setting_basic")) {
       LxCheckRow(title: i18n.t("setting_basic_startup_auto_play"), key: "player.startupAutoPlay")
@@ -126,11 +134,10 @@ struct BasicSettingsGroup: View {
 
   private var apiSource: some View {
     let current = settings.string("common.apiSource")
-    var options = [LxRadioOption(id: "default", label: i18n.t("setting_basic_source_default"))]
-    // 内置 bundled-default 由「默认音源」代表，不重复列出。
-    options += container.scriptStore.scripts
-      .filter { $0.id != "bundled-default" }
-      .map { LxRadioOption(id: $0.id, label: $0.name) }
+    let options = Self.apiSourceOptions(
+      scripts: container.scriptStore.scripts,
+      defaultLabel: i18n.t("setting_basic_source_default")
+    )
     return LxSubTitle(title: i18n.t("setting_basic_source")) {
       // S6-T5：写键 + 即时重载激活（ScriptSourceManager 单选）。
       LxRadioGroup(

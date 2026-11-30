@@ -44,6 +44,22 @@ extension SourceURLProviding {
 
 extension ScriptSourceManager: SourceURLProviding, RawLyricProviding {}
 
+enum PlaybackRetryPolicy {
+  static let rateLimitDelayRange: ClosedRange<TimeInterval> = 2...6
+
+  static func isRateLimited(_ error: Error) -> Bool {
+    let message = error.localizedDescription.lowercased()
+    return message.contains("429")
+      || message.contains("too many requests")
+      || message.contains("服务器繁忙")
+      || message.contains("请求过于频繁")
+  }
+
+  static func randomRateLimitDelay() -> TimeInterval {
+    Double.random(in: rateLimitDelayRange)
+  }
+}
+
 enum PlaybackSourceURLValidator {
   static func isPlayable(_ url: URL) -> Bool {
     if url.isFileURL { return true }
@@ -153,6 +169,9 @@ final class PlaybackController: ObservableObject {
   private let defaults: UserDefaults
   private let autoNextDelay: TimeInterval
   private let saveInterval: TimeInterval
+  private let urlTimeout: TimeInterval
+  private let urlCacheTTL: TimeInterval
+  private let rateLimitSleep: (TimeInterval) async -> Void
   /// 不喜欢判定（DislikeStore.hasDislike），nil 时不跳过（对照 Android dislike 切歌）。
   private let dislike: ((MusicInfo) -> Bool)?
   private var loadTask: Task<Void, Never>?
@@ -160,6 +179,7 @@ final class PlaybackController: ObservableObject {
   private var lyricTask: Task<Void, Never>?
   private var failedSourceIDs: Set<String> = []
   private var currentCandidateID: String?
+  private var urlCache: [String: (url: URL, date: Date)] = [:]
   private var saveTimer: Timer?
   private var sleepTimer: SleepTimer?
   /// 定时退出「播完当前曲再退出」标志（对照 Android timeoutExit.ts）。
@@ -174,8 +194,11 @@ final class PlaybackController: ObservableObject {
     defaults: UserDefaults = .standard,
     autoNextDelay: TimeInterval = 5,
     saveInterval: TimeInterval = 2,
+    urlTimeout: TimeInterval = 25,
+    urlCacheTTL: TimeInterval = 300,
     dislike: ((MusicInfo) -> Bool)? = nil,
-    coverResolver: OnlineCoverResolving = NoopOnlineCoverResolver()
+    coverResolver: OnlineCoverResolving = NoopOnlineCoverResolver(),
+    rateLimitSleep: ((TimeInterval) async -> Void)? = nil
   ) {
     self.player = player
     self.sources = sources
@@ -184,6 +207,11 @@ final class PlaybackController: ObservableObject {
     self.defaults = defaults
     self.autoNextDelay = autoNextDelay
     self.saveInterval = saveInterval
+    self.urlTimeout = urlTimeout
+    self.urlCacheTTL = urlCacheTTL
+    self.rateLimitSleep = rateLimitSleep ?? { delay in
+      try? await Task.sleep(nanoseconds: UInt64(delay * 1_000_000_000))
+    }
     self.dislike = dislike
     let stored = defaults.double(forKey: Self.lyricOffsetKey)
     lyricOffset = min(max(stored, Self.lyricOffsetRange.lowerBound), Self.lyricOffsetRange.upperBound)
@@ -418,6 +446,57 @@ final class PlaybackController: ObservableObject {
     }
   }
 
+  private func urlCacheKey(for song: MusicInfo, candidate: ScriptSourceCandidate) -> String {
+    let quality = defaults.string(forKey: ScriptSourceManager.qualityKey) ?? ""
+    return [song.source, song.id, candidate.id, candidate.cacheToken, quality]
+      .map { "\($0.utf8.count):\($0)" }
+      .joined()
+  }
+
+  private func cachedURL(for key: String) -> URL? {
+    guard urlCacheTTL > 0, let entry = urlCache[key] else { return nil }
+    guard Date().timeIntervalSince(entry.date) < urlCacheTTL else {
+      urlCache.removeValue(forKey: key)
+      return nil
+    }
+    return entry.url
+  }
+
+  private func storeURL(_ url: URL, for key: String) {
+    guard urlCacheTTL > 0 else { return }
+    urlCache[key] = (url, Date())
+  }
+
+  private func invalidateCachedURL(for key: String) {
+    urlCache.removeValue(forKey: key)
+  }
+
+  private func fetchMusicURL(for song: MusicInfo, sourceID: String) async throws -> URL {
+    guard urlTimeout > 0 else { return try await sources.musicURL(for: song, sourceID: sourceID) }
+    return try await withCheckedThrowingContinuation { continuation in
+      var finished = false
+      let work = Task { @MainActor in
+        do {
+          let url = try await sources.musicURL(for: song, sourceID: sourceID)
+          guard !finished else { return }
+          finished = true
+          continuation.resume(returning: url)
+        } catch {
+          guard !finished else { return }
+          finished = true
+          continuation.resume(throwing: error)
+        }
+      }
+      Task { @MainActor in
+        try? await Task.sleep(nanoseconds: UInt64(urlTimeout * 1_000_000_000))
+        guard !finished else { return }
+        finished = true
+        work.cancel()
+        continuation.resume(throwing: SourceRuntimeError.requestTimeout)
+      }
+    }
+  }
+
   private func loadAndPlayCurrent() {
     loadAndPlayCurrent(resetFailedSources: true, notifySongPlayed: true)
   }
@@ -451,10 +530,33 @@ final class PlaybackController: ObservableObject {
         ? [ScriptSourceCandidate(id: "default", name: "")]
         : candidates
       var lastError: Error? = attempts.isEmpty ? SourceRuntimeError.invalidResponse : nil
-      for candidate in attempts {
+      for (attemptIndex, candidate) in attempts.enumerated() {
         do {
-          let url = try await sources.musicURL(for: song, sourceID: candidate.id)
-          guard !Task.isCancelled else { return }
+          if attemptIndex > 0 { toast = "toggle_source_try" }
+          let cacheKey = urlCacheKey(for: song, candidate: candidate)
+          let url: URL
+          if let cachedURL = cachedURL(for: cacheKey) {
+            url = cachedURL
+          } else {
+            var fetchedURL: URL
+            do {
+              fetchedURL = try await fetchMusicURL(for: song, sourceID: candidate.id)
+            } catch {
+              guard PlaybackRetryPolicy.isRateLimited(error), !Task.isCancelled else { throw error }
+              let delay = PlaybackRetryPolicy.randomRateLimitDelay()
+              toast = "player__getting_url"
+              await rateLimitSleep(delay)
+              guard !Task.isCancelled else { return }
+              fetchedURL = try await fetchMusicURL(for: song, sourceID: candidate.id)
+            }
+            guard !Task.isCancelled else { return }
+            guard PlaybackSourceURLValidator.isPlayable(fetchedURL) else {
+              lastError = SourceRuntimeError.invalidResponse
+              continue
+            }
+            storeURL(fetchedURL, for: cacheKey)
+            url = fetchedURL
+          }
           guard PlaybackSourceURLValidator.isPlayable(url) else {
             lastError = SourceRuntimeError.invalidResponse
             continue
@@ -486,6 +588,9 @@ final class PlaybackController: ObservableObject {
     guard let song = current else { return }
     if let failedID = currentCandidateID {
       failedSourceIDs.insert(failedID)
+      if let candidate = sources.sourceCandidates(for: song).first(where: { $0.id == failedID }) {
+        invalidateCachedURL(for: urlCacheKey(for: song, candidate: candidate))
+      }
     }
     currentCandidateID = nil
     errorMessage = player.errorMessage

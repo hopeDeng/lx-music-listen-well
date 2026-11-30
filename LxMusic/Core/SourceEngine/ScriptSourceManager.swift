@@ -3,6 +3,13 @@ import Foundation
 struct ScriptSourceCandidate: Equatable {
   let id: String
   let name: String
+  let cacheToken: String
+
+  init(id: String, name: String, cacheToken: String = "") {
+    self.id = id
+    self.name = name
+    self.cacheToken = cacheToken
+  }
 }
 
 @MainActor
@@ -178,7 +185,7 @@ final class ScriptSourceManager: ObservableObject {
     let loadedByID = Dictionary(uniqueKeysWithValues: loaded.map { ($0.meta.id, $0) })
     sourceCandidates = metas.compactMap { meta -> ScriptSourceCandidate? in
       guard loadedByID[meta.id] != nil else { return nil }
-      return ScriptSourceCandidate(id: meta.id, name: meta.name)
+      return ScriptSourceCandidate(id: meta.id, name: meta.name, cacheToken: meta.version)
     }
 
     if let active = loadedByID[activeMeta.id] {
@@ -205,8 +212,10 @@ final class ScriptSourceManager: ObservableObject {
       if let enabled = scriptStore.scripts.first(where: {
         $0.id != Self.bundledScriptID && $0.enabled
       }) {
+        defaults.set(enabled.id, forKey: ScriptStore.apiSourceKey)
         return enabled
       }
+      defaults.set("default", forKey: ScriptStore.apiSourceKey)
       return resolveBundledMeta()
     }
     return resolveBundledMeta()

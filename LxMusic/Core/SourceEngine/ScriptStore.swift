@@ -9,7 +9,7 @@ struct ScriptMeta: Codable, Equatable, Identifiable {
   let author: String
   let homepage: String
   let fileName: String
-  /// 旧多启用语义遗留字段：保留兼容，S6-T5 起不再参与激活/回退（apiSource 单选）。
+  /// 是否参与候选与激活回退；apiSource 仍为单选键。
   var enabled: Bool
   /// 对照 Android UserApiInfo.allowShowUpdateAlert，默认 true。
   var allowShowUpdateAlert: Bool
@@ -233,6 +233,12 @@ final class ScriptStore: ObservableObject {
       return
     }
     scripts[index].enabled = enabled
+    if !enabled, defaults.string(forKey: Self.apiSourceKey) == id {
+      let fallback = scripts.first(where: {
+        $0.id != ScriptSourceManager.bundledScriptID && $0.enabled
+      })?.id ?? "default"
+      defaults.set(fallback, forKey: Self.apiSourceKey)
+    }
     persist()
   }
 
@@ -258,7 +264,7 @@ final class ScriptStore: ObservableObject {
   }
 
   /// 一次性迁移（S6-T5）：旧多启用语义 → apiSource 取首个 enabled id；
-  /// 内置/无脚本 → "default"。键已存在则不覆盖。enabled 字段保留但不再用于回退。
+  /// 内置/无脚本 → "default"。键已存在则不覆盖。
   func migrateActiveSource(settings: UserDefaults) {
     guard settings.object(forKey: Self.apiSourceKey) == nil else { return }
     let firstEnabled = scripts.first(where: \.enabled)?.id
